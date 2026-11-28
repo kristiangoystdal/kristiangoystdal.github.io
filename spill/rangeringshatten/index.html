@@ -182,7 +182,7 @@
         </aside>
       </div>
 
-      <p class="ready-line"><span v-for="p in players" :key="p.id" class="chip" :class="{ wait: !isReady(p.id) }" :style="{ '--c': p.color }"><span class="dot"></span>{{ p.name }}{{ isReady(p.id) ? ' er klar' : '' }}</span></p>
+      <p class="ready-line"><span v-for="p in players" :key="p.id" class="chip" :class="{ unready: !isReady(p.id) }" :style="{ '--c': p.color }"><span class="dot"></span>{{ p.name }}{{ isReady(p.id) ? ' er klar' : '' }}</span></p>
     </section>
 
     <!-- Hele kvelden -->
@@ -213,7 +213,7 @@
           <p v-if="x.split" class="sc-split">Størst splid: {{ x.split.name }} ({{ x.split.hi.pos }}. og {{ x.split.lo.pos }}. plass)</p>
         </article>
       </div>
-      <p class="ready-line"><span v-for="p in players" :key="p.id" class="chip" :class="{ wait: !isReady(p.id) }" :style="{ '--c': p.color }"><span class="dot"></span>{{ p.name }}{{ isReady(p.id) ? ' er klar' : '' }}</span></p>
+      <p class="ready-line"><span v-for="p in players" :key="p.id" class="chip" :class="{ unready: !isReady(p.id) }" :style="{ '--c': p.color }"><span class="dot"></span>{{ p.name }}{{ isReady(p.id) ? ' er klar' : '' }}</span></p>
     </section>
         </transition>
 
