@@ -1,13 +1,12 @@
 // Spiller Uenig med TV og to mobiler mot Firebase-emulatoren: npm run e2e:uenig (starter emulatoren selv).
-// Bruker Playwright fra ../hollow-bell-src. SHOTS=<mappe> lagrer skjermbilder.
-import { createRequire } from 'node:module';
+// SHOTS=<mappe> lagrer skjermbilder.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
 
-const { chromium } = createRequire(new URL('../../hollow-bell-src/package.json', import.meta.url))('playwright');
 const root = fileURLToPath(new URL('../../uenig/', import.meta.url));
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
 const server = createServer(async (req, res) => {
@@ -90,8 +89,73 @@ try {
     await tv.getByRole('button', { name: 'Bytt oppgave' }).click();
     if (n < 12) await tv.waitForFunction((old) => document.querySelector('.question h1')?.innerText !== old, t);
   }
-  await tv.getByText('Alle brukt').waitFor();
+  await tv.getByText('Alle brukt').first().waitFor();
   step('oppgaver gjentas ikke, og spillet sier fra når alle er brukt');
+  // Rangering: Blindranking med de tre vriene, og Skjult tema
+  const blind = async (p, slots) => {
+    for (const n of slots) {
+      await p.locator('.slot').nth(n).click();
+      await p.waitForFunction((k) => document.querySelectorAll('.slot')[k]?.classList.contains('taken') || !document.querySelector('.slot'), n);
+    }
+  };
+  await tv.locator('[data-game=blind]').click();
+  await p1.locator('.slot').first().waitFor();
+  await blind(p1, [0, 1, 2]);
+  await tv.locator('.side-a .says').filter({ hasText: '3 av 8' }).waitFor();
+  assert.equal(await p1.locator('.slot.taken:disabled').count(), 3);
+  await shot(p1, 'mobil-blind');
+  await p1.reload(); await p1.locator('.slot.taken').nth(2).waitFor();
+  await tv.reload(); await tv.locator('.side-a .says').filter({ hasText: '3 av 8' }).waitFor();
+  await blind(p1, [3, 4, 5, 6, 7]);
+  await p1.getByText('Venter på Bo').waitFor();
+  await blind(p2, [7, 1, 2, 3, 4, 5, 6, 0]);
+  await tv.locator('.badge').filter({ hasText: '%' }).waitFor();
+  assert.equal(await tv.locator('.badge b').innerText(), '56 %');
+  await shot(tv, 'lister');
+  step('Blindranking: plassen låses, omlasting midt i, likhet 56 %');
+
+  await tv.getByRole('button', { name: 'Største krangel' }).click();
+  await tv.locator('.badge.big').waitFor();
+  assert.equal(await tv.locator('.list li.hot').count(), 2);
+  await shot(tv, 'krangel');
+  await tv.getByRole('button', { name: 'Ferdig kranglet' }).click();
+
+  await tv.getByRole('button', { name: 'Ett bytte' }).click();
+  for (const p of [p1, p2]) {
+    await p.locator('.slot').nth(0).click();
+    if (p === p1) await shot(p, 'mobil-bytte');
+    await p.locator('.slot').nth(7).click();
+    await p.getByRole('button', { name: 'Flytt den' }).click();
+  }
+  await tv.getByRole('button', { name: 'Ny sjanse' }).waitFor();
+  assert.equal(await tv.getByRole('button', { name: 'Ett bytte' }).count(), 0);
+  await tv.locator('.badge small').filter({ hasText: 'før 56 %' }).waitFor();
+  step('Største krangel og Ett bytte');
+
+  await tv.getByRole('button', { name: 'Ny sjanse' }).click();
+  await p1.locator('.sort-row').nth(0).waitFor();
+  await shot(p1, 'mobil-sjanse');
+  const box = await p1.locator('.sort-row').nth(0).boundingBox(), to = await p1.locator('.sort-row').nth(3).boundingBox();
+  const firstName = await p1.locator('.sort-row span').nth(0).innerText();
+  await p1.mouse.move(box.x + 90, box.y + 20); await p1.mouse.down(); await p1.mouse.move(box.x + 90, to.y + 20, { steps: 8 }); await p1.mouse.up();
+  await p1.locator('.sort-row span').nth(3).filter({ hasText: firstName }).waitFor();
+  await p1.getByRole('button', { name: 'Send listen' }).click();
+  await p2.getByRole('button', { name: 'Send listen' }).click();
+  await tv.getByText('Ada flyttet seg mest.').waitFor();
+  step('Ny sjanse: dra i listen, og TV-en viser hvem som flyttet seg mest');
+
+  await tv.getByRole('button', { name: 'Stopp' }).click();
+  await tv.locator('[data-game=skjult]').click();
+  await tv.getByText('Temaet er hemmelig').waitFor();
+  await p1.locator('.slot').first().waitFor();
+  assert.equal(await p1.locator('.end').first().innerText(), 'Øverst');
+  await blind(p1, [0, 1, 2, 3, 4, 5, 6, 7]); await blind(p2, [0, 1, 2, 3, 4, 5, 6, 7]);
+  await tv.locator('.badge b').filter({ hasText: '100 %' }).waitFor();
+  assert.equal(await tv.getByText('Temaet er hemmelig').count(), 0);
+  await tv.getByRole('button', { name: 'Stillingen' }).click();
+  await tv.locator('.bars li', { hasText: 'Rangeringer' }).filter({ hasText: '78 %' }).waitFor();
+  step('Skjult tema avsløres etterpå, og stillingen viser likhet i snitt');
+  await tv.getByRole('button', { name: 'Til spillene' }).click();
   await tv.getByRole('button', { name: 'Avslutt rommet' }).click();
   await tv.getByRole('button', { name: 'Trykk igjen' }).click();
   await p1.getByText('Rommet er avsluttet').waitFor();

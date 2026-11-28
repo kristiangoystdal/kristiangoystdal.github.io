@@ -92,10 +92,12 @@
     <!-- Stillingen -->
     <section v-else-if="st.phase === 'score'" class="sheet score">
       <h1 v-if="total.n">Dere er enige {{ total.agree }} av {{ total.n }} ganger</h1>
-      <h1 v-else>Ingen runder spilt ennå</h1>
+      <h1 v-else-if="!ranked.n && !duels">Ingen runder spilt ennå</h1>
+      <h1 v-else>Stillingen</h1>
       <div class="score-cols">
         <ul class="bars">
           <li v-for="g in perGame" :key="g.id"><span>{{ g.navn }}</span><i :style="{ '--w': g.pct + '%' }"></i><b>{{ g.pct }} %</b></li>
+          <li v-if="ranked.n"><span>Rangeringer, hvor like</span><i :style="{ '--w': ranked.pct + '%' }"></i><b>{{ ranked.pct }} %</b></li>
         </ul>
         <div v-if="duels" class="points">
           <h2>Forsvareren</h2>
@@ -106,6 +108,47 @@
       <footer class="bar">
         <button class="btn quiet" type="button" @click="resetScore">{{ confirming === 'score' ? 'Trykk igjen for å nullstille' : 'Nullstill stillingen' }}</button>
         <button class="btn" type="button" @click="toMenu">Til spillene</button>
+      </footer>
+    </section>
+
+    <!-- Rangering: begge svarer, eller listene side om side -->
+    <section v-else-if="game && task && rank" class="ranking">
+      <div class="question">
+        <p class="game-name">{{ game.navn }}</p>
+        <h1 v-if="game.id === 'skjult' && !rank.lists">Temaet er hemmelig. Stol på magefølelsen.</h1>
+        <h1 v-else>{{ task.tekst }}</h1>
+      </div>
+      <div v-if="!rank.lists" class="sides">
+        <div v-for="s in seats" :key="s.seat" class="side" :class="'side-' + s.seat"><p class="who">{{ nameOf(s.seat) }}</p><p class="says">{{ rankStatus(s.seat) }}</p></div>
+      </div>
+      <div v-else class="lists">
+        <div v-for="s in seats" :key="s.seat" class="list" :class="'list-' + s.seat">
+          <p class="who">{{ nameOf(s.seat) }}<template v-if="st.phase === 'rank'">: {{ rankStatus(s.seat) }}</template></p>
+          <ol><li v-for="(item, pos) in rank.lists[s.seat]" :key="item" :class="{ hot: isHot(item), dim: rank.fight !== null && rank.fight !== item }"><b>{{ pos + 1 }}</b><span>{{ task.items[item] }}</span></li></ol>
+        </div>
+        <div class="middle">
+          <svg viewBox="0 0 100 800" preserveAspectRatio="none" aria-hidden="true">
+            <path v-for="l in links" :key="l.item" :class="{ hot: isHot(l.item), dim: rank.fight !== null && rank.fight !== l.item }" :d="`M0 ${l.y1}C50 ${l.y1} 50 ${l.y2} 100 ${l.y2}`"></path>
+          </svg>
+          <p v-if="rank.fight !== null" class="badge big" role="timer">{{ fightLeft }}</p>
+          <p v-else class="badge" aria-live="polite"><b>{{ sim }} %</b><span>like</span><small v-if="simBefore !== null">før {{ simBefore }} %</small></p>
+        </div>
+      </div>
+      <p class="ends"><template v-if="st.phase === 'rank' && rank.step === 'swap'">Flytt én ting hos den andre, og begrunn det.</template><template v-else-if="st.phase === 'rank' && rank.step === 'again'">Ranger på nytt.</template><template v-else-if="rank.fight !== null">Største krangel: {{ task.items[rank.fight] }}</template><template v-else-if="movedText">{{ movedText }}</template><template v-else-if="rank.lists">Øverst: {{ task.top.toLowerCase() }}. Nederst: {{ task.bottom.toLowerCase() }}.</template></p>
+      <footer class="bar">
+        <button class="btn quiet" type="button" @click="toMenu">{{ st.phase === 'lists' ? 'Stopp' : 'Avbryt' }}</button>
+        <template v-if="st.phase === 'rank'">
+          <button v-if="!rank.lists" class="btn quiet" type="button" @click="next">Bytt oppgave</button>
+          <button v-else class="btn quiet" type="button" @click="cancelTwist">Tilbake til listene</button>
+        </template>
+        <template v-else>
+          <button v-if="rank.fight !== null" class="btn quiet" type="button" @click="endFight">Ferdig kranglet</button>
+          <button v-else class="btn quiet" type="button" :disabled="sim === 100" @click="fight">Største krangel</button>
+          <button v-if="!did('swap')" class="btn quiet" type="button" @click="twist('swap')">Ett bytte</button>
+          <button v-if="!did('again')" class="btn quiet" type="button" @click="twist('again')">Ny sjanse</button>
+          <button class="btn quiet" type="button" @click="toScore">Stillingen</button>
+          <button class="btn" type="button" @click="next">Neste</button>
+        </template>
       </footer>
     </section>
 
@@ -154,6 +197,35 @@
                 :aria-pressed="myAnswer === o.id" :disabled="sending" @click="answer(o.id)">{{ o.text }}</button>
       </div>
       <p class="hint">{{ myAnswer === undefined ? 'Svaret er hemmelig til begge har svart.' : allIn ? 'Se på TV-en.' : 'Sendt. Du kan ombestemme deg til begge har svart.' }}</p>
+    </section>
+    <section v-else-if="st.phase === 'rank' && rank && task && mySeat && !rankDone(mySeat)" class="ask tall" :key="'rang' + st.round">
+      <template v-if="rank.step === 'blind'">
+        <p class="game-name">{{ game.id === 'skjult' ? 'Temaet er hemmelig' : task.tekst }}</p>
+        <h1>{{ current }}</h1>
+        <p class="end">{{ game.id === 'skjult' ? 'Øverst' : task.top }}</p>
+        <div class="slots">
+          <button v-for="(item, slot) in slots" :key="slot" class="slot" type="button" :class="{ taken: item !== null }" :disabled="sending || item !== null" :aria-label="'Plass ' + (slot + 1)" @click="place(slot)"><b>{{ slot + 1 }}</b><span>{{ item === null ? '' : task.items[item] }}</span></button>
+        </div>
+        <p class="end">{{ game.id === 'skjult' ? 'Nederst' : task.bottom }}</p>
+      </template>
+      <template v-else-if="rank.step === 'swap'">
+        <p class="game-name">Listen til {{ nameOf(other(mySeat)) }}</p>
+        <p class="lede">{{ swapPick === null ? 'Velg en ting du vil flytte.' : 'Trykk på plassen den skal til.' }}</p>
+        <div class="slots">
+          <button v-for="(item, pos) in preview" :key="pos" class="slot taken" type="button" :class="{ on: item === swapPick }" @click="tapSwap(pos)"><b>{{ pos + 1 }}</b><span>{{ task.items[item] }}</span></button>
+        </div>
+        <button class="choice" type="button" :disabled="sending || swapTo === null" @click="sendSwap">Flytt den</button>
+      </template>
+      <template v-else>
+        <p class="game-name">{{ task.tekst }}</p>
+        <p class="lede">Dra for å endre listen din.</p>
+        <Sorter :order="draft" :items="task.items" label="Din liste" @move="moveDraft"></Sorter>
+        <button class="choice" type="button" :disabled="sending" @click="sendDraft">Send listen</button>
+      </template>
+    </section>
+    <section v-else-if="(st.phase === 'rank' || st.phase === 'lists') && rank" class="ask">
+      <h1>{{ st.phase === 'rank' ? 'Sendt' : 'Se på TV-en' }}</h1>
+      <p class="lede">{{ st.phase === 'rank' ? 'Venter på ' + nameOf(other(mySeat)) + '.' : sim + ' % like.' }}</p>
     </section>
     <section v-else-if="(st.phase === 'argue' || st.phase === 'ask') && st.duel && task" class="ask">
       <p class="game-name">Forsvareren</p>
