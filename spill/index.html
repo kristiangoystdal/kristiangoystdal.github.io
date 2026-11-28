@@ -3,24 +3,26 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Uenig</title>
-  <meta name="description" content="Små spørsmål for to: svar i hemmelighet på mobilen, se svarene på TV-en og diskuter.">
+  <title>Spillkveld</title>
+  <meta name="description" content="Spill for to: svar i hemmelighet på mobilen, se svarene på TV-en og diskuter.">
   <meta name="theme-color" content="#1c1b4b">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400;500;700;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="felles/style.css">
   <script src="https://unpkg.com/vue@3.4.38/dist/vue.global.prod.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-  <script type="module" src="app.js"></script>
+  <script type="module" src="felles/app.js"></script>
 </head>
 <body>
 <div id="app" v-cloak>
 
   <!-- ============ Start ============ -->
   <main v-if="screen === 'start'" class="start">
-    <h1 class="logo"><span>Ue</span><span>nig</span></h1>
-    <p class="lede">Svar i hemmelighet på hver deres mobil. Se på TV-en om dere er enige. Diskuter.</p>
+    <a v-if="preset" class="back" :href="pageUrl('')">Alle spillene</a>
+    <h1 v-if="preset" class="game-hero">{{ preset.navn }}</h1>
+    <h1 v-else class="logo"><span>Spill</span><span>kveld</span></h1>
+    <p class="lede">{{ preset ? preset.hjelp : 'Svar i hemmelighet på hver deres mobil. Se på TV-en om dere er enige. Diskuter.' }}</p>
     <div class="start-cols">
       <form class="join" @submit.prevent="join">
         <h2>På mobilen</h2>
@@ -34,6 +36,7 @@
       </form>
       <section class="tv">
         <h2>På TV-en</h2>
+        <p class="hint">Rommet gjelder for alle spillene, så dere kan bytte underveis.</p>
         <button class="btn" type="button" @click="createRoom">Lag rom</button>
         <form class="pin" @submit.prevent="openLocked">
           <label>Har dere et fast rom?
@@ -44,6 +47,9 @@
       </section>
     </div>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <nav v-if="!preset && !invited" class="overview" aria-label="Spillene">
+      <a v-for="g in menu" :key="g.id" class="game" :href="pageUrl(g.mappe + '/')"><b>{{ g.navn }}</b><span>{{ g.hjelp }}</span></a>
+    </nav>
   </main>
 
   <main v-else-if="screen === 'busy'" class="busy" aria-live="polite"><p>{{ busyText }} …</p></main>
@@ -56,7 +62,7 @@
     <!-- Rom og meny -->
     <section v-if="st.phase === 'menu'" class="sheet menu">
       <header class="menu-head">
-        <h1 class="logo small"><span>Ue</span><span>nig</span></h1>
+        <h1 class="logo small"><span>Spill</span><span>kveld</span></h1>
         <ul class="seats">
           <li v-for="s in seats" :key="s.seat" :class="'seat-' + s.seat">
             <template v-if="s.uid">{{ s.name }} <button class="link" type="button" @click="free(s.seat)">{{ confirming === 'seat' + s.seat ? 'Trykk igjen' : 'Frigjør' }}</button></template>
@@ -72,13 +78,20 @@
         </div>
         <div class="qr" v-html="qrSvg" aria-label="QR-kode for å bli med"></div>
       </div>
+      <div v-else-if="home" class="game-home">
+        <h1 class="game-hero">{{ home.navn }}</h1>
+        <p class="lede">{{ home.hjelp }}</p>
+        <p v-if="homeScore">{{ homeScore }}</p>
+        <button v-if="home.left" class="btn big" type="button" @click="play(home.id)">Start</button>
+        <button v-else class="btn big" type="button" @click="restartGame(home.id)">Alle oppgavene er brukt. Bruk dem på nytt</button>
+        <p v-if="home.left" class="hint">{{ home.left }} {{ home.left === 1 ? 'oppgave' : 'oppgaver' }} igjen</p>
+      </div>
       <template v-else>
         <div class="games">
           <button class="game mix" type="button" :disabled="!anyLeft" @click="play('mix')"><b>Overrask oss</b><span>Et tilfeldig spill hver runde.</span></button>
           <div v-for="g in menu" :key="g.id" class="game-wrap">
-            <button class="game" type="button" :disabled="!g.left" :data-game="g.id" :data-left="g.left" @click="play(g.id)"><b>{{ g.navn }}</b><span>{{ g.hjelp }}</span></button>
-            <button v-if="!g.left" class="link again" type="button" @click="restartGame(g.id)">Alle brukt. Bruk dem på nytt</button>
-            <span v-else-if="g.left <= 3" class="left">{{ g.left }} igjen</span>
+            <button class="game" type="button" :data-game="g.id" :data-left="g.left" @click="openGame(g.id)"><b>{{ g.navn }}</b><span>{{ g.hjelp }}</span></button>
+            <span v-if="g.left <= 3" class="left">{{ g.left ? g.left + ' igjen' : 'Alle brukt' }}</span>
           </div>
         </div>
       </template>
@@ -86,6 +99,7 @@
         <button class="btn quiet" type="button" @click="endRoom">{{ confirming === 'end' ? 'Trykk igjen' : locked ? 'Lukk rommet' : 'Avslutt rommet' }}</button>
         <button class="btn quiet" type="button" @click="fullscreen">Fullskjerm</button>
         <button v-if="full" class="btn quiet" type="button" @click="toScore">Stillingen</button>
+        <button v-if="home" class="btn quiet" type="button" @click="toHub">Alle spillene</button>
       </footer>
     </section>
 
@@ -102,8 +116,8 @@
         </ul>
         <div v-if="hasPoints" class="points">
           <h2>Poeng</h2>
-          <p class="seat-a"><b>{{ st.points.a }}</b> {{ nameOf('a') }}</p>
-          <p class="seat-b"><b>{{ st.points.b }}</b> {{ nameOf('b') }}</p>
+          <p class="seat-a"><b>{{ pointSum('a') }}</b> {{ nameOf('a') }}</p>
+          <p class="seat-b"><b>{{ pointSum('b') }}</b> {{ nameOf('b') }}</p>
         </div>
       </div>
       <footer class="bar">
@@ -295,7 +309,7 @@
       </template>
       <template v-else>
         <p class="game-name">{{ task.tekst }}</p>
-        <p class="lede">Dra for å endre listen din.</p>
+        <p class="lede">{{ rank.step === 'full' ? task.top + ' øverst, ' + task.bottom.toLowerCase() + ' nederst. Dra i listen.' : 'Dra for å endre listen din.' }}</p>
         <Sorter :order="draft" :items="task.items" label="Din liste" @move="moveDraft"></Sorter>
         <button class="choice" type="button" :disabled="sending" @click="sendDraft">Send listen</button>
       </template>
@@ -322,7 +336,7 @@
     </section>
     <section v-else class="ask">
       <h1>Du er med</h1>
-      <p class="lede">{{ full ? 'Velg et spill på TV-en.' : 'Venter på den andre.' }}</p>
+      <p class="lede">{{ !full ? 'Venter på den andre.' : home ? home.navn + ' starter snart.' : 'Velg et spill på TV-en.' }}</p>
       <button v-if="locked" class="link" type="button" @click="freeTv">{{ confirming === 'tv' ? 'Trykk igjen for å frigjøre TV-en' : 'Vi har byttet TV' }}</button>
     </section>
     <p v-if="error" class="error toast" role="alert" @click="error = ''">{{ error }}</p>

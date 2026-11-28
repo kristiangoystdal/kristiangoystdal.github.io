@@ -22,11 +22,14 @@ button { cursor: pointer; }
 .toast { position: fixed; z-index: 9; left: 50%; bottom: 90px; transform: translateX(-50%); max-width: 90vw; }
 
 /* Ordet er delt der skjermen er delt. */
-.logo { font-size: clamp(4.5rem, 15vw, 11rem); display: flex; padding-bottom: .2em; }
+.logo { font-size: clamp(3rem, 11vw, 8rem); display: flex; padding-bottom: .2em; }
 .logo span { padding: .02em .1em .12em; }
 .logo span:first-child { background: var(--a); color: var(--on-a); padding-left: .16em; }
 .logo span:last-child { background: var(--b); color: var(--on-b); padding-right: .16em; transform: translateY(.14em); }
-.logo.small { font-size: 3rem; }
+.logo.small { font-size: 2.4rem; }
+.game-hero { font-size: clamp(2.8rem, 8vw, 7rem); }
+.game-home { flex: 1; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 18px; }
+.btn.big { font-size: 1.4em; padding: .6em 1.6em; }
 
 .start { max-width: 1000px; margin: 0 auto; padding: max(32px, 6vh) 20px 40px; display: grid; gap: 32px; }
 .lede { font-size: 1.25rem; max-width: 34em; }
@@ -38,6 +41,14 @@ input { border: 2px solid var(--ink); border-radius: 10px; background: #fff; pad
 .code-input, .pin-input { font-size: 1.5rem; font-weight: 700; letter-spacing: .12em; }
 .pin-input::placeholder { letter-spacing: 0; font-weight: 400; }
 .busy { min-height: 100vh; display: grid; place-items: center; font-size: 1.5rem; }
+
+/* Oversikten på startsiden, samme kort som på TV-en */
+.back { justify-self: start; color: inherit; text-underline-offset: 3px; }
+.overview { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 12px; }
+a.game { color: inherit; text-decoration: none; padding: .8em 1em; }
+a.game:hover { background: var(--b); }
+a.game span { font-size: .92em; }
+@media (max-width: 520px) { .overview { grid-template-columns: 1fr 1fr; gap: 10px; } a.game { padding: .7em; font-size: .92rem; } }
 
 /* TV: to halvdeler */
 .host { position: relative; min-height: 100vh; overflow: hidden; isolation: isolate; background: var(--ink); font-size: clamp(18px, 1.5vw, 30px); }

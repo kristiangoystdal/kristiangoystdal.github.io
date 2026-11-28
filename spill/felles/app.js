@@ -1,4 +1,4 @@
-// Uenig: TV-en er verten, de to mobilene er spillerne på plass a og b.
+// Spillene under /spill/ deler én app og ett rom. TV-en er verten, de to mobilene er spillerne på plass a og b.
 import * as S from './sync.js';
 import { GAMES, TASKS } from './packs.js';
 import * as R from './rank.js';
@@ -7,26 +7,31 @@ import { Sorter } from './sorter.js';
 
 const { createApp, ref, computed, watch, onMounted, onBeforeUnmount } = Vue;
 
-const SESSION = 'uenig-session-v1';
-const NAME = 'uenig-name-v1';
+const SESSION = 'spill-session-v1';
+const NAME = 'spill-name-v1';
 const SECONDS = 30;
 const FIGHT_SECONDS = 60;
 const params = new URLSearchParams(location.search);
 const EMU = params.has('emu');
 
+const OLD_SESSION = 'uenig-session-v1', OLD_NAME = 'uenig-name-v1'; // før spillene ble delt opp
 const load = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
 const save = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* privat modus */ } };
 const parse = (s) => { try { return JSON.parse(s); } catch (e) { return null; } };
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const other = (seat) => (seat === 'a' ? 'b' : 'a');
 const GAME = Object.fromEntries(GAMES.map((g) => [g.id, g]));
+// Siden spill/<mappe>/ åpner rett i ett spill.
+const PRESET = GAME[document.documentElement.dataset.spill] ? document.documentElement.dataset.spill : null;
+const BASE = new URL('.', document.baseURI);
 const TASK = Object.fromEntries(TASKS.map((t) => [t.id, t]));
 
 // fase: menu | argue (Forsvareren snakker) | ask | reveal | score
 // rangering: rank (begge svarer, rank.step sier på hva) | lists (listene på TV-en)
 // fase 3: form (begge svarer) | formreveal (result: { answers, sim, gained })
-// rank: { step: blind | swap | again, order, lists: {a, b}, sims: [], fight, end, swaps, moved, done: [] }
-const freshState = () => ({ phase: 'menu', round: 0, mode: null, game: null, task: null, duel: null, rank: null, result: null, used: [], stats: {}, points: { a: 0, b: 0 } });
+// rank: { step: blind | full | swap | again, order, lists: {a, b}, sims: [], fight, end, swaps, moved, done: [] }
+// home: spillet dere er inne i, eller null for oversikten
+const freshState = (home = null) => ({ phase: 'menu', home, round: 0, mode: null, game: null, task: null, duel: null, rank: null, result: null, used: [], stats: {}, points: {} });
 
 createApp({
   components: { Sorter },
@@ -37,7 +42,7 @@ createApp({
     const uid = ref(null);
     const code = ref('');
     const data = ref(null);
-    const name = ref(load(NAME) || '');
+    const name = ref(load(NAME) || load(OLD_NAME) || '');
     const joinCode = ref(S.cleanCode(params.get('rom')));
     const pin = ref('');
     const confirming = ref('');
@@ -46,7 +51,12 @@ createApp({
     let unwatch = null;
 
     /* ---------- Det vi vet om rommet ---------- */
-    const st = computed(() => ({ ...freshState(), ...(parse(data.value && data.value.state) || {}) }));
+    const st = computed(() => {
+      const s = { ...freshState(), ...(parse(data.value && data.value.state) || {}) };
+      // Før oppdelingen lå poengene samlet. De kom fra Forsvareren og Hvor enig?, og beholdes samlet.
+      if (typeof s.points.a === 'number') s.points = s.points.a || s.points.b ? { forsvarer: s.points } : {};
+      return s;
+    });
     const locked = computed(() => S.isLocked(code.value));
     const seats = computed(() => {
       const p = (data.value && data.value.players) || {};
@@ -150,6 +160,23 @@ createApp({
     });
     const likeness = computed(() => GAMES.filter((g) => g.motor && st.value.stats[g.id]).map((g) => ({ id: g.id, navn: g.navn, pct: Math.round(st.value.stats[g.id].sum / st.value.stats[g.id].n) })));
     const hasPoints = computed(() => !!st.value.stats.forsvarer || !!st.value.stats.enig);
+    const pointSum = (seat) => Object.values(st.value.points).reduce((t, p) => t + p[seat], 0);
+    const home = computed(() => menu.value.find((g) => g.id === st.value.home) || null);
+    /** Stillingen i spillet dere er inne i, i én setning. */
+    const homeScore = computed(() => {
+      const g = home.value, s = g && st.value.stats[g.id];
+      if (!s) return '';
+      const p = st.value.points[g.id], pts = p ? ` Poeng: ${nameOf('a')} ${p.a}, ${nameOf('b')} ${p.b}.` : '';
+      if (g.duell) return `${s.n} ${s.n === 1 ? 'runde' : 'runder'} spilt.${pts}`;
+      if (g.rang || g.motor) return `Dere er ${Math.round(s.sum / s.n)} % like over ${s.n} ${s.n === 1 ? 'runde' : 'runder'}.${pts}`;
+      return `Enige ${s.agree} av ${s.n} ganger.`;
+    });
+    /** Adressen til et spill, eller til oversikten. */
+    const pageUrl = (path) => new URL(path, BASE).href + (EMU ? '?emu' : '');
+    // Kom hit via QR-koden: vis bare skjemaet.
+    const invited = !!S.cleanCode(params.get('rom'));
+    const preset = PRESET ? GAME[PRESET] : null;
+    watch(() => (game.value || home.value || preset || {}).navn, (navn) => { document.title = navn || 'Spillkveld'; }, { immediate: true });
     const duels = computed(() => (st.value.stats.forsvarer || { n: 0 }).n);
 
     const verdict = computed(() => {
@@ -193,6 +220,7 @@ createApp({
       });
     }
     function leave() {
+      save(OLD_SESSION, null);
       if (unwatch) unwatch();
       unwatch = null;
       save(SESSION, null);
@@ -202,15 +230,15 @@ createApp({
     }
     const createRoom = () => busy('Lager rom', async () => {
       uid.value = await S.connect();
-      await follow(await S.createRoom(freshState()), 'host');
+      await follow(await S.createRoom(freshState(PRESET)), 'host');
     });
     function openLocked() {
       const c = S.cleanCode(pin.value);
       if (!S.isLocked(c)) { error.value = 'Koden til et fast rom er fire tall.'; return; }
       return busy('Åpner rommet', async () => {
         uid.value = await S.connect();
-        await S.openLocked(c, freshState());
-        await follow(c, 'host');
+        await S.openLocked(c, freshState(PRESET));
+        if (await follow(c, 'host')) goPreset();
       });
     }
     function join() {
@@ -227,12 +255,17 @@ createApp({
     }
     /** Ny innlasting: fortsett i samme rom. */
     function resume() {
-      const s = load(SESSION);
+      const s = load(SESSION) || load(OLD_SESSION);
       if (!s || !S.validCode(s.code) || (joinCode.value && joinCode.value !== s.code)) return;
       return busy('Kobler til igjen', async () => {
         uid.value = await S.connect();
-        await follow(s.code, s.role);
+        if (await follow(s.code, s.role) && s.role === 'host') goPreset();
       });
+    }
+
+    /** Åpnet TV-en siden til ett spill, går rommet dit. En runde som er i gang, får fortsette. */
+    function goPreset() {
+      if (PRESET && st.value.phase === 'menu' && st.value.home !== PRESET) setState({ home: PRESET });
     }
 
     /* ---------- Verten ---------- */
@@ -244,10 +277,10 @@ createApp({
     /** Ny oppgave. mode er et spill, eller 'mix' for et tilfeldig spill hver gang. */
     async function nextTask(mode) {
       const open = menu.value.filter((g) => g.left && (mode === 'mix' || g.id === mode));
-      if (!open.length) { await setState({ phase: 'menu', mode: null, game: null, task: null, duel: null, rank: null, result: null }); return; }
+      if (!open.length) { await setState({ phase: 'menu', home: mode === 'mix' ? null : mode, mode: null, game: null, task: null, duel: null, rank: null, result: null }); return; }
       const g = pick(open);
       const t = pick(TASKS.filter((x) => x.spill === g.id && !st.value.used.includes(x.id)));
-      const newRank = g.rang ? { step: 'blind', order: R.shuffled(), lists: null, sims: [], fight: null, end: null, swaps: null, moved: null, done: [] } : null;
+      const newRank = g.rang ? { step: g.id === 'ranking' ? 'full' : 'blind', order: R.shuffled(), lists: null, sims: [], fight: null, end: null, swaps: null, moved: null, done: [] } : null;
       const duel = g.duell ? { seat: pick(['a', 'b']), side: pick(['for', 'mot']), end: null } : null;
       await S.clearAnswers(code.value).catch(() => {});
       await setState({ phase: g.motor ? 'form' : newRank ? 'rank' : duel ? 'argue' : 'ask', mode, game: g.id, task: t.id, duel, rank: newRank, result: null, round: st.value.round + 1, used: [...st.value.used, t.id] });
@@ -257,17 +290,23 @@ createApp({
     const restartGame = (id) => setState({ used: st.value.used.filter((u) => !TASK[u] || TASK[u].spill !== id) });
     const startClock = () => setState({ duel: { ...st.value.duel, end: Date.now() + SECONDS * 1000 } });
     const judge = () => { if (st.value.phase === 'argue') setState({ phase: 'ask' }); };
+    /** Poengene ligger per spill. */
+    function addPointsTo(s, gained) {
+      const old = s.points[s.game] || { a: 0, b: 0 };
+      return { ...s.points, [s.game]: { a: old.a + (gained.a || 0), b: old.b + (gained.b || 0) } };
+    }
     function reveal() {
       if (st.value.phase !== 'ask' || !allIn.value) return;
       const s = st.value, a = { ...answers.value };
       const agree = s.duel ? null : a.a === a.b;
       const old = s.stats[s.game] || { n: 0, agree: 0 };
       const stats = { ...s.stats, [s.game]: { n: old.n + 1, agree: old.agree + (agree ? 1 : 0) } };
-      const points = { ...s.points };
-      if (s.duel && a[other(s.duel.seat)] === '0') points[s.duel.seat]++;
+      const points = s.duel && a[other(s.duel.seat)] === '0' ? addPointsTo(s, { [s.duel.seat]: 1 }) : s.points;
       setState({ phase: 'reveal', result: { answers: a, agree }, stats, points });
     }
-    const toMenu = () => setState({ phase: 'menu', mode: null, game: null, task: null, duel: null, rank: null, result: null });
+    const toMenu = () => setState({ phase: 'menu', home: st.value.mode === 'mix' ? null : st.value.game || st.value.home, mode: null, game: null, task: null, duel: null, rank: null, result: null });
+    const openGame = (id) => setState({ home: id });
+    const toHub = () => setState({ phase: 'menu', home: null });
     const toScore = () => setState({ phase: 'score', game: null, task: null, duel: null, rank: null, result: null });
     function showForm() {
       if (!formAllIn.value) return;
@@ -277,7 +316,7 @@ createApp({
       setState({
         phase: 'formreveal', result: { answers: { a, b }, sim, gained },
         stats: { ...s.stats, [s.game]: { n: old.n + 1, sum: old.sum + sim } },
-        points: gained ? { a: s.points.a + gained.a, b: s.points.b + gained.b } : s.points
+        points: gained ? addPointsTo(s, gained) : s.points
       });
     }
     /** Alle har rangert, byttet eller rangert på nytt: regn ut og vis listene. */
@@ -290,6 +329,10 @@ createApp({
         k.lists = { a: R.toList(k.order, a), b: R.toList(k.order, b) };
         const old = s.stats[s.game] || { n: 0, sum: 0 };
         stats = { ...s.stats, [s.game]: { n: old.n + 1, sum: old.sum + R.similarity(k.lists.a, k.lists.b) } };
+      } else if (k.step === 'full') {
+        k.lists = { a, b };
+        const old = s.stats[s.game] || { n: 0, sum: 0 };
+        stats = { ...s.stats, [s.game]: { n: old.n + 1, sum: old.sum + R.similarity(a, b) } };
       } else if (k.step === 'swap') {
         const apply = (list, x) => R.move(list, list.indexOf(x.item), x.to);
         k.lists = { a: apply(k.lists.a, b), b: apply(k.lists.b, a) };
@@ -298,7 +341,7 @@ createApp({
         k.moved = { a: R.distance(k.lists.a, a), b: R.distance(k.lists.b, b) };
         k.lists = { a, b };
       }
-      if (k.step !== 'blind') k.done = [...k.done, k.step];
+      if (k.step === 'swap' || k.step === 'again') k.done = [...k.done, k.step];
       k.sims = [...k.sims, R.similarity(k.lists.a, k.lists.b)];
       setState({ phase: 'lists', rank: k, stats });
     }
@@ -326,7 +369,7 @@ createApp({
       leave();
       if (!keep) await S.deleteRoom(c);
     });
-    const resetScore = () => confirm('score', () => setState({ stats: {}, points: { a: 0, b: 0 } }));
+    const resetScore = () => confirm('score', () => setState({ stats: {}, points: {} }));
 
     // Når alle har svart, avsløres svarene av seg selv etter et lite øyeblikk.
     let revealTimer = null;
@@ -350,8 +393,8 @@ createApp({
       if (screen.value === 'host' && st.value.phase === 'argue' && d && d.end && now.value >= d.end) judge();
     }, 200);
 
-    const joinUrl = computed(() => `${location.origin}${location.pathname}?rom=${code.value}${EMU ? '&emu' : ''}`);
-    const shortUrl = computed(() => (location.host + location.pathname).replace(/index\.html$/, '').replace(/\/$/, ''));
+    const joinUrl = computed(() => `${BASE.href}?rom=${code.value}${EMU ? '&emu' : ''}`);
+    const shortUrl = computed(() => (BASE.host + BASE.pathname).replace(/\/$/, ''));
     const qrSvg = computed(() => {
       if (!code.value || typeof qrcode !== 'function') return '';
       const q = qrcode(0, 'M');
@@ -425,7 +468,8 @@ createApp({
     watch(() => [screen.value, st.value.round, rank.value && rank.value.step, mySeat.value].join(), () => {
       swapPick.value = null;
       swapTo.value = null;
-      if (screen.value === 'player' && rank.value && rank.value.lists && mySeat.value) draft.value = (rank.value.step === 'again' && rankAnswer(mySeat.value)) || rank.value.lists[mySeat.value].slice();
+      if (screen.value === 'player' && rank.value && rank.value.step === 'full' && mySeat.value) draft.value = rank.value.order.slice();
+      else if (screen.value === 'player' && rank.value && rank.value.lists && mySeat.value) draft.value = (rank.value.step === 'again' && rankAnswer(mySeat.value)) || rank.value.lists[mySeat.value].slice();
     }, { immediate: true });
     const theirs = computed(() => (rank.value && rank.value.lists && mySeat.value ? rank.value.lists[other(mySeat.value)] : []));
     const preview = computed(() => (swapTo.value === null ? theirs.value : R.move(theirs.value, theirs.value.indexOf(swapPick.value), swapTo.value)));
@@ -445,7 +489,7 @@ createApp({
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); clearInterval(tick); });
 
     return {
-      screen, error, busyText, code, name, joinCode, pin, confirming, sending, st, locked, seats, nameOf, full, mySeat, game, task, options, optionText,
+      pageUrl, invited, home, homeScore, preset, openGame, toHub, pointSum, screen, error, busyText, code, name, joinCode, pin, confirming, sending, st, locked, seats, nameOf, full, mySeat, game, task, options, optionText,
       answers, voters, allIn, duelSide, secondsLeft, menu, anyLeft, total, perGame, duels, verdict, createRoom, openLocked, join, leave, play, next,
       restartGame, startClock, judge, toMenu, toScore, free, freeTv, endRoom, resetScore, shortUrl, qrSvg, fullscreen, myAnswer, myTurn, answer, other,
       rank, rankDone, rankStatus, sim, simBefore, fightLeft, did, links, isHot, movedText, ranked, twist, fight, endFight, cancelTwist,

@@ -1,4 +1,5 @@
-// Alt som snakker med Firebase. Et rom ligger i uenig/<KODE>:
+// Alt som snakker med Firebase. Rommet er felles for spillene under /spill/ og ligger i uenig/<KODE>
+// (navnet er fra den første utgaven, og beholdes så det faste rommet ikke går tapt):
 //   host      uid-en til TV-en (bare den kan endre state)
 //   created   når rommet ble laget
 //   state     JSON: fase, oppgave, brukte oppgaver og stilling
@@ -82,7 +83,7 @@ export async function takeSeat(code, name) {
   for (const s of mine ? [mine] : ['a', 'b']) {
     if (await tryWrite(set(room(code, 'players', s), { uid, name }))) return s;
   }
-  throw new Error(isLocked(code) ? `Koden ${code} virker ikke på denne mobilen. Er det deres faste rom, kan TV-en frigjøre plassen din.` : 'Rommet er fullt. Uenig er for to.');
+  throw new Error(isLocked(code) ? `Koden ${code} virker ikke på denne mobilen. Er det deres faste rom, kan TV-en frigjøre plassen din.` : 'Rommet er fullt. Spillene er for to.');
 }
 
 /** Følger hele rommet. cb får rommet (eller null når det er borte eller vi ikke lenger har plass). */

@@ -1,4 +1,4 @@
-// Spiller Uenig med TV og to mobiler mot Firebase-emulatoren: npm run e2e:uenig (starter emulatoren selv).
+// Spiller Spillkveld med TV og to mobiler mot Firebase-emulatoren: npm run e2e:spillkveld (starter emulatoren selv).
 // SHOTS=<mappe> lagrer skjermbilder.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -6,50 +6,66 @@ import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
+import { GAMES } from '../../felles/packs.js';
+import { pageFor } from '../../felles/sider.mjs';
 
-const root = fileURLToPath(new URL('../../uenig/', import.meta.url));
+const root = fileURLToPath(new URL('../../', import.meta.url));
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
 const server = createServer(async (req, res) => {
-  const path = normalize(new URL(req.url, 'http://x').pathname).replace(/^\/+/, '') || 'index.html';
-  try { const body = await readFile(join(root, path)); res.writeHead(200, { 'content-type': types[extname(path)] || 'text/plain' }); res.end(body); }
+  let path = normalize(new URL(req.url, 'http://x').pathname).replace(/^\/+/, '').replace(/^spill\//, '') || 'index.html';
+  const game = GAMES.find((g) => path === g.mappe + '/');
+  if (game) path = 'index.html';
+  try { const raw = await readFile(join(root, path)); const body = game ? pageFor(game, raw.toString()) : raw; res.writeHead(200, { 'content-type': types[extname(path)] || 'text/plain' }); res.end(body); }
   catch { res.writeHead(404); res.end(); }
 }).listen(0, '127.0.0.1');
 await new Promise((r) => server.once('listening', r));
-const URL_ = `http://127.0.0.1:${server.address().port}/?emu`;
+const URL_ = `http://127.0.0.1:${server.address().port}/spill/?emu`;
 const shots = process.env.SHOTS;
 
 const browser = await chromium.launch();
 const problems = [];
-const open = async (w, h) => {
+const open = async (w, h, at = '') => {
   const page = await (await browser.newContext({ viewport: { width: w, height: h } })).newPage();
   page.setDefaultTimeout(15000);
   page.on('pageerror', (e) => problems.push(e.message));
-  await page.goto(URL_);
+  await page.goto(URL_.replace('?', at + '?'));
   return page;
 };
 const phone = () => open(390, 844);
 const shot = (page, name) => (shots ? page.waitForTimeout(800).then(() => page.screenshot({ path: join(shots, name + '.png') })) : null);
 const join_ = async (page, code, name) => { await page.fill('.code-input', code); await page.fill('.name-input', name); await page.getByRole('button', { name: 'Bli med' }).click(); };
+const enter = async (g, t = tv) => {
+  if (await t.locator('.game-home').count()) await t.getByRole('button', { name: 'Alle spillene' }).click();
+  await t.locator(`[data-game=${g}]`).click();
+  await t.getByRole('button', { name: 'Start', exact: true }).click();
+};
+let tv;
 const step = (t) => console.log('ok  ' + t);
 
 try {
-  const tv = await open(1600, 900);
+  tv = await open(1600, 900);
   await shot(tv, 'start');
+  assert.equal(await tv.locator('.overview a').count(), GAMES.length);
+  // Et rom laget fra siden til ett spill gjelder for alle.
+  await tv.locator('.overview a', { hasText: 'Øde øy' }).click();
+  await tv.locator('.game-hero').filter({ hasText: 'Øde øy' }).waitFor();
   await tv.getByRole('button', { name: 'Lag rom' }).click();
   const code = (await tv.locator('.code-big').innerText()).trim();
   assert.match(code, /^[A-HJKMNP-Z]{4}$/);
   await shot(tv, 'lobby');
   const p1 = await phone(), p2 = await phone(), p3 = await phone();
   await join_(p1, code, 'Ada'); await p1.getByText('Venter på den andre').waitFor();
-  await join_(p2, code, 'Bo'); await p2.getByText('Velg et spill på TV-en').waitFor();
+  await join_(p2, code, 'Bo'); await p2.getByText('Øde øy starter snart').waitFor();
+  await tv.getByRole('button', { name: 'Alle spillene' }).click(); await p2.getByText('Velg et spill på TV-en').waitFor();
   await join_(p3, code, 'Cy'); await p3.getByText('Rommet er fullt').waitFor();
   step('rom med bokstavkode, to spillere, den tredje avvises');
+  await tv.goto(URL_); await tv.locator('.games').waitFor();
   await shot(tv, 'menu');
 
   const games = ['flagg', 'vurdert', 'dom', 'teller', 'men', 'hvem'];
   for (const [i, g] of games.entries()) {
     const same = i % 2 === 0;
-    await tv.locator(`[data-game=${g}]`).click();
+    await enter(`${g}`);
     await p1.locator('.choice').first().waitFor();
     if (i === 0) await shot(p1, 'mobil');
     await p1.locator('.choice').nth(0).click();
@@ -65,7 +81,7 @@ try {
   }
   step('alle seks valgspill, omlasting av TV og mobil midt i en runde');
 
-  await tv.locator('[data-game=forsvarer]').click();
+  await enter('forsvarer');
   await tv.getByRole('button', { name: 'Start klokka' }).click();
   await tv.waitForTimeout(1500);
   await shot(tv, 'klokke');
@@ -82,14 +98,15 @@ try {
 
   await tv.getByRole('button', { name: 'Til spillene' }).click();
   const seen = new Set();
-  await tv.locator('[data-game=flagg]').click();
+  await enter('flagg');
   for (let n = 0; n < 13; n++) {
     const t = await tv.locator('.question h1').innerText();
     assert(!seen.has(t), 'gjentatt oppgave'); seen.add(t);
     await tv.getByRole('button', { name: 'Bytt oppgave' }).click();
     if (n < 12) await tv.waitForFunction((old) => document.querySelector('.question h1')?.innerText !== old, t);
   }
-  await tv.getByText('Alle brukt').first().waitFor();
+  await tv.getByText('Alle oppgavene er brukt').waitFor();
+  await tv.getByRole('button', { name: 'Alle spillene' }).click();
   step('oppgaver gjentas ikke, og spillet sier fra når alle er brukt');
   // Rangering: Blindranking med de tre vriene, og Skjult tema
   const blind = async (p, slots) => {
@@ -98,7 +115,7 @@ try {
       await p.waitForFunction((k) => document.querySelectorAll('.slot')[k]?.classList.contains('taken') || !document.querySelector('.slot'), n);
     }
   };
-  await tv.locator('[data-game=blind]').click();
+  await enter('blind');
   await p1.locator('.slot').first().waitFor();
   await blind(p1, [0, 1, 2]);
   await tv.locator('.side-a .says').filter({ hasText: '3 av 8' }).waitFor();
@@ -145,7 +162,7 @@ try {
   step('Ny sjanse: dra i listen, og TV-en viser hvem som flyttet seg mest');
 
   await tv.getByRole('button', { name: 'Stopp' }).click();
-  await tv.locator('[data-game=skjult]').click();
+  await enter('skjult');
   await tv.getByText('Temaet er hemmelig').waitFor();
   await p1.locator('.slot').first().waitFor();
   assert.equal(await p1.locator('.end').first().innerText(), 'Øverst');
@@ -158,7 +175,7 @@ try {
   await tv.getByRole('button', { name: 'Til spillene' }).click();
   // Fase 3: Skala, Plukk og Poeng
   const send = (p) => p.getByRole('button', { name: 'Send svaret' }).click();
-  const start = async (g) => { await tv.locator(`[data-game=${g}]`).click(); await p1.getByRole('button', { name: 'Send svaret' }).waitFor(); await p2.getByRole('button', { name: 'Send svaret' }).waitFor(); assert(await p1.getByRole('button', { name: 'Send svaret' }).isDisabled()); };
+  const start = async (g) => { await enter(`${g}`); await p1.getByRole('button', { name: 'Send svaret' }).waitFor(); await p2.getByRole('button', { name: 'Send svaret' }).waitFor(); assert(await p1.getByRole('button', { name: 'Send svaret' }).isDisabled()); };
   const result = async (pct, name) => { await tv.locator('.verdict b').filter({ hasText: `${pct} % like` }).waitFor(); await shot(tv, name); };
   const stop = () => tv.getByRole('button', { name: 'Stopp' }).click();
   const before = async () => { await tv.getByRole('button', { name: 'Stillingen' }).click(); const n = (await tv.locator('.points p b').allInnerTexts()).map(Number); await tv.getByRole('button', { name: 'Til spillene' }).click(); return n; };
@@ -202,7 +219,7 @@ try {
   await give(p2, 0, 10); await give(p2, 2, 10); await send(p2);
   await result(50, 'hundre'); await stop();
 
-  await tv.locator('[data-game=bort]').click();
+  await enter('bort');
   await p1.locator('.choice').nth(3).waitFor();
   await p1.locator('.choice').nth(3).click(); await p2.locator('.choice').nth(3).click();
   await tv.locator('.host.agree').waitFor(); await stop();
@@ -210,13 +227,32 @@ try {
   await tv.getByText('Dere er enige 4 av 7 ganger').waitFor();
   for (const n of ['Hvor enig?', 'Hva må du ha?', 'Behold, bytt, kast', 'Øde øy', 'Hundre poeng']) await tv.locator('.bars li', { hasText: n }).waitFor();
   await shot(tv, 'stilling3');
-  await tv.getByRole('button', { name: 'Til spillene' }).click(); await tv.locator('.games').waitFor(); await shot(tv, 'meny3');
+  await tv.getByRole('button', { name: 'Til spillene' }).click(); await tv.locator('.game-home, .games').first().waitFor(); if (await tv.locator('.game-home').count()) await tv.getByRole('button', { name: 'Alle spillene' }).click(); await shot(tv, 'meny3');
   step('fase 3: alle seks spill, poeng for å gjette, omlasting og stilling');
+  await enter('ranking');
+  for (const p of [p1, p2]) await p.locator('.sort-row').nth(7).waitFor();
+  for (const p of [p1, p2]) await p.getByRole('button', { name: 'Send listen' }).click();
+  await tv.locator('.badge b').filter({ hasText: '100 %' }).waitFor();
+  await tv.getByRole('button', { name: 'Stopp' }).click();
+  await tv.locator('.game-home').getByText('Dere er 100 % like over 1 runde.').waitFor();
+  await shot(tv, 'spillside');
+  step('Ranking, og tilbake til spillets egen side');
+  // TV-en åpner siden til et annet spill: samme rom, rett inn i spillet
+  await tv.goto(URL_.replace('?', 'hvem-av-oss/?'));
+  await tv.locator('.game-home h1').filter({ hasText: 'Hvem av oss?' }).waitFor();
+  await p1.getByText('Hvem av oss? starter snart').waitFor();
+  assert.equal(await tv.title(), 'Hvem av oss?');
+  step('egen adresse per spill, i samme rom');
   await tv.getByRole('button', { name: 'Avslutt rommet' }).click();
   await tv.getByRole('button', { name: 'Trykk igjen' }).click();
   await p1.getByText('Rommet er avsluttet').waitFor();
   step('rommet avsluttes');
 
+  // Siden til ett spill, uten rom fra før
+  await tv.goto(URL_);
+  const solo = await open(1200, 800, 'ode-oy/');
+  await solo.locator('.game-hero').filter({ hasText: 'Øde øy' }).waitFor();
+  await shot(solo, 'spillstart');
   // Fast rom
   const lock = async (page) => { await page.fill('.pin-input', '1210'); await page.getByRole('button', { name: 'Åpne fast rom' }).click(); };
   await lock(tv); await tv.locator('.code-big').waitFor();
@@ -225,7 +261,7 @@ try {
   await p3.reload(); await join_(p3, '1210', 'Cy'); await p3.getByText('virker ikke på denne mobilen').waitFor();
   const tv2 = await open(1600, 900); await lock(tv2); await tv2.getByText('virker ikke på denne skjermen').waitFor();
   step('fast rom: fremmed mobil og fremmed TV avvises');
-  await tv.locator('[data-game=men]').click();
+  await enter('men');
   await p1.locator('.choice').nth(0).click(); await p2.locator('.choice').nth(0).click();
   await tv.locator('.verdict').waitFor();
   await tv.getByRole('button', { name: 'Stopp' }).click();
@@ -233,8 +269,13 @@ try {
   await lock(tv); await tv.getByRole('button', { name: 'Stillingen' }).click();
   await tv.getByText('Dere er enige 1 av 1 ganger').waitFor();
   await tv.getByRole('button', { name: 'Til spillene' }).click();
+  if (await tv.locator('.game-home').count()) { await tv.getByText('Enige 1 av 1 ganger.').waitFor(); await tv.getByRole('button', { name: 'Alle spillene' }).click(); }
   assert.equal(await tv.locator('[data-game=men]').getAttribute('data-left'), '13');
   step('fast rom: stilling og brukte oppgaver huskes etter lukking');
+  // Plassene fra før spillene ble delt opp gjelder fortsatt: samme rom, gammel øktnøkkel.
+  for (const p of [tv, p1]) { await p.evaluate(() => { const k = 'spill-session-v1'; localStorage.setItem('uenig-session-v1', localStorage.getItem(k)); localStorage.removeItem(k); }); await p.reload(); }
+  await tv.locator('.seat-a').filter({ hasText: 'Ada' }).waitFor(); await p1.getByText('Du er med').waitFor();
+  step('fast rom: plassene fra før oppdelingen gjelder fortsatt');
   await tv.locator('.seat-b .link').click(); await tv.locator('.seat-b .link').click();
   await p2.getByText('ikke lenger en plass').waitFor();
   await join_(p3, '1210', 'Bo'); await p3.getByText('Velg et spill').waitFor();
@@ -243,7 +284,7 @@ try {
   await lock(tv2); await tv2.locator('.games').waitFor();
   step('fast rom: ny mobil og ny TV kan overta en frigjort plass');
   assert.deepEqual(problems, []);
-  console.log('UENIG OK');
+  console.log('SPILLKVELD OK');
 } catch (e) {
   // Vis hva skjermene viste da testen feilet.
   for (const c of browser.contexts()) for (const p of c.pages()) console.log('---', (await p.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 300));
