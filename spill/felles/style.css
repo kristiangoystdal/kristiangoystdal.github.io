@@ -251,3 +251,4 @@ a.game span { font-size: .92em; }
 @media (min-width: 1101px) { .games { grid-template-columns: repeat(5, 1fr); } }
 @media (max-width: 1100px) { .games { grid-template-columns: repeat(2, 1fr); } .score-cols { grid-template-columns: 1fr; } .bars li { grid-template-columns: 9em 1fr 3.4em; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.voting .game > span { display: none; }
