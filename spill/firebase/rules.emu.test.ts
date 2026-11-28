@@ -227,7 +227,7 @@ describe('uenig', () => {
     await assertFails(set(ref(ada(), 'uenig/ABCE'), room('mac')))
   })
 
-  it('to plasser, én per enhet, og ingen kan ta en opptatt plass', async () => {
+  it('vanlige rom har åtte plasser, én per enhet, og ingen kan ta en opptatt plass', async () => {
     await assertFails(set(ref(ada(), `${U}/players/a`), me('ada')))
     await seedRoom(U)
     await assertSucceeds(set(ref(ada(), `${U}/players/a`), me('ada')))
@@ -235,7 +235,11 @@ describe('uenig', () => {
     await assertFails(set(ref(bo(), `${U}/players/a`), me('bo')))
     await assertFails(set(ref(bo(), `${U}/players/b`), me('ada')))
     await assertSucceeds(set(ref(bo(), `${U}/players/b`), me('bo')))
+    await assertFails(set(ref(bo(), `${U}/players/h`), me('bo')))
+    await assertSucceeds(set(ref(cy(), `${U}/players/h`), me('cy')))
     await assertFails(set(ref(cy(), `${U}/players/c`), me('cy')))
+    await assertFails(set(ref(env.authenticatedContext('di').database(), `${U}/players/i`), me('di')))
+    await assertSucceeds(set(ref(cy(), `${U}/answers/r1/h`), '0'))
     await assertFails(set(ref(ada(), `${U}/players/a`), me('ada', 'x'.repeat(21))))
     await assertFails(remove(ref(bo(), `${U}/players/a`)))
     await assertSucceeds(remove(ref(mac(), `${U}/players/a`)))
@@ -270,6 +274,8 @@ describe('uenig', () => {
     await assertFails(set(ref(cy(), L), room('cy')))
     await assertFails(set(ref(cy(), `${L}/host`), 'cy'))
     await assertFails(set(ref(cy(), `${L}/players/a`), me('cy')))
+    await assertFails(set(ref(cy(), `${L}/players/c`), me('cy')))
+    await assertFails(set(ref(cy(), `${L}/answers/r1/c`), '0'))
     await assertFails(set(ref(cy(), `${L}/answers/r1/a`), '0'))
     await assertSucceeds(set(ref(ada(), `${L}/answers/r1/a`), '0'))
     await assertSucceeds(remove(ref(mac(), `${L}/answers`)))
