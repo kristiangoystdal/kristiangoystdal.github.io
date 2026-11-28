@@ -3,6 +3,7 @@ import * as S from './sync.js';
 import { GAMES, TASKS } from './packs.js';
 import * as R from './rank.js';
 import * as F from './forms.js';
+import * as T from './turn.js';
 import { Sorter } from './sorter.js';
 
 const { createApp, ref, computed, watch, onMounted, onBeforeUnmount } = Vue;
@@ -11,8 +12,13 @@ const SESSION = 'spill-session-v1';
 const NAME = 'spill-name-v1';
 const SECONDS = 30;
 const FIGHT_SECONDS = 60;
+const PREP_SECONDS = 6; // før klokka i Forsvareren starter av seg selv
+const SOLD_SECONDS = 10; // uten nytt bud i den åpne auksjonen
+const COMMANDS = 99999; // «runden» der mobilene legger beskjeder til TV-en
 const params = new URLSearchParams(location.search);
 const EMU = params.has('emu');
+// Pausene før noe skjer av seg selv. Korte i testene.
+const WAIT = EMU ? { ready: 250, vote: 350, reveal: 350, prep: 1 } : { ready: 1500, vote: 1800, reveal: 900, prep: PREP_SECONDS };
 
 const OLD_SESSION = 'uenig-session-v1', OLD_NAME = 'uenig-name-v1'; // før spillene ble delt opp
 const load = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
@@ -30,9 +36,11 @@ const TASK = Object.fromEntries(TASKS.map((t) => [t.id, t]));
 // fase: menu | vote | argue (Forsvareren snakker) | ask | reveal | score
 // rangering: rank (begge svarer, rank.step sier på hva) | lists (listene på TV-en)
 // fase 3: form (begge svarer) | formreveal (result: { answers, sim, gained })
+// fase 4: draft | auction (én tur om gangen, se turn.js) | turndone. draft og auction ligger i state.turn
 // rank: { step: blind | full | swap | again, order, lists: {a, b}, sims: [], fight, end, swaps, moved, done: [] }
+// TV-en styres ikke. Verten går videre av seg selv, og mobilene sender beskjeder (cmd teller dem).
 // home: spillet dere er inne i, eller null for oversikten
-const freshState = (home = null) => ({ phase: 'menu', home, round: 0, mode: null, game: null, task: null, duel: null, rank: null, result: null, used: [], stats: {}, points: {} });
+const freshState = (home = null) => ({ phase: 'menu', cmd: 0, home, round: 0, mode: null, game: null, task: null, duel: null, rank: null, turn: null, result: null, used: [], stats: {}, points: {} });
 
 createApp({
   components: { Sorter },
@@ -74,14 +82,14 @@ createApp({
     const nameOf = (seat) => (seats.value.find((x) => x.seat === seat) || {}).name || 'Spiller';
     const othersName = (seat) => (two.value && ids.value.includes(seat) ? nameOf(other(seat)) : 'de andre');
     const full = computed(() => players.value.length >= MIN);
-    const showJoin = ref(false);
-    const lobby = computed(() => !full.value || showJoin.value);
+    /** Romkoden vises stort til første avstemning, siden som en liten merkelapp. */
+    const lobby = computed(() => !full.value || (st.value.phase === 'menu' && !st.value.round && !locked.value));
     const mySeat = computed(() => (seats.value.find((x) => x.uid === uid.value) || {}).seat || null);
     const game = computed(() => GAME[st.value.game] || null);
     const task = computed(() => TASK[st.value.task] || null);
     const options = computed(() => {
       if (!game.value) return [];
-      if (game.value.rang || game.value.motor) return [];
+      if (game.value.rang || game.value.motor || game.value.tur) return [];
       if (game.value.valg === 'oppgave') return task.value ? task.value.items.map((text, i) => ({ id: String(i), text })) : [];
       if (game.value.valg === 'personer') return active.value.map((x) => ({ id: x.seat, text: x.name, seat: x.seat }));
       return game.value.valg.map((text, i) => ({ id: String(i), text }));
@@ -146,14 +154,56 @@ createApp({
         pris: () => (!spread(v) ? 'Samme pris.' : v.some((y) => y < 0) ? (pair ? 'Den ene er ikke til salgs.' : 'Ikke alle er til salgs.') : pair ? `${F.kroner(spread(v))} fra hverandre.` : `${F.kroner(spread(v))} mellom høyeste og laveste.`),
         bytt: () => { const n = v[0].filter((y, i) => v.every((z) => z[i] === y)).length; return n === 3 ? 'Samme skjebne for alle tre.' : n ? 'Enige om én av tre.' : 'Ikke enige om noen.'; },
         oy: () => `${v[0].filter((i) => v.every((z) => z.includes(i))).length} av ${F.PICKS} er felles.`,
+        liste: () => { const n = new Set([...match.value.hit].map((id) => match.value.group[id])).size; return n ? `${n} treff. Er to svar like? Trykk på dem på mobilen.` : 'Ingen treff. Er to svar like? Trykk på dem på mobilen.'; },
+        kart: () => { const k = farthest.value; return k === null ? '' : `Lengst fra hverandre: ${task.value.items[k]}.`; },
         hundre: () => (pair ? `${x.sim} av 100 poeng ligger likt.` : 'Snittet av alle par.')
       }[motor.value]();
       return { title: `${x.sim} % like`, text, agree: x.sim === 100, apart: x.sim < 50 };
     });
 
+    /* ---------- Topp fem og Kartet ---------- */
+    const match = computed(() => (motor.value === 'liste' && st.value.result && st.value.phase === 'formreveal' ? F.matchLists(st.value.result.answers, st.value.result.merges || []) : { group: {}, hit: new Set(), sim: 0 }));
+    const mergePick = ref(null);
+    /** Mobilen: trykk på to svar fra ulike spillere for å godkjenne dem som like, eller på et godkjent par for å angre. */
+    function mergeTap(id) {
+      const a = mergePick.value;
+      if (a === null || a === id || a[0] === id[0]) { mergePick.value = a === id ? null : id; return; }
+      mergePick.value = null;
+      command(`merge ${a} ${id}`);
+    }
+    function merge(a, id) {
+      const r = st.value.result;
+      if (st.value.phase !== 'formreveal' || motor.value !== 'liste' || match.value.group[a] === undefined || match.value.group[id] === undefined || a[0] === id[0]) return;
+      const old = r.merges || [], same = ([x, y]) => (x === a && y === id) || (x === id && y === a);
+      const merges = old.some(same) ? old.filter((p) => !same(p)) : match.value.group[a] === match.value.group[id] ? old : [...old, [a, id]];
+      if (merges === old) return;
+      const sim = F.matchLists(r.answers, merges).sim, s = st.value.stats[st.value.game];
+      setState({ result: { ...r, merges, sim }, stats: { ...st.value.stats, [st.value.game]: { n: s.n, sum: s.sum + sim - r.sim } } });
+    }
+    const farthest = computed(() => {
+      if (motor.value !== 'kart' || st.value.phase !== 'formreveal' || !st.value.result) return null;
+      const v = Object.values(st.value.result.answers), gap = (i) => -F.pairMean(v, (a, b) => -Math.round(Math.hypot(a[i][0] - b[i][0], a[i][1] - b[i][1])));
+      return task.value.items.map((_, i) => i).reduce((m, i) => (gap(i) > gap(m) ? i : m), 0);
+    });
+    const spot = ref(null);
+
+    /* ---------- Draft og auksjon ---------- */
+    const turn = computed(() => st.value.turn || null);
+    const isDraft = computed(() => !!game.value && game.value.tur === 'draft');
+    const turnSeat = computed(() => (turn.value ? turn.value.seat : null));
+    const isFree = computed(() => !!turn.value && turn.value.free);
+    const canAct = computed(() => ['draft', 'auction'].includes(st.value.phase) && !!turn.value && !!mySeat.value && T.canMove(turn.value, mySeat.value));
+    const isOut = (seat) => !!turn.value && !T.isDone(turn.value) && !T.stillIn(turn.value).includes(seat);
+    const teamOf = (seat) => (turn.value && turn.value.teams[seat] ? turn.value.teams[seat] : []).map((x) => ({ text: task.value.items[x.item], price: x.price }));
+    const slotsLeft = (seat) => (turn.value ? [...Array(Math.max(0, turn.value.per - teamOf(seat).length)).keys()] : []);
+    const bidMin = computed(() => (turn.value && turn.value.high ? turn.value.high.amount : 0) + 1);
+    const bidMax = computed(() => (turn.value && mySeat.value && turn.value.money && turn.value.money[mySeat.value] !== undefined && !isDraft.value ? T.maxBid(turn.value, mySeat.value) : 0));
+    const bid = ref(1);
+    watch(() => [turn.value && turn.value.turn, bidMin.value, st.value.round, mySeat.value].join(), () => { bid.value = bidMin.value; }, { immediate: true });
+
     /* ---------- Klar og stemming ---------- */
     const answersIn = (round) => ((data.value && data.value.answers) || {})['r' + round] || {};
-    const canReady = computed(() => ['menu', 'reveal', 'formreveal', 'lists'].includes(st.value.phase));
+    const canReady = computed(() => ['menu', 'reveal', 'formreveal', 'lists', 'turndone', 'score'].includes(st.value.phase));
     const isReady = (seat) => canReady.value && answersIn(st.value.round + 1)[seat] === 'klar';
     const readyCount = computed(() => players.value.filter((x) => isReady(x.seat)).length);
     const allReady = computed(() => canReady.value && full.value && readyCount.value === players.value.length);
@@ -181,10 +231,10 @@ createApp({
     const anyLeft = computed(() => menu.value.some((g) => g.left));
     const total = computed(() => {
       let n = 0, agree = 0;
-      for (const g of GAMES) if (!g.duell && !g.rang && !g.motor && st.value.stats[g.id]) { n += st.value.stats[g.id].n; agree += st.value.stats[g.id].agree; }
+      for (const g of GAMES) if (!g.duell && !g.rang && !g.motor && !g.tur && st.value.stats[g.id]) { n += st.value.stats[g.id].n; agree += st.value.stats[g.id].agree; }
       return { n, agree, pct: n ? Math.round(100 * agree / n) : null };
     });
-    const perGame = computed(() => GAMES.filter((g) => !g.duell && !g.rang && !g.motor && st.value.stats[g.id]).map((g) => {
+    const perGame = computed(() => GAMES.filter((g) => !g.duell && !g.rang && !g.motor && !g.tur && st.value.stats[g.id]).map((g) => {
       const s = st.value.stats[g.id];
       return { id: g.id, navn: g.navn, n: s.n, agree: s.agree, pct: Math.round(100 * s.agree / s.n) };
     }));
@@ -202,7 +252,7 @@ createApp({
       const g = home.value, s = g && st.value.stats[g.id];
       if (!s) return '';
       const p = st.value.points[g.id], pts = p ? ` Poeng: ${players.value.map((x) => `${x.name} ${p[x.seat] || 0}`).join(', ')}.` : '';
-      if (g.duell) return `${s.n} ${s.n === 1 ? 'runde' : 'runder'} spilt.${pts}`;
+      if (g.duell || g.tur) return `${s.n} ${s.n === 1 ? 'runde' : 'runder'} spilt.${pts}`;
       if (g.rang || g.motor) return `Dere er ${Math.round(s.sum / s.n)} % like over ${s.n} ${s.n === 1 ? 'runde' : 'runder'}.${pts}`;
       return `Enige ${s.agree} av ${s.n} ganger.`;
     });
@@ -212,6 +262,9 @@ createApp({
     const invited = !!S.cleanCode(params.get('rom'));
     const preset = PRESET ? GAME[PRESET] : null;
     watch(() => (game.value || home.value || preset || {}).navn, (navn) => { document.title = navn || 'Spillkveld'; }, { immediate: true });
+    /** Sekunder til klokka i Forsvareren starter. */
+    const prepLeft = computed(() => (st.value.duel && st.value.duel.end ? Math.max(0, Math.ceil((st.value.duel.end - SECONDS * 1000 - now.value) / 1000)) : 0));
+    const soldLeft = computed(() => (st.value.turn && st.value.turn.until ? Math.max(0, Math.ceil((st.value.turn.until - now.value) / 1000)) : null));
     const duels = computed(() => (st.value.stats.forsvarer || { n: 0 }).n);
 
     const verdict = computed(() => {
@@ -266,13 +319,11 @@ createApp({
       unwatch = null;
       save(SESSION, null);
       data.value = null;
-      showJoin.value = false;
       code.value = '';
       screen.value = 'start';
     }
     const createRoom = () => busy('Lager rom', async () => {
       uid.value = await S.connect();
-      showJoin.value = true;
       await follow(await S.createRoom(freshState(PRESET)), 'host');
     });
     function openLocked() {
@@ -320,24 +371,23 @@ createApp({
     /** Ny oppgave. mode er et spill, eller 'mix' for et tilfeldig spill hver gang. */
     async function nextTask(mode) {
       const open = menu.value.filter((g) => g.left && (mode === 'mix' || g.id === mode));
-      if (!open.length) { await setState({ phase: 'menu', round: st.value.round + 1, mode: null, game: null, task: null, duel: null, rank: null, result: null }); return; }
+      if (!open.length) { await setState({ phase: 'menu', round: st.value.round + 1, mode: null, game: null, task: null, duel: null, rank: null, turn: null, result: null }); return; }
       const g = pick(open);
       const t = pick(TASKS.filter((x) => x.spill === g.id && !st.value.used.includes(x.id)));
       const newRank = g.rang ? { step: g.id === 'ranking' ? 'full' : 'blind', order: R.shuffled(), lists: null, sims: [], fight: null, end: null, swaps: null, moved: null, done: [] } : null;
-      const duel = g.duell ? { seat: pick(players.value).seat, side: pick(['for', 'mot']), end: null } : null;
+      const newTurn = g.tur ? T.newGame(g.tur, players.value.map((x) => x.seat)) : null;
+      const duel = g.duell ? { seat: pick(players.value).seat, side: pick(['for', 'mot']), end: Date.now() + (WAIT.prep + SECONDS) * 1000 } : null;
       await S.clearAnswers(code.value).catch(() => {});
-      await setState({ phase: g.motor ? 'form' : newRank ? 'rank' : duel ? 'argue' : 'ask', mode, game: g.id, task: t.id, duel, rank: newRank, result: null, seats: players.value.map((x) => x.seat), round: st.value.round + 1, used: [...st.value.used, t.id] });
+      await setState({ phase: newTurn ? (g.tur === 'draft' ? 'draft' : 'auction') : g.motor ? 'form' : newRank ? 'rank' : duel ? 'argue' : 'ask', mode, game: g.id, task: t.id, duel, rank: newRank, turn: newTurn, result: null, seats: players.value.map((x) => x.seat), round: st.value.round + 1, used: [...st.value.used, t.id] });
     }
     /** Et spill kan ikke velges før alle er klare. */
     const play = (mode) => { if (full.value && (st.value.phase === 'vote' || allReady.value)) nextTask(mode); };
     async function toVote() {
-      showJoin.value = false;
       await S.clearAnswers(code.value).catch(() => {});
-      await setState({ phase: anyLeft.value ? 'vote' : 'menu', home: null, mode: null, game: null, task: null, duel: null, rank: null, result: null, seats: null, round: st.value.round + 2 });
+      await setState({ phase: anyLeft.value ? 'vote' : 'menu', home: null, mode: null, game: null, task: null, duel: null, rank: null, turn: null, result: null, seats: null, round: st.value.round + 2 });
     }
     const next = () => nextTask(st.value.mode || 'mix');
     const restartGame = (id) => setState({ used: st.value.used.filter((u) => !TASK[u] || TASK[u].spill !== id) });
-    const startClock = () => setState({ duel: { ...st.value.duel, end: Date.now() + SECONDS * 1000 } });
     const judge = () => { if (st.value.phase === 'argue') setState({ phase: 'ask' }); };
     /** Poengene ligger per spill. */
     function addPointsTo(s, gained) {
@@ -356,10 +406,10 @@ createApp({
       const points = won ? addPointsTo(s, { [s.duel.seat]: 1 }) : s.points;
       setState({ phase: 'reveal', result: won === undefined ? { answers: a, agree } : { answers: a, agree, won }, stats, points });
     }
-    const toMenu = () => setState({ phase: 'menu', round: st.value.round + 1, mode: null, game: null, task: null, duel: null, rank: null, result: null, seats: null });
+    const toMenu = () => setState({ phase: 'menu', round: st.value.round + 1, mode: null, game: null, task: null, duel: null, rank: null, turn: null, result: null, seats: null });
     const openGame = (id) => setState({ home: id });
     const toHub = () => setState({ phase: 'menu', home: null });
-    const toScore = () => setState({ phase: 'score', round: st.value.round + 1, game: null, task: null, duel: null, rank: null, result: null });
+    const toScore = () => setState({ phase: 'score', round: st.value.round + 1, game: null, task: null, duel: null, rank: null, turn: null, result: null });
     function showForm() {
       if (!formAllIn.value) return;
       const s = st.value, ans = Object.fromEntries(ids.value.map((x) => [x, formAnswer(x)]));
@@ -419,54 +469,118 @@ createApp({
       confirming.value = '';
       return Promise.resolve(fn()).catch((e) => { error.value = e.message; });
     }
-    const free = (seat) => confirm('seat' + seat, async () => {
+    async function free(seat) {
       await S.freeSeat(code.value, seat);
       // I et vanlig rom er den neste på plassen en ny spiller. I det faste rommet er det samme person på ny mobil.
       if (!locked.value) await setState({ points: Object.fromEntries(Object.entries(st.value.points).map(([g, p]) => [g, { ...p, [seat]: 0 }])) });
-    });
-    const freeTv = () => confirm('tv', () => S.freeHost(code.value));
-    const endRoom = () => confirm('end', async () => {
+    }
+    const freeTv = () => confirm('tv', () => { menuOpen.value = false; return S.freeHost(code.value); });
+    async function endRoom() {
       const c = code.value, keep = locked.value;
       leave();
       if (!keep) await S.deleteRoom(c);
-    });
+    }
     /** Gå ut på mobilen. I et vanlig rom blir plassen ledig, i det faste rommet beholdes den. */
     const goOut = () => (locked.value ? leave() : confirm('out', async () => {
       const c = code.value, seat = mySeat.value;
       leave();
       if (seat) await S.freeSeat(c, seat);
     }));
-    const resetScore = () => confirm('score', () => setState({ stats: {}, points: {} }));
+    const resetScore = () => setState({ stats: {}, points: {} });
+
+    /* ---------- Beskjeder fra mobilene ---------- */
+    const playing = computed(() => ['ask', 'argue', 'form', 'rank', 'draft', 'auction'].includes(st.value.phase));
+    const COMMAND = {
+      hopp: () => { if (playing.value) next(); },
+      stopp: () => { if (st.value.phase !== 'menu') toMenu(); },
+      stilling: () => { if (!playing.value) toScore(); },
+      ferdig: () => judge(),
+      krangel: () => { if (st.value.phase === 'lists' && st.value.rank.fight === null && sim.value < 100) fight(); },
+      ferdigkrangel: () => { if (st.value.phase === 'lists') endFight(); },
+      bytte: () => { if (st.value.phase === 'lists' && two.value && !did('swap')) twist('swap'); },
+      sjanse: () => { if (st.value.phase === 'lists' && !did('again')) twist('again'); },
+      tilbake: () => { if (st.value.phase === 'rank' && st.value.rank.lists) cancelTwist(); },
+      nullstill: () => resetScore(),
+      igjen: () => setState({ used: [] }),
+      avslutt: () => endRoom(),
+      merge: (a, b) => merge(a, b),
+      fjern: (seat) => { if (players.value.some((x) => x.seat === seat)) free(seat); }
+    };
+    const command = (what) => write(COMMANDS, `${st.value.cmd} ${what}`);
+    watch(() => (screen.value === 'host' ? JSON.stringify(answersIn(COMMANDS)) + st.value.cmd : ''), () => {
+      if (screen.value !== 'host') return;
+      for (const x of players.value) {
+        const [n, what, ...args] = String(answersIn(COMMANDS)[x.seat] || '').split(' ');
+        if (n !== String(st.value.cmd) || !COMMAND[what]) continue;
+        setState({ cmd: st.value.cmd + 1 });
+        Promise.resolve(COMMAND[what](...args)).catch((e) => { error.value = e.message; });
+        return;
+      }
+    });
+    const menuOpen = ref(false);
+    /** Fra menyen på mobilen. De som ikke kan angres, må trykkes to ganger. */
+    function menuCommand(what, sure) {
+      const run = () => { menuOpen.value = false; return command(what); };
+      return sure ? confirm(what, run) : run();
+    }
+    watch(() => st.value.phase, () => { menuOpen.value = false; });
 
     // Når alle har svart, avsløres svarene av seg selv etter et lite øyeblikk.
     let revealTimer = null;
     watch(() => [screen.value, st.value.phase, st.value.round, allIn.value].join(), () => {
       clearTimeout(revealTimer);
-      if (screen.value === 'host' && st.value.phase === 'ask' && allIn.value) revealTimer = setTimeout(reveal, 900);
+      if (screen.value === 'host' && st.value.phase === 'ask' && allIn.value) revealTimer = setTimeout(reveal, WAIT.reveal);
     });
     // Alle klare: avstemning, eller Start-knappen når dere er inne i ett spill. Alle har stemt: vinneren starter.
     let readyTimer = null;
     watch(() => [screen.value, st.value.phase, st.value.round, st.value.home, allReady.value, allVoted.value, leaders.value.join()].join('|'), () => {
       clearTimeout(readyTimer);
       if (screen.value !== 'host') return;
-      if (allReady.value && st.value.phase === 'menu' && st.value.home) showJoin.value = false;
-      else if (allReady.value) readyTimer = setTimeout(toVote, 1500);
-      else if (allVoted.value) readyTimer = setTimeout(() => nextTask(pick(leaders.value)), 1800);
+      const home = st.value.phase === 'menu' && st.value.home;
+      if (allReady.value && home && menu.value.some((g) => g.id === home && g.left)) readyTimer = setTimeout(() => { setState({ home: null }); nextTask(home); }, WAIT.ready);
+      else if (allReady.value) readyTimer = setTimeout(toVote, WAIT.ready);
+      else if (allVoted.value) readyTimer = setTimeout(() => nextTask(pick(leaders.value)), WAIT.vote);
     });
+    /** Verten tar imot turen: gyldige svar fra den som har tur, og spillere som har gått. */
+    function setTurn(t, done) {
+      const high = t.free && t.high, old0 = st.value.turn;
+      t = { ...t, until: !high ? null : old0 && old0.until && old0.high && old0.turn === t.turn && old0.high.amount === high.amount ? old0.until : Date.now() + SOLD_SECONDS * 1000 };
+      const s = st.value, old = s.stats[s.game] || { n: 0 };
+      return setState(done ? { turn: t, phase: 'turndone', stats: { ...s.stats, [s.game]: { n: old.n + 1 } } } : { turn: t });
+    }
+    function stepTurn() {
+      if (screen.value !== 'host' || !['draft', 'auction'].includes(st.value.phase) || !turn.value) return;
+      const t = turn.value, gone = locked.value ? null : t.order.find((x) => !ids.value.includes(x));
+      if (gone) {
+        const next = T.without(t, gone);
+        setTurn(next, T.isDone(next));
+        return;
+      }
+      const sent = answersIn(st.value.round);
+      for (const seat of t.free ? t.order : [t.seat]) {
+        const what = T.readTurn(sent[seat], t.turn), next = what === null ? null : T.move(t, seat, what);
+        if (next) { setTurn(next, T.isDone(next)); return; }
+      }
+    }
+    const sellNow = () => { const next = turn.value && T.sold(turn.value); if (next) setTurn(next, T.isDone(next)); };
+    watch(() => [screen.value, st.value.phase, JSON.stringify(turn.value), ids.value.join(), JSON.stringify(answersIn(st.value.round))].join('|'), stepTurn);
     let formTimer = null;
     watch(() => [screen.value, st.value.round, formAllIn.value].join(), () => {
       clearTimeout(formTimer);
-      if (screen.value === 'host' && formAllIn.value) formTimer = setTimeout(showForm, 900);
+      if (screen.value === 'host' && formAllIn.value) formTimer = setTimeout(showForm, WAIT.reveal);
     });
     let listTimer = null;
     watch(() => [screen.value, st.value.round, rankAllIn.value].join(), () => {
       clearTimeout(listTimer);
-      if (screen.value === 'host' && rankAllIn.value) listTimer = setTimeout(showLists, 900);
+      if (screen.value === 'host' && rankAllIn.value) listTimer = setTimeout(showLists, WAIT.reveal);
     });
     const tick = setInterval(() => {
       now.value = Date.now();
       const d = st.value.duel;
       if (screen.value === 'host' && st.value.phase === 'argue' && d && d.end && now.value >= d.end) judge();
+      const k = st.value.rank, t = st.value.turn;
+      if (screen.value === 'host' && st.value.phase === 'lists' && k && k.end && now.value >= k.end) endFight();
+      if (screen.value === 'host' && st.value.phase === 'auction' && t && t.until && now.value >= t.until) sellNow();
     }, 200);
 
     const joinUrl = computed(() => `${BASE.href}?rom=${code.value}${EMU ? '&emu' : ''}`);
@@ -509,7 +623,9 @@ createApp({
     // Utkastet til svaret i fase 3. Nullstilles hver runde.
     const form = ref({});
     watch(() => [screen.value, st.value.round, st.value.game, mySeat.value].join(), () => {
-      form.value = { own: null, guess: null, price: '', roles: [null, null, null], picks: [], points: task.value && task.value.items ? task.value.items.map(() => 0) : [] };
+      spot.value = motor.value === 'kart' ? 0 : null;
+      mergePick.value = null;
+      form.value = { own: null, guess: null, texts: Array(F.LIST).fill(''), map: task.value && task.value.items ? task.value.items.map(() => null) : [], price: '', roles: [null, null, null], picks: [], points: task.value && task.value.items ? task.value.items.map(() => 0) : [] };
     }, { immediate: true });
     const mineSent = computed(() => !!mySeat.value && formAnswer(mySeat.value) !== null);
     /** Gir en ting en skjebne. Har en annen den fra før, bytter de. */
@@ -533,10 +649,29 @@ createApp({
     }
     const price = computed(() => { const t = String(form.value.price).replace(/\s/g, ''); return /^\d{1,9}$/.test(t) ? Number(t) : null; });
     const formValue = computed(() => ({
-      skala: { own: form.value.own, guess: form.value.guess }, pris: price.value, bytt: form.value.roles, oy: form.value.picks, hundre: form.value.points
+      skala: { own: form.value.own, guess: form.value.guess }, pris: price.value, bytt: form.value.roles, oy: form.value.picks, hundre: form.value.points, liste: form.value.texts, kart: form.value.map
     }[motor.value]));
     const formReady = computed(() => !!motor.value && !!task.value && F.read(motor.value, JSON.stringify(formValue.value), task.value) !== null);
     const sendForm = () => { if (formReady.value) send(formValue.value); };
+    /** Kartet: trykk på en ting og så på kartet, eller dra den. */
+    function mapPoint(e) {
+      const box = e.currentTarget.getBoundingClientRect(), to = (v) => Math.max(0, Math.min(100, Math.round(100 * v)));
+      return [to((e.clientX - box.left) / box.width), to(1 - (e.clientY - box.top) / box.height)];
+    }
+    function mapDown(e) {
+      const p = mapPoint(e), box = e.currentTarget;
+      const near = form.value.map.map((q, i) => ({ i, d: q ? Math.hypot(q[0] - p[0], q[1] - p[1]) : 999 })).sort((a, b) => a.d - b.d)[0];
+      if (near.d < 9) spot.value = near.i;
+      else if (spot.value === null || form.value.map[spot.value]) { const free = form.value.map.findIndex((q) => !q); if (free >= 0) spot.value = free; else if (spot.value === null) return; }
+      try { box.setPointerCapture(e.pointerId); } catch (err) { /* ok */ }
+      mapMove(e, true);
+    }
+    function mapMove(e, down) {
+      if (spot.value === null || (!down && !e.buttons)) return;
+      form.value.map = form.value.map.map((q, i) => (i === spot.value ? mapPoint(e) : q));
+    }
+    function mapUp() { const free = form.value.map.findIndex((q) => !q); spot.value = free >= 0 ? free : spot.value; }
+    const sendTurn = (move) => write(st.value.round, `${turn.value.turn}:${move}`);
     const sendNever = () => send(-1);
 
     const placed = computed(() => (rank.value && rank.value.step === 'blind' && mySeat.value ? rankAnswer(mySeat.value) : []));
@@ -582,9 +717,9 @@ createApp({
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); clearInterval(tick); });
 
     return {
-      canReady, isReady, readyCount, allReady, voteOf, votersFor, voteCount, allVoted, leaders, toVote, toggleReady, castVote, groups, perRow, goOut, players, active, two, othersName, showJoin, lobby, inRound, pageUrl, invited, home, homeScore, preset, openGame, toHub, pointSum, screen, error, busyText, code, name, joinCode, pin, confirming, sending, st, locked, seats, nameOf, full, mySeat, game, task, options, optionText,
+      match, mergePick, mergeTap, farthest, spot, mapDown, mapMove, mapUp, turn, isDraft, turnSeat, isFree, canAct, isOut, teamOf, slotsLeft, bid, bidMin, bidMax, sendTurn, canReady, isReady, readyCount, allReady, voteOf, votersFor, voteCount, allVoted, leaders, toVote, toggleReady, castVote, groups, perRow, playing, command, menuOpen, menuCommand, prepLeft, soldLeft, goOut, players, active, two, othersName, lobby, inRound, pageUrl, invited, home, homeScore, preset, openGame, toHub, pointSum, screen, error, busyText, code, name, joinCode, pin, confirming, sending, st, locked, seats, nameOf, full, mySeat, game, task, options, optionText,
       answers, voters, allIn, duelSide, secondsLeft, menu, anyLeft, total, perGame, duels, verdict, createRoom, openLocked, join, leave, play, next,
-      restartGame, startClock, judge, toMenu, toScore, free, freeTv, endRoom, resetScore, shortUrl, qrSvg, fullscreen, myAnswer, myTurn, answer, other,
+      restartGame, judge, toMenu, toScore, free, freeTv,  shortUrl, qrSvg, fullscreen, myAnswer, myTurn, answer, other,
       rank, rankDone, rankStatus, sim, simBefore, fightLeft, did, links, isHot, movedText, ranked, twist, fight, endFight, cancelTwist,
       placed, slots, current, place, swapPick, swapTo, preview, tapSwap, sendSwap, draft, moveDraft, sendDraft,
       motor, formAnswer, formSaid, picksOf, rolesOf, formVerdict, likeness, hasPoints, form, mineSent, setRole, togglePick, pointsLeft, addPoints, formReady, sendForm, sendNever,

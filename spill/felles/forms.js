@@ -3,6 +3,7 @@
 export const ROLES = ['Behold', 'Bytt', 'Kast'];
 export const PICKS = 3;
 export const STEP = 5;
+export const LIST = 5;
 const parse = (s) => { try { return JSON.parse(s); } catch (e) { return null; } };
 const int = (x, min, max) => Number.isInteger(x) && x >= min && x <= max;
 const distinct = (a) => new Set(a).size === a.length;
@@ -18,6 +19,9 @@ export function read(motor, raw, task) {
     case 'bytt': return Array.isArray(v) && v.length === 3 && v.every((x) => int(x, 0, 2)) && distinct(v) ? v : null;
     case 'oy': return Array.isArray(v) && v.length === PICKS && v.every((x) => int(x, 0, task.items.length - 1)) && distinct(v) ? v : null;
     case 'hundre': return Array.isArray(v) && v.length === task.items.length && v.every((x) => int(x, 0, 100) && x % STEP === 0) && v.reduce((t, x) => t + x, 0) === 100 ? v : null;
+    case 'liste': return Array.isArray(v) && v.length === LIST && v.every((x) => typeof x === 'string' && x.trim() && x.length <= 30) ? v.map((x) => x.trim()) : null;
+    // [x, y] for hver ting, 0–100
+    case 'kart': return Array.isArray(v) && v.length === task.items.length && v.every((p) => Array.isArray(p) && p.length === 2 && int(p[0], 0, 100) && int(p[1], 0, 100)) ? v : null;
     default: return null;
   }
 }
@@ -32,6 +36,8 @@ export function similarity(motor, a, b) {
     case 'bytt': return Math.round(100 * a.filter((x, i) => x === b[i]).length / 3);
     case 'oy': return Math.round(100 * a.filter((x) => b.includes(x)).length / PICKS);
     case 'hundre': return 100 - a.reduce((t, x, i) => t + Math.abs(x - b[i]), 0) / 2;
+    case 'liste': return matchLists({ a, b }, []).sim;
+    case 'kart': return Math.round(100 - 100 * a.reduce((t, p, i) => t + Math.hypot(p[0] - b[i][0], p[1] - b[i][1]), 0) / a.length / Math.hypot(100, 100));
     default: return 0;
   }
 }
@@ -44,3 +50,21 @@ export function pairMean(list, fn) {
   return n ? Math.round(sum / n) : 100;
 }
 export const kroner = (n) => (n < 0 ? 'Ikke for noen pris' : n === 0 ? 'Gratis' : `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} kr`);
+
+/* ---------- Topp fem ---------- */
+const norm = (s) => s.toLowerCase().replace(/[^a-z0-9æøåäöéü]/g, '');
+/**
+ * Grupperer like svar. lists: { plass: [fem svar] }, merges: par av svar («a2» er tredje svar fra a) dere har godkjent som like.
+ * Gir gruppen til hvert svar, hvilke som er treff (minst to spillere), og likheten som snitt av alle par.
+ */
+export function matchLists(lists, merges) {
+  const parent = {}, root = (x) => (parent[x] === x ? x : root(parent[x])), join = (a, b) => { if (parent[a] && parent[b]) parent[root(a)] = root(b); };
+  const seen = {};
+  for (const [s, l] of Object.entries(lists)) l.forEach((text, i) => { const id = s + i, k = norm(text) || id; parent[id] = id; if (seen[k]) join(id, seen[k]); else seen[k] = id; });
+  merges.forEach(([a, b]) => join(a, b));
+  const group = Object.fromEntries(Object.keys(parent).map((id) => [id, root(id)]));
+  const of = (s) => new Set(lists[s].map((_, i) => group[s + i]));
+  const hit = new Set(Object.keys(group).filter((id) => Object.keys(group).some((o) => o[0] !== id[0] && group[o] === group[id])));
+  const sim = pairMean(Object.keys(lists), (x, y) => { const b = of(y); return 100 * [...of(x)].filter((g) => b.has(g)).length / LIST; });
+  return { group, hit, sim };
+}
