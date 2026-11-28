@@ -131,7 +131,6 @@ createApp({
     const params = new URLSearchParams(location.search);
     const joinCode = ref(S.cleanCode(params.get('rom')));
     const pin = ref('');
-    const confirmTv = ref(false);
     const confirmEnd = ref(false);
     let unwatch = null;
 
@@ -286,11 +285,6 @@ createApp({
         if (await follow(c, 'host')) showOpener();
       });
     }
-    function freeTv() {
-      if (!confirmTv.value) { confirmTv.value = true; setTimeout(() => { confirmTv.value = false; }, 3000); return; }
-      confirmTv.value = false;
-      S.freeHost(code.value).catch((e) => { error.value = e.message; });
-    }
     function join() {
       const c = S.cleanCode(joinCode.value);
       const n = name.value.trim().slice(0, 20);
@@ -298,7 +292,7 @@ createApp({
       if (!n) { error.value = 'Skriv navnet ditt.'; return; }
       return busy('Kobler til …', async () => {
         uid.value = await S.connect();
-        if (S.isLocked(c)) await S.takeSeat(c);
+        if (S.isLocked(c)) await S.checkSeat(c);
         else if (!await S.roomHost(c)) throw new Error(`Fant ikke rommet ${c}. Sjekk koden.`);
         save(NAME, n);
         const at = me.value && code.value === c ? me.value.at : Date.now();
@@ -514,7 +508,7 @@ createApp({
     return {
       screen, error, busyText, uid, code, name, joinCode, st, round, cat, players, me, submitted, ranked, allDone,
       placeOf, confirmEnd, joinUrl, shortUrl, qrSvg, draft, mine, sending,
-      createRoom, openLocked, pin, locked, alltime, freeTv, confirmTv, join, leave, startGame, swapCategory, reveal, backToRank, finish, keepPlaying, newGame, kick, endRoom, now, playedRounds, evening, myPairs, myEvening, focus, ITEM_COLORS, bumpPath, nextRoundBtn,
+      createRoom, openLocked, pin, locked, alltime, join, leave, startGame, swapCategory, reveal, backToRank, finish, keepPlaying, newGame, kick, endRoom, now, playedRounds, evening, myPairs, myEvening, focus, ITEM_COLORS, bumpPath, nextRoundBtn,
       RHT: RH.THEMES, fullscreen, moveDraft, theme, themeVars, icon, catIcon, muted, toggleMute, opener, introStage, openerClick, showOpener, submit, unsubmit, myPlace,
       cleanCode: S.cleanCode
     };
