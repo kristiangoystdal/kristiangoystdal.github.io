@@ -1,4 +1,4 @@
-// Firebase-prosjektet for spillene (minigames-tv). Uenig bruker bare mappen uenig/ i databasen
+// Firebase-prosjektet for spillene (minigames-tv). De felles spillene bruker mappen uenig/ i databasen
 // (reglene ligger i spill/firebase/database.rules.json).
 // Nøkkelen står ikke i git. GitHub Actions setter den inn ved publisering, fra hemmelighetene SPILL_FIREBASE_*.
 export const FIREBASE = {

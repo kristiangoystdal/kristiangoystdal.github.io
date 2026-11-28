@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-export const GROUPS = ['hs_unit', 'hs_e2e', 'hs_rules', 'hs_firebase', 'hb', 'hb_remote', 'regler', 'rangeringshatten', 'uenig'];
+export const GROUPS = ['hs_unit', 'hs_e2e', 'hs_rules', 'hs_firebase', 'hb', 'hb_remote', 'regler', 'rangeringshatten', 'spillkveld'];
 const HS = 'jetlag/hide-and-seek-src/', HB = 'spill/hollow-bell-src/', FB = 'spill/firebase/';
 
 /** files: endrede filer. rules: spillene som har fått endrede regler i spill/firebase/database.rules.json. */
@@ -27,17 +27,17 @@ export function needed(files, rules = []) {
       if (p.startsWith('tests/')) add('hb');
       else add('hb', 'hb_remote');
     } else if (f.startsWith('spill/rangeringshatten/')) add('rangeringshatten');
-    else if (f.startsWith('spill/uenig/')) add('uenig');
+    else if (f.startsWith('spill/felles/') || f === 'spill/index.html') add('spillkveld');
     else if (f.startsWith(FB)) {
       const p = f.slice(FB.length);
-      if (p === 'e2e/uenig.mjs') add('uenig');
+      if (p === 'e2e/spillkveld.mjs') add('spillkveld');
       else if (p === 'e2e/rangeringshatten.mjs') add('rangeringshatten');
       else if (p === 'rules.emu.test.ts' || p === 'database.rules.json') add('regler');
-      else if (p === 'firebase.json' || /^package(-lock)?\.json$/.test(p)) add('regler', 'rangeringshatten', 'uenig');
+      else if (p === 'firebase.json' || /^package(-lock)?\.json$/.test(p)) add('regler', 'rangeringshatten', 'spillkveld');
       if (p === 'firebase.json') add('hb_remote');
     }
   }
-  const byRules = { rangeringshatten: 'rangeringshatten', uenig: 'uenig', hollowbell: 'hb_remote' };
+  const byRules = { rangeringshatten: 'rangeringshatten', uenig: 'spillkveld', hollowbell: 'hb_remote' };
   for (const r of rules) if (byRules[r]) add(byRules[r]);
   return Object.fromEntries(GROUPS.map((g) => [g, on.has(g)]));
 }
@@ -65,7 +65,7 @@ function main(from) {
   // Én bryter per jobb.
   out.hs = out.hs_unit || out.hs_e2e || out.hs_rules || out.hs_firebase;
   out.hbjob = out.hb || out.hb_remote;
-  out.spill = out.regler || out.rangeringshatten || out.uenig;
+  out.spill = out.regler || out.rangeringshatten || out.spillkveld;
   const lines = Object.entries(out).map(([k, v]) => `${k}=${v}`).join('\n');
   console.log(lines);
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, lines + '\n');

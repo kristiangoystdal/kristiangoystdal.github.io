@@ -39,7 +39,7 @@ jobs:
       spill: ${{ steps.endret.outputs.spill }}
       regler: ${{ steps.endret.outputs.regler }}
       rangeringshatten: ${{ steps.endret.outputs.rangeringshatten }}
-      uenig: ${{ steps.endret.outputs.uenig }}
+      spillkveld: ${{ steps.endret.outputs.spillkveld }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -177,16 +177,16 @@ jobs:
         run: npm run test:rules
 
       - name: Nettleser for klikk-testene
-        if: needs.endret.outputs.rangeringshatten == 'true' || needs.endret.outputs.uenig == 'true'
+        if: needs.endret.outputs.rangeringshatten == 'true' || needs.endret.outputs.spillkveld == 'true'
         run: npx playwright install --with-deps chromium
 
       - name: Rangeringshatten med TV og mobiler
         if: needs.endret.outputs.rangeringshatten == 'true'
         run: npm run e2e:rangeringshatten
 
-      - name: Uenig med TV og mobiler
-        if: needs.endret.outputs.uenig == 'true'
-        run: npm run e2e:uenig
+      - name: Spillkveld med TV og mobiler
+        if: needs.endret.outputs.spillkveld == 'true'
+        run: npm run e2e:spillkveld
 
   bygg:
     needs: [endret, hide-and-seek, hollow-bell, spill]
@@ -230,17 +230,20 @@ jobs:
           # Uten Jekyll: filer som begynner med understrek (f.eks. assets/_gameId_-*.js) publiseres også.
           touch _site/.nojekyll
 
+      - name: En egen side per spill
+        run: node spill/felles/sider.mjs _site/spill
+
       - name: Videresendinger fra de gamle adressene
         run: node homepage/redirects.mjs _site
 
-      - name: Firebase-nøkkelen inn i Rangeringshatten og Uenig
+      - name: Firebase-nøkkelen inn i Rangeringshatten og Spillkveld
         env:
           # Firebase-prosjektet for spillene, minigames-tv.
           KEY: ${{ secrets.SPILL_FIREBASE_API_KEY }}
           APP_ID: ${{ secrets.SPILL_FIREBASE_APP_ID }}
         run: |
           if [ -z "$KEY" ] || [ -z "$APP_ID" ]; then echo "Mangler SPILL_FIREBASE_API_KEY eller SPILL_FIREBASE_APP_ID"; exit 1; fi
-          for APP in rangeringshatten uenig; do
+          for APP in rangeringshatten felles; do
             FILE=_site/spill/$APP/firebase-config.js
             sed -i "s|__FIREBASE_API_KEY__|$KEY|; s|__FIREBASE_APP_ID__|$APP_ID|" "$FILE"
             if grep -q "__FIREBASE_" "$FILE"; then echo "Mangler Firebase-nøkkelen i $APP"; exit 1; fi

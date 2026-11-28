@@ -259,7 +259,6 @@
       <div class="hat" aria-hidden="true"></div>
       <h1>Du er med!</h1>
       <p>Følg med på TV-en. Spillet starter snart.</p>
-      <button v-if="locked" class="link" type="button" @click="freeTv">{{ confirmTv ? 'Trykk igjen for å frigjøre TV-en' : 'Vi har byttet TV' }}</button>
       <ul class="chips">
         <li v-for="p in players" :key="p.id" class="chip" :style="{ '--c': p.color }"><span class="dot"></span>{{ p.name }}</li>
       </ul>

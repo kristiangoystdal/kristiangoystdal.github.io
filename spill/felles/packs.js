@@ -1,24 +1,25 @@
 // Spillene og oppgavene. Fase 1 er Valg-motoren, fase 2 er rangeringsmotoren (rang: true).
 // Fase 3 har en egen motor hver (motor, se forms.js), unntatt Ett må bort, som er Valg med valg i hver oppgave.
-// Hvert spill: id, navn, hjelp (én linje), spørsmål over valgene, og valg (tekstene på mobilen).
+// Hvert spill: id, mappe (adressen, spill/<mappe>/), navn, hjelp (én linje), spørsmål over valgene, og valg (tekstene på mobilen).
 // valg: 'personer' bytter ut valgene med de to spillerne. duell: true er Forsvareren.
 // Oppgavene har en fast id, så brukte oppgaver huskes selv om listen endres. Bytt aldri en id.
 export const GAMES = [
-  { id: 'flagg', navn: 'Rødt eller grønt flagg', hjelp: 'Er det sjarmerende, eller bør man løpe?', valg: ['Rødt flagg', 'Grønt flagg'] },
-  { id: 'vurdert', navn: 'Overvurdert eller undervurdert', hjelp: 'Får den for mye ros, eller for lite?', valg: ['Overvurdert', 'Undervurdert'] },
-  { id: 'dom', navn: 'Hverdagsdomstolen', hjelp: 'Dere er dommerne i små, viktige saker.', valg: ['Greit', 'Ikke greit'] },
-  { id: 'teller', navn: 'Teller det?', hjelp: 'Definisjonene som ødelegger middager.', valg: ['Ja, det teller', 'Nei'] },
-  { id: 'men', navn: 'Men ...', hjelp: 'Du får noe fint, men det følger noe med.', valg: ['Ja, gjerne', 'Nei takk'] },
-  { id: 'hvem', navn: 'Hvem av oss?', hjelp: 'Pek på en av dere to.', valg: 'personer' },
-  { id: 'blind', navn: 'Blindranking', hjelp: 'Åtte ting, én om gangen. Plassen låses.', rang: true },
-  { id: 'skjult', navn: 'Skjult tema', hjelp: 'Ranger først. Få vite hva det gjaldt etterpå.', rang: true },
-  { id: 'enig', navn: 'Hvor enig?', hjelp: 'Ett tall for deg, og gjett den andres.', motor: 'skala' },
-  { id: 'pris', navn: 'Hva må du ha?', hjelp: 'Hvor mye må du få betalt?', motor: 'pris' },
-  { id: 'bort', navn: 'Ett må bort', hjelp: 'Fire ting. Én forsvinner for alltid.', valg: 'oppgave' },
-  { id: 'bytt', navn: 'Behold, bytt, kast', hjelp: 'Tre ting, tre skjebner.', motor: 'bytt' },
-  { id: 'oy', navn: 'Øde øy', hjelp: 'Velg tre av åtte.', motor: 'oy' },
-  { id: 'hundre', navn: 'Hundre poeng', hjelp: 'Fordel hundre poeng på fire ting.', motor: 'hundre' },
-  { id: 'forsvarer', navn: 'Forsvareren', hjelp: 'Forsvar en tilfeldig side i 30 sekunder.', valg: ['Overbevist', 'Ikke overbevist'], duell: true }
+  { id: 'flagg', mappe: 'rode-flagg', navn: 'Rødt eller grønt flagg', hjelp: 'Er det sjarmerende, eller bør man løpe?', valg: ['Rødt flagg', 'Grønt flagg'] },
+  { id: 'vurdert', mappe: 'overvurdert', navn: 'Overvurdert eller undervurdert', hjelp: 'Får den for mye ros, eller for lite?', valg: ['Overvurdert', 'Undervurdert'] },
+  { id: 'dom', mappe: 'hverdagsdomstolen', navn: 'Hverdagsdomstolen', hjelp: 'Dere er dommerne i små, viktige saker.', valg: ['Greit', 'Ikke greit'] },
+  { id: 'teller', mappe: 'teller-det', navn: 'Teller det?', hjelp: 'Definisjonene som ødelegger middager.', valg: ['Ja, det teller', 'Nei'] },
+  { id: 'men', mappe: 'men', navn: 'Men ...', hjelp: 'Du får noe fint, men det følger noe med.', valg: ['Ja, gjerne', 'Nei takk'] },
+  { id: 'hvem', mappe: 'hvem-av-oss', navn: 'Hvem av oss?', hjelp: 'Pek på en av dere to.', valg: 'personer' },
+  { id: 'ranking', mappe: 'ranking', navn: 'Ranking', hjelp: 'Åtte ting. Ranger alle, og sammenlign.', rang: true },
+  { id: 'blind', mappe: 'blindranking', navn: 'Blindranking', hjelp: 'Åtte ting, én om gangen. Plassen låses.', rang: true },
+  { id: 'skjult', mappe: 'skjult-tema', navn: 'Skjult tema', hjelp: 'Ranger først. Få vite hva det gjaldt etterpå.', rang: true },
+  { id: 'enig', mappe: 'hvor-enig', navn: 'Hvor enig?', hjelp: 'Ett tall for deg, og gjett den andres.', motor: 'skala' },
+  { id: 'pris', mappe: 'hva-ma-du-ha', navn: 'Hva må du ha?', hjelp: 'Hvor mye må du få betalt?', motor: 'pris' },
+  { id: 'bort', mappe: 'ett-ma-bort', navn: 'Ett må bort', hjelp: 'Fire ting. Én forsvinner for alltid.', valg: 'oppgave' },
+  { id: 'bytt', mappe: 'behold-bytt-kast', navn: 'Behold, bytt, kast', hjelp: 'Tre ting, tre skjebner.', motor: 'bytt' },
+  { id: 'oy', mappe: 'ode-oy', navn: 'Øde øy', hjelp: 'Velg tre av åtte.', motor: 'oy' },
+  { id: 'hundre', mappe: 'hundre-poeng', navn: 'Hundre poeng', hjelp: 'Fordel hundre poeng på fire ting.', motor: 'hundre' },
+  { id: 'forsvarer', mappe: 'forsvareren', navn: 'Forsvareren', hjelp: 'Forsvar en tilfeldig side i 30 sekunder.', valg: ['Overbevist', 'Ikke overbevist'], duell: true }
 ];
 
 // Rangeringer: tekst, øverst, nederst og nøyaktig åtte ting. I Skjult tema er teksten det hemmelige temaet.
@@ -232,5 +233,17 @@ export const TASKS = [
     ['Hva gjør en god venn?', 'Humor', 'Ærlighet', 'Tid', 'Lojalitet'],
     ['Hva bruker du en uventet bonus på?', 'Reise', 'Sparing', 'Ting', 'Gi bort'],
     ['Hva er viktigst i en bursdag?', 'Kake', 'Gaver', 'Gjester', 'Overraskelser']
+  ]),
+  ...ranks('ranking', [
+    ['Byer dere vil besøke', 'Først', 'Sist', 'Tokyo', 'New York', 'Roma', 'Cape Town', 'Reykjavik', 'Bangkok', 'Lisboa', 'Buenos Aires'],
+    ['Egenskaper hos en reisevenn', 'Viktigst', 'Minst viktig', 'Tålmodig', 'Morsom', 'Planlegger', 'Eventyrlysten', 'Rolig', 'Sparsommelig', 'Nysgjerrig', 'Punktlig'],
+    ['Helgeplaner', 'Best', 'Verst', 'Sofa', 'Fjelltur', 'Brunsj', 'Museum', 'Fest', 'Oppussing', 'Besøk', 'Trening'],
+    ['Rom i huset', 'Viktigst', 'Minst viktig', 'Stua', 'Kjøkkenet', 'Soverommet', 'Badet', 'Gangen', 'Balkongen', 'Boden', 'Kontoret'],
+    ['Snacks på film', 'Best', 'Verst', 'Popkorn', 'Chips', 'Nøtter', 'Sjokolade', 'Druer', 'Nachos', 'Smågodt', 'Ostepop'],
+    ['Årets måneder', 'Best', 'Verst', 'Januar', 'Mars', 'Mai', 'Juni', 'Juli', 'September', 'Oktober', 'Desember'],
+    ['Ting å bruke penger på', 'Verdt det', 'Bortkastet', 'God seng', 'Reiser', 'Restaurant', 'Klær', 'Elektronikk', 'Konserter', 'Interiør', 'Taxi'],
+    ['Sporter å se på', 'Best', 'Verst', 'Fotball', 'Langrenn', 'Tennis', 'Håndball', 'Svømming', 'Sykling', 'Kunstløp', 'Dart'],
+    ['Lyder', 'Fineste', 'Verste', 'Bølger', 'Katt som maler', 'Regn på tak', 'Kirkeklokker', 'Barnelatter', 'Peis', 'Måker', 'Støvsuger'],
+    ['Brettspillkvelden', 'Best', 'Verst', 'Samarbeid', 'Strategi', 'Quiz', 'Kortspill', 'Tegning', 'Bløff', 'Terninger', 'Ordspill']
   ])
 ];

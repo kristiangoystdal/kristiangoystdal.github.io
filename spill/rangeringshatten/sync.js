@@ -4,9 +4,8 @@
 //   state     JSON: fase, runde, kategorier, felles liste og ferdige lister
 //   players   <uid>: JSON { name, at }      (hver telefon skriver bare sin egen)
 //   rankings  r<runde>/<uid>: JSON [rekkefølge]  (hver telefon skriver bare sin egen)
-//   seats     a og b: uid, bare i det faste rommet
-// Koden er fire bokstaver. Fire tall er et fast rom for to: det slettes aldri, og bare TV-en og de to mobilene på
-// plassene kan lese det (se databasereglene).
+// Koden er fire bokstaver. Fire tall er det faste rommet: det slettes aldri, og bare TV-en og mobilene som har plass i
+// det faste rommet i Spillkveld (spill/), kommer inn (se databasereglene).
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-app.js';
 import { getDatabase, connectDatabaseEmulator, ref, get, set, update, remove, onValue, serverTimestamp } from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-database.js';
 import { getAuth, connectAuthEmulator, signInAnonymously } from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js';
@@ -68,23 +67,22 @@ async function readRoom(code) {
   try { return (await withTimeout(get(room(code)))).val(); } catch (e) { if (isDenied(e)) return false; throw e; }
 }
 
-/** Åpner det faste rommet på TV-en: fortsett som vert, lag det første gang, eller ta over en frigjort TV-plass. */
+const NO_SEAT = (code) => new Error(`Denne enheten har ingen plass i rommet ${code}. Ta plassen i Spillkveld først.`);
+
+/** Åpner det faste rommet på TV-en: fortsett som vert, lag det første gang, eller ta over når TV-en er byttet i Spillkveld. */
 export async function openLocked(code, state) {
   const val = await readRoom(code);
+  if (val === false) throw NO_SEAT(code);
   if (val && val.host === uid) return;
-  if (!val && await tryWrite(set(room(code), { host: uid, created: serverTimestamp(), state: JSON.stringify(state) }))) return;
-  if (await tryWrite(set(room(code, 'host'), uid))) return;
-  throw new Error(`Koden ${code} virker ikke på denne skjermen. Hører rommet til en annen TV, kan en av mobilene frigjøre den.`);
+  const ok = val ? await tryWrite(set(room(code, 'host'), uid)) : await tryWrite(set(room(code), { host: uid, created: serverTimestamp(), state: JSON.stringify(state) }));
+  if (!ok) throw NO_SEAT(code);
 }
-
-/** Tar en ledig plass i det faste rommet, eller beholder den vi har. */
-export async function takeSeat(code) {
+/** Sjekker at mobilen har plass i det faste rommet, og at TV-en har åpnet det. */
+export async function checkSeat(code) {
   const val = await readRoom(code);
-  if (val && val.seats && Object.values(val.seats).includes(uid)) return;
-  for (const s of ['a', 'b']) if (await tryWrite(set(room(code, 'seats', s), uid))) return;
-  throw new Error(`Koden ${code} virker ikke på denne mobilen. Er det deres faste rom, kan TV-en frigjøre plassen din.`);
+  if (val === false) throw NO_SEAT(code);
+  if (!val) throw new Error('Åpne det faste rommet på TV-en først.');
 }
-export const freeHost = (code) => withTimeout(set(room(code, 'host'), ''));
 
 /** Uid-en til verten, eller null om rommet ikke finnes. */
 export async function roomHost(code) {
@@ -99,14 +97,7 @@ export function watch(code, cb) {
 
 export const writeState = (code, state) => withTimeout(set(room(code, 'state'), JSON.stringify(state)));
 export const writePlayer = (code, player) => withTimeout(set(room(code, 'players', uid), JSON.stringify(player)));
-/** Fjerner en spiller. I det faste rommet blir plassen også ledig. */
-export async function kickPlayer(code, who) {
-  if (isLocked(code)) {
-    const seats = ((await readRoom(code)) || {}).seats || {};
-    for (const [s, id] of Object.entries(seats)) if (id === who) await withTimeout(remove(room(code, 'seats', s)));
-  }
-  await withTimeout(remove(room(code, 'players', who)));
-}
+export const kickPlayer = (code, who) => withTimeout(remove(room(code, 'players', who)));
 export const writeRanking = (code, round, order) => withTimeout(set(room(code, 'rankings', 'r' + round, uid), order ? JSON.stringify(order) : null));
 /** Verten fjerner listene for en runde (når kategorien byttes eller spillet starter på nytt). */
 export const clearRankings = (code, rounds) => withTimeout(update(room(code, 'rankings'), Object.fromEntries(rounds.map((r) => ['r' + r, null]))));

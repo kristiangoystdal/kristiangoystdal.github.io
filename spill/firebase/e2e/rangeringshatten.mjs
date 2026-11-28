@@ -7,15 +7,16 @@ import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
-const root = fileURLToPath(new URL('../../rangeringshatten/', import.meta.url));
+const root = fileURLToPath(new URL('../../', import.meta.url));
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
 const server = createServer(async (req, res) => {
-  const path = normalize(new URL(req.url, 'http://x').pathname).replace(/^\/+/, '') || 'index.html';
+  const path = normalize(new URL(req.url, 'http://x').pathname).replace(/^\/+/, '').replace(/(^|\/)$/, '$1index.html');
   try { const body = await readFile(join(root, path)); res.writeHead(200, { 'content-type': types[extname(path)] || 'text/plain' }); res.end(body); }
   catch { res.writeHead(404); res.end(); }
 }).listen(0, '127.0.0.1');
 await new Promise((r) => server.once('listening', r));
-const URL_ = `http://127.0.0.1:${server.address().port}/?emu`;
+const URL_ = `http://127.0.0.1:${server.address().port}/rangeringshatten/?emu`;
+const HUB = URL_.replace('rangeringshatten/', '');
 const browser = await chromium.launch();
 const problems = [];
 const open = async (w, h) => {
@@ -50,12 +51,17 @@ try {
   await p1.getByText('Rommet er avsluttet').waitFor();
   step('vanlig rom: bokstavkode, tre spillere, en runde, avslutning');
 
+  // Uten plass i Spillkveld kommer ingen inn.
+  await lock(tv); await tv.getByText('ingen plass i rommet 1210').waitFor();
+  const hubTv = async (t) => { await t.goto(HUB); await t.fill('.pin-input', '1210'); await t.getByRole('button', { name: 'Åpne fast rom' }).click(); await t.locator('.seats').waitFor(); await t.goto(URL_); };
+  const hubPhone = async (p, n) => { await p.goto(HUB); await p.fill('.code-input', '1210'); await p.fill('.name-input', n); await p.getByRole('button', { name: 'Bli med' }).click(); await p.getByText('Du er med').waitFor(); await p.goto(URL_); };
+  await hubTv(tv); await hubPhone(p1, 'Ada'); await hubPhone(p2, 'Bo');
   await lock(tv); await skipIntro(tv); await tv.locator('.code-big').waitFor();
   await join_(p1, '1210', 'Ada'); await p1.getByText('Du er med!').waitFor();
   await join_(p2, '1210', 'Bo'); await p2.getByText('Du er med!').waitFor();
-  await join_(p3, '1210', 'Cy'); await p3.getByText('virker ikke på denne mobilen').waitFor();
-  const tv2 = await tvScreen(); await lock(tv2); await tv2.getByText('virker ikke på denne skjermen').waitFor();
-  step('fast rom: fremmed mobil og fremmed TV avvises');
+  await join_(p3, '1210', 'Cy'); await p3.getByText('ingen plass i rommet 1210').waitFor();
+  const tv2 = await tvScreen(); await lock(tv2); await tv2.getByText('ingen plass i rommet 1210').waitFor();
+  step('fast rom: plassene fra Spillkveld gjelder her, andre avvises');
   await tv.getByText('Start spillet').click();
   await p1.reload(); await p1.getByText('Send inn listen').waitFor();
   const cat1 = await tv.locator('.ranking h1').getAttribute('aria-label');
@@ -73,14 +79,13 @@ try {
   await tv.getByRole('button', { name: 'Ferdig for i kveld' }).click();
   await tv.getByText(/over 2 runder\./).waitFor();
   step('fast rom: likheten og kategoriene huskes etter lukking');
-  await tv.getByRole('button', { name: 'Nytt spill med de samme' }).click();
-  await tv.locator('.chip', { hasText: 'Bo' }).hover(); await tv.getByRole('button', { name: 'Fjern Bo' }).click();
-  await p2.getByText('ikke lenger en plass').waitFor();
-  await join_(p3, '1210', 'Bo'); await p3.getByText('Du er med!').waitFor();
-  await p1.getByRole('button', { name: 'Vi har byttet TV' }).click(); await p1.getByRole('button', { name: 'Trykk igjen' }).click();
-  await tv.getByText('ikke lenger en plass').waitFor();
-  await lock(tv2); await skipIntro(tv2); await tv2.getByText('Start spillet').waitFor();
-  step('fast rom: ny mobil og ny TV kan overta en frigjort plass');
+  // Bo bytter mobil og TV-en byttes, i Spillkveld.
+  await tv.goto(HUB); await tv.locator('.seat-b .link').click(); await tv.locator('.seat-b .link').click();
+  await hubPhone(p3, 'Bo');
+  await p1.goto(HUB); await p1.getByRole('button', { name: 'Vi har byttet TV' }).click(); await p1.getByRole('button', { name: 'Trykk igjen' }).click();
+  await hubTv(tv2); await lock(tv2); await skipIntro(tv2); await tv2.getByRole('button', { name: 'Spill videre' }).waitFor();
+  await join_(p3, '1210', 'Bo'); await p3.getByText('Kvelden').first().waitFor();
+  step('fast rom: følger med når TV og mobil byttes i Spillkveld');
   assert.deepEqual(problems, []);
   console.log('RANGERINGSHATTEN OK');
 } catch (e) {
