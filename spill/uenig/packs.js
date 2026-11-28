@@ -1,4 +1,4 @@
-// Spillene og oppgavene i fase 1 (Valg-motoren).
+// Spillene og oppgavene. Fase 1 er Valg-motoren, fase 2 er rangeringsmotoren (rang: true).
 // Hvert spill: id, navn, hjelp (én linje), spørsmål over valgene, og valg (tekstene på mobilen).
 // valg: 'personer' bytter ut valgene med de to spillerne. duell: true er Forsvareren.
 // Oppgavene har en fast id, så brukte oppgaver huskes selv om listen endres. Bytt aldri en id.
@@ -9,9 +9,13 @@ export const GAMES = [
   { id: 'teller', navn: 'Teller det?', hjelp: 'Definisjonene som ødelegger middager.', valg: ['Ja, det teller', 'Nei'] },
   { id: 'men', navn: 'Men ...', hjelp: 'Du får noe fint, men det følger noe med.', valg: ['Ja, gjerne', 'Nei takk'] },
   { id: 'hvem', navn: 'Hvem av oss?', hjelp: 'Pek på en av dere to.', valg: 'personer' },
+  { id: 'blind', navn: 'Blindranking', hjelp: 'Åtte ting, én om gangen. Plassen låses.', rang: true },
+  { id: 'skjult', navn: 'Skjult tema', hjelp: 'Ranger først. Få vite hva det gjaldt etterpå.', rang: true },
   { id: 'forsvarer', navn: 'Forsvareren', hjelp: 'Forsvar en tilfeldig side i 30 sekunder.', valg: ['Overbevist', 'Ikke overbevist'], duell: true }
 ];
 
+// Rangeringer: tekst, øverst, nederst og nøyaktig åtte ting. I Skjult tema er teksten det hemmelige temaet.
+const ranks = (spill, rader) => rader.map(([tekst, top, bottom, ...items], i) => ({ id: `${spill}${i + 1}`, spill, tekst, top, bottom, items }));
 const list = (spill, tekster) => tekster.map((tekst, i) => ({ id: `${spill}${i + 1}`, spill, tekst }));
 
 export const TASKS = [
@@ -114,5 +118,29 @@ export const TASKS = [
     'Det er uhøflig å ringe uten å varsle først',
     'Rulletrapper er for folk som ikke har det travelt',
     'Regn er bedre enn sol'
+  ]),
+  ...ranks('blind', [
+    ['Pizzafyll', 'Best', 'Verst', 'Pepperoni', 'Ananas', 'Sopp', 'Biff', 'Oliven', 'Skinke', 'Rucola', 'Bacon'],
+    ['Kjæledyr', 'Vil ha', 'Vil ikke ha', 'Hund', 'Katt', 'Kanin', 'Papegøye', 'Skilpadde', 'Gullfisk', 'Geit', 'Slange'],
+    ['Husarbeid', 'Gjør gjerne', 'Hater', 'Støvsuge', 'Vaske badet', 'Ta oppvasken', 'Brette klær', 'Lage middag', 'Pusse vinduer', 'Ta ut søpla', 'Skifte på senga'],
+    ['Ferietyper', 'Drømmen', 'Nei takk', 'Storby', 'Strand', 'Interrail', 'Hytte', 'Cruise', 'Skitur', 'Bilferie', 'Telttur'],
+    ['Superkrefter', 'Best', 'Verst', 'Usynlighet', 'Flyge', 'Lese tanker', 'Stoppe tiden', 'Puste under vann', 'Superstyrke', 'Teleportere', 'Snakke med dyr'],
+    ['Frokost', 'Best', 'Verst', 'Pannekaker', 'Havregrøt', 'Egg og bacon', 'Yoghurt', 'Brødskive', 'Croissant', 'Smoothie', 'Frokostblanding'],
+    ['Godteri', 'Best', 'Verst', 'Sjokolade', 'Lakris', 'Skumgodt', 'Seigmenn', 'Karamell', 'Sure slanger', 'Marsipan', 'Tyggegummi'],
+    ['Ting som irriterer', 'Verst', 'Helt greit', 'Treg internettlinje', 'Smatting', 'Kø', 'Våte sokker', 'Vekkerklokka', 'Forsinket tog', 'Tomt batteri', 'Folk som går sakte'],
+    ['Årets dager', 'Best', 'Verst', 'Julaften', 'Nyttårsaften', '17. mai', 'Sankthans', 'Første feriedag', 'Bursdagen din', 'Fredag før langhelg', 'Første snødag'],
+    ['Middager', 'Best', 'Verst', 'Taco', 'Lasagne', 'Fiskekaker', 'Sushi', 'Hamburger', 'Fårikål', 'Pad thai', 'Suppe'],
+    ['Sjangre', 'Se hver kveld', 'Aldri', 'Krim', 'Romantisk komedie', 'Skrekk', 'Science fiction', 'Dokumentar', 'Reality', 'Animasjon', 'Western'],
+    ['Transport', 'Best', 'Verst', 'Tog', 'Fly', 'Bil', 'Sykkel', 'Buss', 'Båt', 'Elsparkesykkel', 'Til fots']
+  ]),
+  ...ranks('skjult', [
+    ['Hva vil du ha med på en øde øy?', 'Først', 'Sist', 'Kniv', 'Gitar', 'Solkrem', 'Fyrstikker', 'Bok', 'Hengekøye', 'Sjokolade', 'Fiskestang'],
+    ['Hvem skal sitte ved siden av deg på en tolv timers flytur?', 'Først', 'Sist', 'En klovn', 'En professor', 'En baby', 'En kjendiskokk', 'En tryllekunstner', 'En selger', 'En operasanger', 'En astronaut'],
+    ['Hva vil du helst bli jaget av?', 'Helst', 'Minst', 'En gås', 'En and', 'Hundre maur', 'En struts', 'En geit', 'En sint katt', 'En ku', 'En bisverm'],
+    ['Hva skal dere spise hver dag i et år?', 'Først', 'Sist', 'Ris', 'Poteter', 'Egg', 'Pasta', 'Tomat', 'Ost', 'Epler', 'Brød'],
+    ['Hvor vil du være når strømmen går?', 'Helst', 'Minst', 'Kino', 'Heis', 'Kjøpesenter', 'Svømmehall', 'Bibliotek', 'Museum', 'Restaurant', 'Fornøyelsespark'],
+    ['Hva vil du helst bære en hel dag?', 'Helst', 'Minst', 'Vannmelon', 'Stige', 'Katt', 'Paraply', 'Bowlingkule', 'Kaktus', 'Gardinstang', 'Koffert uten håndtak'],
+    ['Hvilken lyd vil du våkne til resten av livet?', 'Først', 'Sist', 'Hane', 'Trompet', 'Regn', 'Latter', 'Måker', 'Tog', 'Trommer', 'Kirkeklokker'],
+    ['Hva skal være tema i stua i ti år?', 'Først', 'Sist', 'Havet', 'Jungelen', 'Verdensrommet', 'Middelalderen', 'Sirkus', 'Nordpolen', 'Ørkenen', '1980-tallet']
   ])
 ];
