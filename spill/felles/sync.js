@@ -3,8 +3,8 @@
 //   host      uid-en til TV-en (bare den kan endre state)
 //   created   når rommet ble laget
 //   state     JSON: fase, oppgave, brukte oppgaver og stilling
-//   players   a og b: { uid, name }       (hver mobil skriver bare sin egen plass)
-//   answers   r<runde>/<a|b>: svaret      (hver mobil skriver bare sitt eget)
+//   players   a–h: { uid, name }          (hver mobil skriver bare sin egen plass, det faste rommet har a og b)
+//   answers   r<runde>/<plass>: svaret     (hver mobil skriver bare sitt eget)
 // Koden er fire bokstaver. Er den fire tall, er det et fast rom: det slettes aldri, og bare TV-en og de
 // to mobilene som har tatt plassene, kan lese det (se databasereglene).
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-app.js';
@@ -16,6 +16,9 @@ const ROOT = 'uenig';
 // Uten I, L og O, som er lette å forveksle.
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 export const CODE_LENGTH = 4;
+const SEATS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+/** Plassene i et rom. Det faste rommet er for to. */
+export const seatsIn = (code) => (isLocked(code) ? SEATS.slice(0, 2) : SEATS);
 export const cleanCode = (t) => String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE_LENGTH);
 export const isLocked = (c) => /^\d{4}$/.test(c);
 export const validCode = (c) => isLocked(c) || new RegExp(`^[${ALPHABET}]{${CODE_LENGTH}}$`).test(c);
@@ -75,15 +78,15 @@ export async function openLocked(code, state) {
   throw new Error(`Koden ${code} virker ikke på denne skjermen. Hører rommet til en annen TV, kan en av mobilene frigjøre den.`);
 }
 
-/** Tar en ledig plass, eller går tilbake til plassen vi hadde. Returnerer 'a' eller 'b'. */
+/** Tar en ledig plass, eller går tilbake til plassen vi hadde. Returnerer plassen. */
 export async function takeSeat(code, name) {
   const val = await readRoom(code);
   if (val === null) throw new Error(`Fant ikke rommet ${code}. Sjekk koden.`);
-  const mine = val && ['a', 'b'].find((s) => val.players && val.players[s] && val.players[s].uid === uid);
-  for (const s of mine ? [mine] : ['a', 'b']) {
+  const mine = val && seatsIn(code).find((s) => val.players && val.players[s] && val.players[s].uid === uid);
+  for (const s of mine ? [mine] : seatsIn(code)) {
     if (await tryWrite(set(room(code, 'players', s), { uid, name }))) return s;
   }
-  throw new Error(isLocked(code) ? `Koden ${code} virker ikke på denne mobilen. Er det deres faste rom, kan TV-en frigjøre plassen din.` : 'Rommet er fullt. Spillene er for to.');
+  throw new Error(isLocked(code) ? `Koden ${code} virker ikke på denne mobilen. Er det deres faste rom, kan TV-en frigjøre plassen din.` : 'Rommet er fullt.');
 }
 
 /** Følger hele rommet. cb får rommet (eller null når det er borte eller vi ikke lenger har plass). */

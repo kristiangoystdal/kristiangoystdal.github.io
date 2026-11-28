@@ -26,7 +26,7 @@ const icon = (name) => `<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"
 
 // The sections, in order. A section without visible pages is left out.
 const THEMES = [
-  ['spill', 'Spillkveld', 'For TV-en og to mobiler.'],
+  ['spill', 'Spillkveld', 'For TV-en og mobilene.'],
   ['potter', 'Harry Potter', 'Når det er mørkt ute.'],
   ['jetlag', 'Jetlag', 'Ute i byen.'],
   ['pokemon', 'Pokémon', 'Permen og tallene.'],
