@@ -1,4 +1,5 @@
 // Spillene og oppgavene. Fase 1 er Valg-motoren, fase 2 er rangeringsmotoren (rang: true).
+// Fase 3 har en egen motor hver (motor, se forms.js), unntatt Ett må bort, som er Valg med valg i hver oppgave.
 // Hvert spill: id, navn, hjelp (én linje), spørsmål over valgene, og valg (tekstene på mobilen).
 // valg: 'personer' bytter ut valgene med de to spillerne. duell: true er Forsvareren.
 // Oppgavene har en fast id, så brukte oppgaver huskes selv om listen endres. Bytt aldri en id.
@@ -11,11 +12,18 @@ export const GAMES = [
   { id: 'hvem', navn: 'Hvem av oss?', hjelp: 'Pek på en av dere to.', valg: 'personer' },
   { id: 'blind', navn: 'Blindranking', hjelp: 'Åtte ting, én om gangen. Plassen låses.', rang: true },
   { id: 'skjult', navn: 'Skjult tema', hjelp: 'Ranger først. Få vite hva det gjaldt etterpå.', rang: true },
+  { id: 'enig', navn: 'Hvor enig?', hjelp: 'Ett tall for deg, og gjett den andres.', motor: 'skala' },
+  { id: 'pris', navn: 'Hva må du ha?', hjelp: 'Hvor mye må du få betalt?', motor: 'pris' },
+  { id: 'bort', navn: 'Ett må bort', hjelp: 'Fire ting. Én forsvinner for alltid.', valg: 'oppgave' },
+  { id: 'bytt', navn: 'Behold, bytt, kast', hjelp: 'Tre ting, tre skjebner.', motor: 'bytt' },
+  { id: 'oy', navn: 'Øde øy', hjelp: 'Velg tre av åtte.', motor: 'oy' },
+  { id: 'hundre', navn: 'Hundre poeng', hjelp: 'Fordel hundre poeng på fire ting.', motor: 'hundre' },
   { id: 'forsvarer', navn: 'Forsvareren', hjelp: 'Forsvar en tilfeldig side i 30 sekunder.', valg: ['Overbevist', 'Ikke overbevist'], duell: true }
 ];
 
 // Rangeringer: tekst, øverst, nederst og nøyaktig åtte ting. I Skjult tema er teksten det hemmelige temaet.
 const ranks = (spill, rader) => rader.map(([tekst, top, bottom, ...items], i) => ({ id: `${spill}${i + 1}`, spill, tekst, top, bottom, items }));
+const sets = (spill, rader) => rader.map(([tekst, ...items], i) => ({ id: `${spill}${i + 1}`, spill, tekst, items }));
 const list = (spill, tekster) => tekster.map((tekst, i) => ({ id: `${spill}${i + 1}`, spill, tekst }));
 
 export const TASKS = [
@@ -142,5 +150,87 @@ export const TASKS = [
     ['Hva vil du helst bære en hel dag?', 'Helst', 'Minst', 'Vannmelon', 'Stige', 'Katt', 'Paraply', 'Bowlingkule', 'Kaktus', 'Gardinstang', 'Koffert uten håndtak'],
     ['Hvilken lyd vil du våkne til resten av livet?', 'Først', 'Sist', 'Hane', 'Trompet', 'Regn', 'Latter', 'Måker', 'Tog', 'Trommer', 'Kirkeklokker'],
     ['Hva skal være tema i stua i ti år?', 'Først', 'Sist', 'Havet', 'Jungelen', 'Verdensrommet', 'Middelalderen', 'Sirkus', 'Nordpolen', 'Ørkenen', '1980-tallet']
+  ]),
+  ...list('enig', [
+    'Ananas på pizza er undervurdert.',
+    'Det er bedre å komme 20 minutter for tidlig enn 5 for sent.',
+    'Bok er alltid bedre enn film.',
+    'Sokker i senga er greit.',
+    'Ferie med plan slår ferie uten.',
+    'Frokost til middag er helt topp.',
+    'Man kan ha for mange puter.',
+    'Det er lov å le av sin egen vits.',
+    'Alle bør bo alene en gang i livet.',
+    'En god gave trenger ikke å koste noe.',
+    'Det er best å ta den vanskelige samtalen med en gang.',
+    'Radio er bedre enn spillelister.',
+    'Håndskrevne lapper er mer romantisk enn blomster.',
+    'Man bør smake på alt minst én gang.'
+  ]),
+  ...list('pris', [
+    'Gå med badehette i en uke',
+    'Sove en natt alene på et museum',
+    'Ikke spise sjokolade på et år',
+    'Synge høyt på bussen hele veien til jobb',
+    'Bytte telefon med sjefen din en dag',
+    'Bade i havet første januar',
+    'Barbere av øyenbrynene',
+    'Klare deg uten internett i en måned',
+    'Spise samme middag hver dag i tre måneder',
+    'Tatovere naboens navn på foten',
+    'Holde en tale i bryllupet til noen du ikke kjenner',
+    'Bo i telt i to uker i november',
+    'Bare snakke på rim i tre dager',
+    'La et barn bestemme klærne dine i en måned'
+  ]),
+  ...sets('bort', [
+    ['Ett krydder forsvinner', 'Hvitløk', 'Pepper', 'Kanel', 'Chili'],
+    ['En årstid forsvinner', 'Vår', 'Sommer', 'Høst', 'Vinter'],
+    ['En app forsvinner', 'Kart', 'Musikk', 'Kamera', 'Værmelding'],
+    ['Et møbel forsvinner', 'Sofa', 'Spisebord', 'Kommode', 'Lenestol'],
+    ['En høytid forsvinner', 'Jul', 'Påske', 'Nyttår', '17. mai'],
+    ['En drikke forsvinner', 'Kaffe', 'Te', 'Brus', 'Juice'],
+    ['Et kjøkkenredskap forsvinner', 'Ovn', 'Vannkoker', 'Mikrobølgeovn', 'Brødrister'],
+    ['Et dessertvalg forsvinner', 'Is', 'Kake', 'Vafler', 'Sjokolademousse'],
+    ['Et kjøretøy forsvinner', 'Bil', 'Sykkel', 'Tog', 'Fly'],
+    ['En hverdagsting forsvinner', 'Dyne', 'Håndkle', 'Paraply', 'Tannbørste'],
+    ['Et tilbehør forsvinner', 'Ketchup', 'Majones', 'Smør', 'Ost'],
+    ['En lyd forsvinner', 'Fuglesang', 'Regn', 'Musikk', 'Latter']
+  ]),
+  ...sets('bytt', [
+    ['Middagskvelden', 'Taco på fredag', 'Pizza på lørdag', 'Gryterett på søndag'],
+    ['Kveldskosen', 'Film', 'Brettspill', 'Kveldstur'],
+    ['Feriestedene', 'Paris', 'Roma', 'London'],
+    ['Morgenen', 'Kaffe i senga', 'Lang dusj', 'Ti minutter ekstra søvn'],
+    ['Lørdagsgodteriet', 'Sjokolade', 'Chips', 'Is'],
+    ['Teknologien', 'Mobilen', 'TV-en', 'PC-en'],
+    ['Ferieformen', 'Hytte', 'Storby', 'Strand'],
+    ['Tradisjonene', 'Adventskalender', 'Bursdagskake', 'Påskeegg'],
+    ['Hobbyene', 'Lese', 'Trene', 'Lage mat'],
+    ['Frokosten', 'Brød', 'Egg', 'Frukt'],
+    ['Hjemmet', 'Stor stue', 'Stort kjøkken', 'Stor balkong'],
+    ['Kvelden ute', 'Konsert', 'Restaurant', 'Kino']
+  ]),
+  ...sets('oy', [
+    ['Alene på en øde øy', 'Kniv', 'Tau', 'Presenning', 'Fyrstikker', 'Gryte', 'Speil', 'Fiskesnøre', 'Førstehjelpsskrin'],
+    ['Fast i en hytte i snøstorm', 'Kortstokk', 'Stearinlys', 'Ullteppe', 'Sjokolade', 'Radio', 'Spade', 'God bok', 'Kaffe'],
+    ['Ett år på en romstasjon', 'Fotoalbum', 'Gitar', 'Krydder', 'Dagbok', 'Treningsstrikk', 'Tegnesaker', 'Egen pute', 'Plante'],
+    ['På roadtrip uten mobil', 'Papirkart', 'Termos', 'Solbriller', 'Spilleliste på CD', 'Kamera', 'Snacks', 'Nakkepute', 'Verktøykasse'],
+    ['Tidsreise til vikingtiden', 'Lighter', 'Såpe', 'Lommelykt', 'Kikkert', 'Regnjakke', 'Historiebok', 'Salt', 'Joggesko'],
+    ['På festival i regnvær', 'Støvler', 'Telt', 'Poncho', 'Ørepropper', 'Campingstol', 'Tørre sokker', 'Plaster', 'Våtservietter'],
+    ['Låst inne i et kjøpesenter om natten', 'Seng', 'Pizzaovn', 'Kino', 'Sparkesykkel', 'Bokhandel', 'Godteributikk', 'Spillehall', 'Massasjestol'],
+    ['Inn i et slott med drage', 'Skjold', 'Rustning', 'Fløyte', 'Stige', 'Hest', 'Sekk med mat', 'Kart', 'En modig venn']
+  ]),
+  ...sets('hundre', [
+    ['Hva er en god ferie?', 'Mat', 'Vær', 'Opplevelser', 'Ro'],
+    ['Hva er et godt hjem?', 'Plass', 'Beliggenhet', 'Lys', 'Stemning'],
+    ['Hva gjør en god fest?', 'Folkene', 'Musikken', 'Maten', 'Stedet'],
+    ['Hva er viktigst i en jobb?', 'Lønn', 'Kolleger', 'Mening', 'Fritid'],
+    ['Hva er viktigst på en restaurant?', 'Maten', 'Servicen', 'Prisen', 'Utsikten'],
+    ['Hva gjør en film god?', 'Historien', 'Skuespillerne', 'Musikken', 'Slutten'],
+    ['Hva skal en fridag brukes til?', 'Søvn', 'Venner', 'Natur', 'Skjerm'],
+    ['Hva gjør en god venn?', 'Humor', 'Ærlighet', 'Tid', 'Lojalitet'],
+    ['Hva bruker du en uventet bonus på?', 'Reise', 'Sparing', 'Ting', 'Gi bort'],
+    ['Hva er viktigst i en bursdag?', 'Kake', 'Gaver', 'Gjester', 'Overraskelser']
   ])
 ];

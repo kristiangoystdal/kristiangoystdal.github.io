@@ -2,6 +2,7 @@
 import * as S from './sync.js';
 import { GAMES, TASKS } from './packs.js';
 import * as R from './rank.js';
+import * as F from './forms.js';
 import { Sorter } from './sorter.js';
 
 const { createApp, ref, computed, watch, onMounted, onBeforeUnmount } = Vue;
@@ -23,6 +24,7 @@ const TASK = Object.fromEntries(TASKS.map((t) => [t.id, t]));
 
 // fase: menu | argue (Forsvareren snakker) | ask | reveal | score
 // rangering: rank (begge svarer, rank.step sier på hva) | lists (listene på TV-en)
+// fase 3: form (begge svarer) | formreveal (result: { answers, sim, gained })
 // rank: { step: blind | swap | again, order, lists: {a, b}, sims: [], fight, end, swaps, moved, done: [] }
 const freshState = () => ({ phase: 'menu', round: 0, mode: null, game: null, task: null, duel: null, rank: null, result: null, used: [], stats: {}, points: { a: 0, b: 0 } });
 
@@ -57,7 +59,8 @@ createApp({
     const task = computed(() => TASK[st.value.task] || null);
     const options = computed(() => {
       if (!game.value) return [];
-      if (game.value.rang) return [];
+      if (game.value.rang || game.value.motor) return [];
+      if (game.value.valg === 'oppgave') return task.value ? task.value.items.map((text, i) => ({ id: String(i), text })) : [];
       if (game.value.valg === 'personer') return ['a', 'b'].map((seat) => ({ id: seat, text: nameOf(seat), seat }));
       return game.value.valg.map((text, i) => ({ id: String(i), text }));
     });
@@ -97,6 +100,32 @@ createApp({
       return `${nameOf(m.a > m.b ? 'a' : 'b')} flyttet seg mest.`;
     });
 
+    /* ---------- Skala, Plukk og Poeng ---------- */
+    const motor = computed(() => (game.value && game.value.motor) || null);
+    const formAnswer = (seat) => (motor.value && task.value ? F.read(motor.value, (((data.value && data.value.answers) || {})['r' + st.value.round] || {})[seat], task.value) : null);
+    const formAllIn = computed(() => st.value.phase === 'form' && formAnswer('a') !== null && formAnswer('b') !== null);
+    const formSaid = (seat) => (st.value.phase === 'formreveal' && st.value.result ? st.value.result.answers[seat] : null);
+    /** Tingene en spiller valgte, i Øde øy. Felles ting kommer først. */
+    const picksOf = (seat) => {
+      const mine = formSaid(seat), theirs = formSaid(other(seat));
+      return mine.map((i) => ({ text: task.value.items[i], common: theirs.includes(i) })).sort((x, y) => y.common - x.common);
+    };
+    /** Behold, bytt, kast: tingen for hver skjebne. */
+    const rolesOf = (seat) => F.ROLES.map((role, k) => ({ role, text: task.value.items[formSaid(seat).indexOf(k)], common: formSaid('a').indexOf(k) === formSaid('b').indexOf(k) }));
+    const formVerdict = computed(() => {
+      const x = st.value.result;
+      if (st.value.phase !== 'formreveal' || !x) return null;
+      const a = x.answers.a, b = x.answers.b;
+      const text = {
+        skala: () => (a.own === b.own ? 'Samme tall.' : `${Math.abs(a.own - b.own)} fra hverandre.`),
+        pris: () => (a === b ? 'Samme pris.' : a < 0 || b < 0 ? 'Den ene er ikke til salgs.' : `${F.kroner(Math.abs(a - b))} fra hverandre.`),
+        bytt: () => (x.sim === 100 ? 'Samme skjebne for alle tre.' : x.sim ? 'Enige om én av tre.' : 'Ikke enige om noen.'),
+        oy: () => `${a.filter((i) => b.includes(i)).length} av ${F.PICKS} er felles.`,
+        hundre: () => `${x.sim} av 100 poeng ligger likt.`
+      }[motor.value]();
+      return { title: `${x.sim} % like`, text, agree: x.sim === 100, apart: x.sim < 50 };
+    });
+
     const duelSide = computed(() => (st.value.duel && st.value.duel.side === 'mot' ? 'mot' : 'for'));
     const secondsLeft = computed(() => (st.value.duel && st.value.duel.end ? Math.max(0, Math.min(SECONDS, Math.ceil((st.value.duel.end - now.value) / 1000))) : SECONDS));
 
@@ -107,10 +136,10 @@ createApp({
     const anyLeft = computed(() => menu.value.some((g) => g.left));
     const total = computed(() => {
       let n = 0, agree = 0;
-      for (const g of GAMES) if (!g.duell && !g.rang && st.value.stats[g.id]) { n += st.value.stats[g.id].n; agree += st.value.stats[g.id].agree; }
+      for (const g of GAMES) if (!g.duell && !g.rang && !g.motor && st.value.stats[g.id]) { n += st.value.stats[g.id].n; agree += st.value.stats[g.id].agree; }
       return { n, agree, pct: n ? Math.round(100 * agree / n) : null };
     });
-    const perGame = computed(() => GAMES.filter((g) => !g.duell && !g.rang && st.value.stats[g.id]).map((g) => {
+    const perGame = computed(() => GAMES.filter((g) => !g.duell && !g.rang && !g.motor && st.value.stats[g.id]).map((g) => {
       const s = st.value.stats[g.id];
       return { id: g.id, navn: g.navn, n: s.n, agree: s.agree, pct: Math.round(100 * s.agree / s.n) };
     }));
@@ -119,6 +148,8 @@ createApp({
       for (const g of GAMES) if (g.rang && st.value.stats[g.id]) { n += st.value.stats[g.id].n; sum += st.value.stats[g.id].sum; }
       return { n, pct: n ? Math.round(sum / n) : null };
     });
+    const likeness = computed(() => GAMES.filter((g) => g.motor && st.value.stats[g.id]).map((g) => ({ id: g.id, navn: g.navn, pct: Math.round(st.value.stats[g.id].sum / st.value.stats[g.id].n) })));
+    const hasPoints = computed(() => !!st.value.stats.forsvarer || !!st.value.stats.enig);
     const duels = computed(() => (st.value.stats.forsvarer || { n: 0 }).n);
 
     const verdict = computed(() => {
@@ -219,7 +250,7 @@ createApp({
       const newRank = g.rang ? { step: 'blind', order: R.shuffled(), lists: null, sims: [], fight: null, end: null, swaps: null, moved: null, done: [] } : null;
       const duel = g.duell ? { seat: pick(['a', 'b']), side: pick(['for', 'mot']), end: null } : null;
       await S.clearAnswers(code.value).catch(() => {});
-      await setState({ phase: newRank ? 'rank' : duel ? 'argue' : 'ask', mode, game: g.id, task: t.id, duel, rank: newRank, result: null, round: st.value.round + 1, used: [...st.value.used, t.id] });
+      await setState({ phase: g.motor ? 'form' : newRank ? 'rank' : duel ? 'argue' : 'ask', mode, game: g.id, task: t.id, duel, rank: newRank, result: null, round: st.value.round + 1, used: [...st.value.used, t.id] });
     }
     const play = (mode) => { if (full.value) nextTask(mode); };
     const next = () => nextTask(st.value.mode || 'mix');
@@ -238,6 +269,17 @@ createApp({
     }
     const toMenu = () => setState({ phase: 'menu', mode: null, game: null, task: null, duel: null, rank: null, result: null });
     const toScore = () => setState({ phase: 'score', game: null, task: null, duel: null, rank: null, result: null });
+    function showForm() {
+      if (!formAllIn.value) return;
+      const s = st.value, a = formAnswer('a'), b = formAnswer('b'), sim = F.similarity(motor.value, a, b);
+      const old = s.stats[s.game] || { n: 0, sum: 0 };
+      const gained = motor.value === 'skala' ? { a: F.guessPoints(a.guess, b.own), b: F.guessPoints(b.guess, a.own) } : null;
+      setState({
+        phase: 'formreveal', result: { answers: { a, b }, sim, gained },
+        stats: { ...s.stats, [s.game]: { n: old.n + 1, sum: old.sum + sim } },
+        points: gained ? { a: s.points.a + gained.a, b: s.points.b + gained.b } : s.points
+      });
+    }
     /** Alle har rangert, byttet eller rangert på nytt: regn ut og vis listene. */
     function showLists() {
       if (!rankAllIn.value) return;
@@ -292,6 +334,11 @@ createApp({
       clearTimeout(revealTimer);
       if (screen.value === 'host' && st.value.phase === 'ask' && allIn.value) revealTimer = setTimeout(reveal, 900);
     });
+    let formTimer = null;
+    watch(() => [screen.value, st.value.round, formAllIn.value].join(), () => {
+      clearTimeout(formTimer);
+      if (screen.value === 'host' && formAllIn.value) formTimer = setTimeout(showForm, 900);
+    });
     let listTimer = null;
     watch(() => [screen.value, st.value.round, rankAllIn.value].join(), () => {
       clearTimeout(listTimer);
@@ -332,6 +379,39 @@ createApp({
       try { await S.writeAnswer(code.value, st.value.round, mySeat.value, JSON.stringify(value)); } catch (e) { error.value = e.message; }
       sending.value = false;
     }
+    // Utkastet til svaret i fase 3. Nullstilles hver runde.
+    const form = ref({});
+    watch(() => [screen.value, st.value.round, st.value.game, mySeat.value].join(), () => {
+      form.value = { own: null, guess: null, price: '', roles: [null, null, null], picks: [], points: task.value && task.value.items ? task.value.items.map(() => 0) : [] };
+    }, { immediate: true });
+    const mineSent = computed(() => !!mySeat.value && formAnswer(mySeat.value) !== null);
+    /** Gir en ting en skjebne. Har en annen den fra før, bytter de. */
+    function setRole(i, role) {
+      const roles = form.value.roles.slice(), taken = roles.indexOf(role);
+      if (taken >= 0 && taken !== i) roles[taken] = roles[i];
+      roles[i] = role;
+      form.value.roles = roles;
+    }
+    function togglePick(i) {
+      const p = form.value.picks;
+      if (p.includes(i)) form.value.picks = p.filter((x) => x !== i);
+      else if (p.length < F.PICKS) form.value.picks = [...p, i];
+    }
+    const pointsLeft = computed(() => 100 - form.value.points.reduce((t, x) => t + x, 0));
+    function addPoints(i, d) {
+      const p = form.value.points.slice(), next = p[i] + d;
+      if (next < 0 || d > pointsLeft.value) return;
+      p[i] = next;
+      form.value.points = p;
+    }
+    const price = computed(() => { const t = String(form.value.price).replace(/\s/g, ''); return /^\d{1,9}$/.test(t) ? Number(t) : null; });
+    const formValue = computed(() => ({
+      skala: { own: form.value.own, guess: form.value.guess }, pris: price.value, bytt: form.value.roles, oy: form.value.picks, hundre: form.value.points
+    }[motor.value]));
+    const formReady = computed(() => !!motor.value && !!task.value && F.read(motor.value, JSON.stringify(formValue.value), task.value) !== null);
+    const sendForm = () => { if (formReady.value) send(formValue.value); };
+    const sendNever = () => send(-1);
+
     const placed = computed(() => (rank.value && rank.value.step === 'blind' && mySeat.value ? rankAnswer(mySeat.value) : []));
     const slots = computed(() => (rank.value ? R.toList(rank.value.order, placed.value) : []));
     const current = computed(() => (rank.value && task.value && placed.value.length < R.SIZE ? task.value.items[rank.value.order[placed.value.length]] : ''));
@@ -370,6 +450,8 @@ createApp({
       restartGame, startClock, judge, toMenu, toScore, free, freeTv, endRoom, resetScore, shortUrl, qrSvg, fullscreen, myAnswer, myTurn, answer, other,
       rank, rankDone, rankStatus, sim, simBefore, fightLeft, did, links, isHot, movedText, ranked, twist, fight, endFight, cancelTwist,
       placed, slots, current, place, swapPick, swapTo, preview, tapSwap, sendSwap, draft, moveDraft, sendDraft,
+      motor, formAnswer, formSaid, picksOf, rolesOf, formVerdict, likeness, hasPoints, form, mineSent, setRole, togglePick, pointsLeft, addPoints, formReady, sendForm, sendNever,
+      ROLES: F.ROLES, PICKS: F.PICKS, STEP: F.STEP, kroner: F.kroner,
       cleanCode: S.cleanCode
     };
   }

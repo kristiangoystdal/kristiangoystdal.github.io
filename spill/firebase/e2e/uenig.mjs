@@ -156,6 +156,62 @@ try {
   await tv.locator('.bars li', { hasText: 'Rangeringer' }).filter({ hasText: '78 %' }).waitFor();
   step('Skjult tema avsløres etterpå, og stillingen viser likhet i snitt');
   await tv.getByRole('button', { name: 'Til spillene' }).click();
+  // Fase 3: Skala, Plukk og Poeng
+  const send = (p) => p.getByRole('button', { name: 'Send svaret' }).click();
+  const start = async (g) => { await tv.locator(`[data-game=${g}]`).click(); await p1.getByRole('button', { name: 'Send svaret' }).waitFor(); await p2.getByRole('button', { name: 'Send svaret' }).waitFor(); assert(await p1.getByRole('button', { name: 'Send svaret' }).isDisabled()); };
+  const result = async (pct, name) => { await tv.locator('.verdict b').filter({ hasText: `${pct} % like` }).waitFor(); await shot(tv, name); };
+  const stop = () => tv.getByRole('button', { name: 'Stopp' }).click();
+  const before = async () => { await tv.getByRole('button', { name: 'Stillingen' }).click(); const n = (await tv.locator('.points p b').allInnerTexts()).map(Number); await tv.getByRole('button', { name: 'Til spillene' }).click(); return n; };
+  const pts0 = await before();
+  await start('enig');
+  const scale = (p, f, n) => p.locator(`[data-field=${f}] button`).nth(n).click();
+  await scale(p1, 'own', 8); await scale(p1, 'guess', 5); await shot(p1, 'mobil-skala'); await send(p1);
+  await p1.reload(); await p1.getByText('Venter på Bo').waitFor();
+  await tv.reload(); await tv.locator('.side-a .says').filter({ hasText: 'Klar' }).waitFor();
+  await p2.getByRole('button', { name: 'Send svaret' }).waitFor();
+  await scale(p2, 'own', 5); await scale(p2, 'guess', 6); await send(p2);
+  await result(70, 'skala'); await stop();
+  const pts1 = await before();
+  assert.deepEqual([pts1[0] - pts0[0], pts1[1] - pts0[1]], [3, 1]);
+
+  await start('pris');
+  await p1.fill('.price-input', '10 000'); await shot(p1, 'mobil-pris'); await send(p1);
+  await p2.fill('.price-input', '4000'); await send(p2);
+  await result(40, 'pris'); await stop();
+  await start('pris');
+  await p1.fill('.price-input', '500'); await send(p1); await p2.getByRole('button', { name: 'Ikke for noen pris' }).click();
+  await result(0, 'pris-aldri'); await stop();
+
+  await start('bytt');
+  const fate = (p, i, role) => p.locator('.fate').nth(i).getByRole('button', { name: role }).click();
+  await fate(p1, 0, 'Behold'); await fate(p1, 1, 'Bytt'); await fate(p1, 2, 'Kast'); await shot(p1, 'mobil-bytt'); await send(p1);
+  await fate(p2, 0, 'Behold'); await fate(p2, 1, 'Bytt'); await fate(p2, 2, 'Bytt'); await fate(p2, 1, 'Kast'); await send(p2);
+  await result(33, 'bytt'); await stop();
+
+  await start('oy');
+  for (const n of [0, 1, 2]) await p1.locator('.chips button').nth(n).click();
+  assert(await p1.locator('.chips button').nth(3).isDisabled());
+  await shot(p1, 'mobil-oy'); await send(p1);
+  for (const n of [1, 2, 7]) await p2.locator('.chips button').nth(n).click();
+  await send(p2); await result(67, 'oy');
+  assert.equal(await tv.locator('.picks li.common').count(), 4); await stop();
+
+  await start('hundre');
+  const give = async (p, i, times) => { for (let n = 0; n < times; n++) await p.locator('.give').nth(i).getByRole('button').nth(1).click(); };
+  await give(p1, 0, 14); await give(p1, 1, 6); await shot(p1, 'mobil-hundre'); await send(p1);
+  await give(p2, 0, 10); await give(p2, 2, 10); await send(p2);
+  await result(50, 'hundre'); await stop();
+
+  await tv.locator('[data-game=bort]').click();
+  await p1.locator('.choice').nth(3).waitFor();
+  await p1.locator('.choice').nth(3).click(); await p2.locator('.choice').nth(3).click();
+  await tv.locator('.host.agree').waitFor(); await stop();
+  await tv.getByRole('button', { name: 'Stillingen' }).click();
+  await tv.getByText('Dere er enige 4 av 7 ganger').waitFor();
+  for (const n of ['Hvor enig?', 'Hva må du ha?', 'Behold, bytt, kast', 'Øde øy', 'Hundre poeng']) await tv.locator('.bars li', { hasText: n }).waitFor();
+  await shot(tv, 'stilling3');
+  await tv.getByRole('button', { name: 'Til spillene' }).click(); await tv.locator('.games').waitFor(); await shot(tv, 'meny3');
+  step('fase 3: alle seks spill, poeng for å gjette, omlasting og stilling');
   await tv.getByRole('button', { name: 'Avslutt rommet' }).click();
   await tv.getByRole('button', { name: 'Trykk igjen' }).click();
   await p1.getByText('Rommet er avsluttet').waitFor();
@@ -177,7 +233,7 @@ try {
   await lock(tv); await tv.getByRole('button', { name: 'Stillingen' }).click();
   await tv.getByText('Dere er enige 1 av 1 ganger').waitFor();
   await tv.getByRole('button', { name: 'Til spillene' }).click();
-  assert.equal(await tv.locator('.game-wrap', { has: tv.locator('[data-game=men]') }).locator('.left').innerText(), '13 igjen');
+  assert.equal(await tv.locator('[data-game=men]').getAttribute('data-left'), '13');
   step('fast rom: stilling og brukte oppgaver huskes etter lukking');
   await tv.locator('.seat-b .link').click(); await tv.locator('.seat-b .link').click();
   await p2.getByText('ikke lenger en plass').waitFor();
