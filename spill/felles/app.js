@@ -4,6 +4,7 @@ import { GAMES, TASKS } from './packs.js';
 import * as R from './rank.js';
 import * as F from './forms.js';
 import * as T from './turn.js';
+import { sfx, setMuted, unlock } from './sound.js';
 import { Sorter } from './sorter.js';
 
 const { createApp, ref, computed, watch, onMounted, onBeforeUnmount } = Vue;
@@ -40,7 +41,7 @@ const TASK = Object.fromEntries(TASKS.map((t) => [t.id, t]));
 // rank: { step: blind | full | swap | again, order, lists: {a, b}, sims: [], fight, end, swaps, moved, done: [] }
 // TV-en styres ikke. Verten går videre av seg selv, og mobilene sender beskjeder (cmd teller dem).
 // home: spillet dere er inne i, eller null for oversikten
-const freshState = (home = null) => ({ phase: 'menu', cmd: 0, home, round: 0, mode: null, game: null, task: null, duel: null, rank: null, turn: null, result: null, used: [], stats: {}, points: {} });
+const freshState = (home = null) => ({ phase: 'menu', cmd: 0, muted: false, home, round: 0, mode: null, game: null, task: null, duel: null, rank: null, turn: null, result: null, used: [], stats: {}, points: {} });
 
 createApp({
   components: { Sorter },
@@ -501,6 +502,7 @@ createApp({
       sjanse: () => { if (st.value.phase === 'lists' && !did('again')) twist('again'); },
       tilbake: () => { if (st.value.phase === 'rank' && st.value.rank.lists) cancelTwist(); },
       nullstill: () => resetScore(),
+      lyd: () => setState({ muted: !st.value.muted }),
       igjen: () => setState({ used: [] }),
       avslutt: () => endRoom(),
       merge: (a, b) => merge(a, b),
@@ -517,6 +519,34 @@ createApp({
         return;
       }
     });
+    /* ---------- Lyd (bare på TV-en) ---------- */
+    const onHost = (get, fn) => watch(() => (screen.value === 'host' ? get() : null), (now2, before) => { if (now2 !== null && before !== null && before !== undefined) fn(now2, before); });
+    const more = (get, name) => onHost(get, (a, b) => { if (a > b) sfx(name); });
+    watch(() => st.value.muted, (v) => setMuted(v), { immediate: true });
+    more(() => players.value.length, 'join');
+    more(() => readyCount.value, 'ready');
+    more(() => voteCount.value, 'vote');
+    /** Hvor mange som har svart i runden. */
+    more(() => {
+      const p = st.value.phase;
+      if (p === 'ask') return Object.keys(answers.value).length;
+      if (p === 'form') return ids.value.filter((x) => formAnswer(x) !== null).length;
+      if (p === 'rank' && rank.value) return ids.value.filter(rankDone).length;
+      return 0;
+    }, 'lock');
+    onHost(() => `${st.value.phase}|${st.value.round}`, (a, b) => {
+      const [p, r] = a.split('|'), [bp, br] = b.split('|');
+      if (playing.value && (r !== br || !['argue', 'ask'].includes(bp)) && !(p === 'rank' && bp === 'rank')) sfx('start');
+      else if (p === 'ask' && bp === 'argue') sfx('end');
+      else if (p === 'reveal') sfx(verdict.value && verdict.value.agree ? 'agree' : 'apart');
+      else if (p === 'formreveal') sfx(st.value.result.sim >= 50 ? 'agree' : 'apart');
+      else if (p === 'lists') sfx('reveal');
+      else if (p === 'turndone') sfx('done');
+    });
+    onHost(() => (st.value.phase === 'argue' && !prepLeft.value && secondsLeft.value <= 5 ? secondsLeft.value : st.value.phase === 'lists' && rank.value && rank.value.fight !== null && fightLeft.value <= 5 ? fightLeft.value : soldLeft.value !== null && soldLeft.value <= 3 ? soldLeft.value : 99), (n) => { if (n > 0 && n < 99) sfx('tick'); });
+    onHost(() => (st.value.phase === 'auction' && turn.value && turn.value.high ? `${turn.value.turn}|${turn.value.high.amount}|${turn.value.high.seat}` : ''), (a) => { if (a) sfx('bid'); });
+    onHost(() => (turn.value && turn.value.last && ['draft', 'auction'].includes(st.value.phase) ? `${st.value.round}|${turn.value.turn}` : ''), (a, b) => { if (a && b !== a) sfx(isDraft.value ? 'lock' : 'sold'); });
+
     const menuOpen = ref(false);
     /** Fra menyen på mobilen. De som ikke kan angres, må trykkes to ganger. */
     function menuCommand(what, sure) {
@@ -713,11 +743,12 @@ createApp({
     function onKey(e) {
       if (screen.value === 'host' && e.key.toLowerCase() === 'f' && !e.metaKey && !e.ctrlKey && !e.target.closest('input')) fullscreen();
     }
-    onMounted(() => { window.addEventListener('keydown', onKey); resume(); });
+    const CONFETTI = [...Array(28).keys()].map((i) => ({ left: (i * 37 + 11) % 100, delay: (i % 7) * 0.06, turn: (i * 83) % 360, c: 'abcdefg'[i % 7] }));
+    onMounted(() => { window.addEventListener('keydown', onKey); window.addEventListener('pointerdown', unlock); window.addEventListener('keydown', unlock); resume(); });
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); clearInterval(tick); });
 
     return {
-      match, mergePick, mergeTap, farthest, spot, mapDown, mapMove, mapUp, turn, isDraft, turnSeat, isFree, canAct, isOut, teamOf, slotsLeft, bid, bidMin, bidMax, sendTurn, canReady, isReady, readyCount, allReady, voteOf, votersFor, voteCount, allVoted, leaders, toVote, toggleReady, castVote, groups, perRow, playing, command, menuOpen, menuCommand, prepLeft, soldLeft, goOut, players, active, two, othersName, lobby, inRound, pageUrl, invited, home, homeScore, preset, openGame, toHub, pointSum, screen, error, busyText, code, name, joinCode, pin, confirming, sending, st, locked, seats, nameOf, full, mySeat, game, task, options, optionText,
+      match, mergePick, mergeTap, farthest, spot, mapDown, mapMove, mapUp, turn, isDraft, turnSeat, isFree, canAct, isOut, teamOf, slotsLeft, bid, bidMin, bidMax, sendTurn, canReady, isReady, readyCount, allReady, voteOf, votersFor, voteCount, allVoted, leaders, toVote, toggleReady, castVote, groups, perRow, CONFETTI, playing, command, menuOpen, menuCommand, prepLeft, soldLeft, goOut, players, active, two, othersName, lobby, inRound, pageUrl, invited, home, homeScore, preset, openGame, toHub, pointSum, screen, error, busyText, code, name, joinCode, pin, confirming, sending, st, locked, seats, nameOf, full, mySeat, game, task, options, optionText,
       answers, voters, allIn, duelSide, secondsLeft, menu, anyLeft, total, perGame, duels, verdict, createRoom, openLocked, join, leave, play, next,
       restartGame, judge, toMenu, toScore, free, freeTv,  shortUrl, qrSvg, fullscreen, myAnswer, myTurn, answer, other,
       rank, rankDone, rankStatus, sim, simBefore, fightLeft, did, links, isHot, movedText, ranked, twist, fight, endFight, cancelTwist,
