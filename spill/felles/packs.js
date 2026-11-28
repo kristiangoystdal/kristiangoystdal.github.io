@@ -2,6 +2,7 @@
 // Fase 3 har en egen motor hver (motor, se forms.js), unntatt Ett må bort, som er Valg med valg i hver oppgave.
 // Hvert spill: id, mappe (adressen, spill/<mappe>/), navn, hjelp (én linje), spørsmål over valgene, og valg (tekstene på mobilen).
 // valg: 'personer' bytter ut valgene med de to spillerne. duell: true er Forsvareren.
+// Fase 4: tur er draft eller auksjon (se turn.js), liste og kart er motorer i forms.js.
 // Oppgavene har en fast id, så brukte oppgaver huskes selv om listen endres. Bytt aldri en id.
 export const GAMES = [
   { id: 'flagg', mappe: 'rode-flagg', navn: 'Rødt eller grønt flagg', hjelp: 'Er det sjarmerende, eller bør man løpe?', valg: ['Rødt flagg', 'Grønt flagg'] },
@@ -19,12 +20,18 @@ export const GAMES = [
   { id: 'bytt', mappe: 'behold-bytt-kast', navn: 'Behold, bytt, kast', hjelp: 'Tre ting, tre skjebner.', motor: 'bytt' },
   { id: 'oy', mappe: 'ode-oy', navn: 'Øde øy', hjelp: 'Velg tre av åtte.', motor: 'oy' },
   { id: 'hundre', mappe: 'hundre-poeng', navn: 'Hundre poeng', hjelp: 'Fordel hundre poeng på fire ting.', motor: 'hundre' },
+  { id: 'draft', mappe: 'draftduellen', navn: 'Draftduellen', hjelp: 'Velg etter tur, og sammenlign lagene.', tur: 'draft' },
+  { id: 'auksjon', mappe: '20-dollar-draften', navn: '20 $-draften', hjelp: 'By på tingene. Dere har 20 $ hver.', tur: 'auksjon' },
+  { id: 'topp', mappe: 'topp-fem', navn: 'Topp fem', hjelp: 'Skriv fem ting. Hvor mange er like?', motor: 'liste' },
+  { id: 'kart', mappe: 'kartet', navn: 'Kartet', hjelp: 'Plasser seks ting på to akser.', motor: 'kart' },
   { id: 'forsvarer', mappe: 'forsvareren', navn: 'Forsvareren', hjelp: 'Forsvar en tilfeldig side i 30 sekunder.', valg: ['Overbevist', 'Ikke overbevist'], duell: true }
 ];
 
 // Rangeringer: tekst, øverst, nederst og nøyaktig åtte ting. I Skjult tema er teksten det hemmelige temaet.
 const ranks = (spill, rader) => rader.map(([tekst, top, bottom, ...items], i) => ({ id: `${spill}${i + 1}`, spill, tekst, top, bottom, items }));
 const sets = (spill, rader) => rader.map(([tekst, ...items], i) => ({ id: `${spill}${i + 1}`, spill, tekst, items }));
+// Kartet: tekst, venstre, høyre, nederst, øverst og seks ting.
+const maps = (spill, rader) => rader.map(([tekst, left, right, bottom, top, ...items], i) => ({ id: `${spill}${i + 1}`, spill, tekst, left, right, bottom, top, items }));
 const list = (spill, tekster) => tekster.map((tekst, i) => ({ id: `${spill}${i + 1}`, spill, tekst }));
 
 export const TASKS = [
@@ -245,5 +252,39 @@ export const TASKS = [
     ['Sporter å se på', 'Best', 'Verst', 'Fotball', 'Langrenn', 'Tennis', 'Håndball', 'Svømming', 'Sykling', 'Kunstløp', 'Dart'],
     ['Lyder', 'Fineste', 'Verste', 'Bølger', 'Katt som maler', 'Regn på tak', 'Kirkeklokker', 'Barnelatter', 'Peis', 'Måker', 'Støvsuger'],
     ['Brettspillkvelden', 'Best', 'Verst', 'Samarbeid', 'Strategi', 'Quiz', 'Kortspill', 'Tegning', 'Bløff', 'Terninger', 'Ordspill']
+  ]),
+  ...sets('draft', [
+    ['Drømmelaget til en bortgjemt hytte', 'Kokk', 'Lege', 'Komiker', 'Snekker', 'Musiker', 'Fisker', 'Historieforteller', 'Guide', 'Baker', 'Elektriker', 'Tryllekunstner', 'Yogalærer', 'Detektiv', 'Barista', 'Skredder', 'Bestemor'],
+    ['Den perfekte frokosten', 'Pannekaker', 'Bacon', 'Egg', 'Croissant', 'Kaffe', 'Appelsinjuice', 'Yoghurt', 'Bær', 'Brunost', 'Laks', 'Vafler', 'Te', 'Havregrøt', 'Avokado', 'Syltetøy', 'Nybakt brød'],
+    ['Superhelthjemmet', 'Hemmelig tunnel', 'Robot', 'Badebasseng', 'Heis', 'Kinosal', 'Takterrasse', 'Bibliotek', 'Garasje', 'Vinterhage', 'Laboratorium', 'Bowlingbane', 'Sklie', 'Badstue', 'Spillerom', 'Utkikkstårn', 'Isbar'],
+    ['Zombieutstyr', 'Spade', 'Walkie-talkie', 'Hermetikk', 'Sykkel', 'Tau', 'Kikkert', 'Lommelykt', 'Hund', 'Teppe', 'Kart', 'Vannfilter', 'Fløyte', 'Hjelm', 'Stige', 'Førstehjelp', 'Gitar'],
+    ['Den store fest', 'DJ', 'Fotoboks', 'Taco', 'Karaoke', 'Ballonger', 'Boblebad', 'Is', 'Dansegulv', 'Fyrverkeri', 'Quiz', 'Grill', 'Kostymer', 'Kake', 'Bålpanne', 'Limbo', 'Nattmat'],
+    ['Dyreteamet', 'Elefant', 'Ørn', 'Delfin', 'Hund', 'Blekksprut', 'Gorilla', 'Katt', 'Hest', 'Ugle', 'Krokodille', 'Maur', 'Papegøye', 'Bjørn', 'Rev', 'Pingvin', 'Skilpadde'],
+    ['Filmkvelden', 'Popkorn', 'Pledd', 'Sjokolade', 'Pizza', 'Brus', 'Sofa', 'Projektor', 'Godteri', 'Peis', 'Nachos', 'Puter', 'Tøfler', 'Iskrem', 'Dimmet lys', 'Katt på fanget', 'Ingen mobiler'],
+    ['Hverdagskrefter', 'Alltid grønt lys', 'Aldri kø', 'Perfekt søvn', 'Ren leilighet', 'Alltid parkering', 'Huske navn', 'Fullt batteri', 'Aldri sulten', 'Rask hjemvei', 'Godt vær', 'Alltid vindussete', 'Finne ting', 'Våkne uten alarm', 'Gratis kaffe', 'Kunne alle sanger', 'Aldri kald']
+  ]),
+  ...sets('auksjon', [
+    ['Drømmeferien', 'Privat strand', 'Egen kokk', 'Businessclass', 'Spa', 'Utsikt til fjell', 'Solgaranti', 'Guide', 'Båt', 'Boblebad', 'Ingen telefon', 'Lokale matkurs', 'Safari', 'Ekstra uke', 'Rom med balkong', 'Romservice', 'Dykking'],
+    ['Drømmehuset', 'Peis', 'Utsikt', 'Stort kjøkken', 'Badekar', 'Hage', 'Garasje', 'Kinorom', 'Walk-in-skap', 'Takterrasse', 'Hjemmekontor', 'Badstue', 'Bibliotek', 'Stille naboer', 'Nær sentrum', 'Basseng', 'Gjesterom'],
+    ['Det perfekte livet', 'Mer fritid', 'Høy lønn', 'God helse', 'Morsom jobb', 'Nære venner', 'Reise mye', 'Kort arbeidsvei', 'Talent for musikk', 'Alltid uthvilt', 'Berømmelse', 'Hytte', 'Hund', 'Snakke fem språk', 'Trygg økonomi', 'Fint vær', 'Stor familie'],
+    ['Drømmebursdagen', 'Overraskelsesfest', 'Konsert hjemme', 'Frokost på senga', 'Weekendtur', 'Alle vennene', 'Stor kake', 'Spadag', 'Fridag', 'Fyrverkeri', 'Luftballong', 'Middag på toppen', 'Håndskrevet brev', 'Karaoke', 'Nytt antrekk', 'Teatertur', 'Gave du ønsker deg'],
+    ['Supermaten for livet', 'Pizza', 'Taco', 'Sushi', 'Is', 'Pasta', 'Burger', 'Sjokolade', 'Ost', 'Nybakt brød', 'Frukt', 'Kaffe', 'Pannekaker', 'Suppe', 'Chips', 'Kebab', 'Curry'],
+    ['Evner i hverdagen', 'Lese tanker', 'Stoppe tiden', 'Fly', 'Aldri trøtt', 'Perfekt hukommelse', 'Alltid heldig', 'Lage mat som en kokk', 'Synge perfekt', 'Teleportere', 'Snakke med dyr', 'Usynlighet', 'Spå været', 'Alltid morsom', 'Fikse alt', 'Lære på en time', 'Aldri syk']
+  ]),
+  ...list('topp', [
+    'Ting man alltid pakker for mye av', 'Pizzafyll', 'Ting i en norsk matboks', 'Dyr i en dyrehage', 'Unnskyldninger for å komme for sent', 'Ting man roper på tribunen', 'Filmer alle har sett',
+    'Land man vil besøke', 'Ting i en hyttebod', 'Lyder som gjør deg glad', 'Ting bestemødre sier', 'Ting som forsvinner i vaskemaskinen', 'Grunner til å bli hjemme', 'Ting man kjøper uten å trenge'
+  ]),
+  ...maps('kart', [
+    ['Mat', 'Usunt', 'Sunt', 'Ikke godt', 'Godt', 'Pizza', 'Brokkoli', 'Brunost', 'Sushi', 'Smoothie', 'Pølse'],
+    ['Aktiviteter', 'Slitsomt', 'Avslappende', 'Kjedelig', 'Gøy', 'Løping', 'Yoga', 'Shopping', 'Fjelltur', 'Quiz', 'Vaske bil'],
+    ['Dyr', 'Dumt', 'Smart', 'Ikke søtt', 'Søtt', 'Måke', 'Katt', 'Delfin', 'Sau', 'Blekksprut', 'Kanin'],
+    ['Reisemål', 'Dyrt', 'Billig', 'Rolig', 'Spennende', 'Paris', 'Svalbard', 'Syden', 'Tokyo', 'Danmark', 'Hytta'],
+    ['Gaver', 'Lite personlig', 'Personlig', 'Unyttig', 'Nyttig', 'Sokker', 'Gavekort', 'Dikt', 'Kaffetrakter', 'Blomster', 'Lysestake'],
+    ['Jobber', 'Trygg', 'Farlig', 'Kjedelig', 'Spennende', 'Pilot', 'Regnskapsfører', 'Dyrepasser', 'Kokk', 'Fyrvokter', 'Stuntmann'],
+    ['Høytider', 'Stress', 'Ro', 'Overvurdert', 'Undervurdert', 'Jul', 'Påske', 'Nyttår', '17. mai', 'Sankthans', 'Halloween'],
+    ['Transport', 'Tregt', 'Raskt', 'Ubehagelig', 'Behagelig', 'Buss', 'Tog', 'Fly', 'Sykkel', 'Ferge', 'Elsparkesykkel'],
+    ['Hverdagsting', 'Billig', 'Dyrt', 'Unødvendig', 'Livsviktig', 'Kaffemaskin', 'Pute', 'Paraply', 'Mobil', 'Pyntelys', 'Dostol'],
+    ['Personligheter', 'Rolig', 'Intens', 'Irriterende', 'Sjarmerende', 'Klassens klovn', 'Planleggeren', 'Drømmeren', 'Debattanten', 'Værfanatikeren', 'Den som alltid synger']
   ])
 ];
