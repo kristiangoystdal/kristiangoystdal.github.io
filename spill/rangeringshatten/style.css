@@ -199,10 +199,8 @@ input:focus { outline: 3px solid var(--candle); outline-offset: 0; }
 .room-chip b { color: var(--parch); }
 .spacer { flex: 1; }
 .host > section { flex: 1; display: flex; flex-direction: column; position: relative; z-index: 1; min-height: 0; }
-.host .actions { display: flex; justify-content: center; gap: 1em; margin-top: 2.4vh; flex-wrap: wrap; }
 .host .btn { font-size: 1em; }
 .host .btn.big { font-size: 1.2em; }
-.host-foot { display: flex; justify-content: center; gap: 1.5em; margin-top: 1.2vh; position: relative; z-index: 2; }
 .host .round { color: var(--mist); margin: 0; font-size: 1.1em; }
 .host .cat { font-size: 3.4em; color: var(--parch); margin-top: 0.1em; }
 
@@ -504,17 +502,12 @@ input:focus { outline: 3px solid var(--candle); outline-offset: 0; }
 }
 
 /* Sammenligningen må få plass uten å rulle, også på 720p */
-.talk .actions { margin-top: 1.2vh; }
-.phase-talk .host-foot { margin-top: 0.3vh; }
-.phase-talk .host-foot .link { padding-block: 0; }
 .final { justify-content: center; }
 .final .scroll { font-size: 1.05em; }
 
 /* Sammenligningen må få plass uten å rulle, også på 720p */
 .compare .cat { font-size: 2.6em; }
 .compare .talk-head { margin: 0.4vh 0 1vh; }
-.compare .actions { margin-top: 1.2vh; }
-.phase-talk .host-foot { margin-top: 0.3vh; }
 @media (max-height: 820px) {
   .compare .cat { font-size: 2.1em; }
   .compare .cat-icon.small { width: 3.2em; height: 3.2em; }
@@ -528,3 +521,15 @@ input:focus { outline: 3px solid var(--candle); outline-offset: 0; }
 /* ---------- Det faste rommet ---------- */
 .pin { margin-top: 22px; display: grid; gap: 4px; justify-items: start; }
 .pin label { width: 100%; }
+
+/* ---------- TV-en styres ikke: status, og meny på mobilen ---------- */
+.ready-line { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; align-self: center; flex: none; gap: 10px; margin: 1.6vh 0 0; font-size: 1.15rem; color: var(--mist); }
+.lobby .ready-line { justify-content: center; }
+.ready-line .chip { color: var(--parch); }
+.ready-line .wait { opacity: 0.55; }
+.ready-tick { color: var(--good); font-weight: 400; }
+.menu-btn { font-size: 1rem; }
+.drawer { display: grid; gap: 10px; padding: 14px 0; }
+.btn.ready { width: 100%; margin-top: 18px; }
+.btn.gold.ready.on { background: transparent; color: var(--candle-2); animation: none; }
+.follow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }

@@ -69,7 +69,6 @@
       <span class="brand">Rangeringshatten</span>
       <span v-if="st.phase !== 'lobby'" class="room-chip">Bli med: <b>{{ shortUrl }}</b> med koden <b class="mono">{{ code }}</b></span>
       <span class="spacer"></span>
-      <button class="btn small ghost" type="button" @click="toggleMute" :aria-pressed="muted">{{ muted ? 'Slå på lyd' : 'Slå av lyd' }}</button>
       <button class="btn small ghost" type="button" @click="fullscreen">Fullskjerm</button>
     </div>
 
@@ -92,12 +91,12 @@
         <ul class="chips">
           <li v-for="p in players" :key="p.id" class="chip" :style="{ '--c': p.color }" :data-player="p.id">
             <span class="dot"></span>{{ p.name }}
-            <button class="chip-x" type="button" @click="kick(p)" :aria-label="'Fjern ' + p.name">×</button>
+            <span v-if="isReady(p.id)" class="ready-tick">klar</span>
           </li>
         </ul>
-        <button class="btn gold big" type="button" :disabled="!players.length" @click="startGame">Start spillet</button>
+        <p class="ready-line">{{ players.length < 2 ? 'Dere må være minst to.' : readyCount + ' av ' + players.length + ' er klare. Trykk «Klar» på mobilen.' }}</p>
         <p v-if="locked" class="hint">Fast rom for to. <template v-if="alltime.n">Dere er {{ alltime.pct }} % like over {{ alltime.n }} {{ alltime.n === 1 ? 'runde' : 'runder' }}.</template></p>
-        <p class="hint">8 ting per runde. Spill så mange runder dere vil. <button class="link" type="button" @click="showOpener">Se introen igjen</button></p>
+        <p class="hint">8 ting per runde. Spill så mange runder dere vil.</p>
       </div>
     </section>
 
@@ -117,13 +116,7 @@
           <span class="state">{{ submitted[p.id] ? 'Klar' : 'Rangerer …' }}</span>
         </li>
       </ul>
-      <div class="actions">
-        <button class="btn ghost" type="button" @click="swapCategory">Bytt kategori</button>
-        <button v-if="playedRounds.length" class="btn ghost" type="button" @click="finish">Ferdig for i kveld</button>
-        <button class="btn gold big" type="button" :disabled="!ranked.length" @click="reveal">
-          {{ allDone ? 'Vis listene' : 'Vis listene nå (' + ranked.length + ' av ' + players.length + ' er klare)' }}
-        </button>
-      </div>
+      <p class="ready-line">{{ ranked.length }} av {{ players.length }} har sendt listen sin.</p>
     </section>
 
     <!-- Sammenlign spillerne -->
@@ -136,7 +129,7 @@
             <h1 class="cat">{{ cat.name }}</h1>
           </div>
         </div>
-        <p class="talk-help">Klikk på en ting for å følge den gjennom listene.</p>
+        <p class="talk-help">Trykk på en ting på mobilen for å følge den gjennom listene.</p>
       </div>
 
       <div class="cmp-body" :class="{ solo: now.lists.length < 2 }">
@@ -152,11 +145,11 @@
               </template>
             </svg>
             <div v-for="(x, k) in now.lists" :key="x.p.id" class="bump-col" :style="{ '--k': k }">
-              <button v-for="(item, pos) in x.o" :key="item" type="button" class="bump-chip"
+              <span v-for="(item, pos) in x.o" :key="item" class="bump-chip"
                       :class="{ dim: focus !== null && focus !== item, hot: focus === item }"
-                      :style="{ '--ic': ITEM_COLORS[item], '--p': pos }" @click="focus = focus === item ? null : item">
+                      :style="{ '--ic': ITEM_COLORS[item], '--p': pos }">
                 <span class="bn">{{ pos + 1 }}</span><span class="bt">{{ cat.items[item] }}</span>
-              </button>
+              </span>
             </div>
           </div>
           <div class="bump-ends"><span>{{ cat.top }} øverst</span><span>{{ cat.bottom }} nederst</span></div>
@@ -189,11 +182,7 @@
         </aside>
       </div>
 
-      <div class="actions">
-        <button class="btn ghost" type="button" @click="backToRank">Tilbake, la alle endre</button>
-        <button class="btn ghost" type="button" @click="finish">Ferdig for i kveld</button>
-        <button class="btn gold big" type="button" @click="nextRoundBtn">Neste runde</button>
-      </div>
+      <p class="ready-line"><span v-for="p in players" :key="p.id" class="chip" :class="{ wait: !isReady(p.id) }" :style="{ '--c': p.color }"><span class="dot"></span>{{ p.name }}{{ isReady(p.id) ? ' er klar' : '' }}</span></p>
     </section>
 
     <!-- Hele kvelden -->
@@ -224,18 +213,10 @@
           <p v-if="x.split" class="sc-split">Størst splid: {{ x.split.name }} ({{ x.split.hi.pos }}. og {{ x.split.lo.pos }}. plass)</p>
         </article>
       </div>
-      <div class="actions">
-        <button class="btn ghost" type="button" @click="endRoom">{{ confirmEnd ? 'Trykk igjen' : locked ? 'Lukk rommet' : 'Avslutt rommet' }}</button>
-        <button class="btn ghost" type="button" @click="newGame">Nytt spill med de samme</button>
-        <button class="btn gold big" type="button" @click="keepPlaying">Spill videre</button>
-      </div>
+      <p class="ready-line"><span v-for="p in players" :key="p.id" class="chip" :class="{ wait: !isReady(p.id) }" :style="{ '--c': p.color }"><span class="dot"></span>{{ p.name }}{{ isReady(p.id) ? ' er klar' : '' }}</span></p>
     </section>
         </transition>
 
-    <footer class="host-foot" v-if="st.phase !== 'final'">
-      <button class="link" type="button" @click="endRoom">{{ confirmEnd ? 'Trykk igjen' : locked ? 'Lukk rommet' : 'Avslutt rommet' }}</button>
-      <button v-if="st.phase !== 'lobby'" class="link" type="button" @click="newGame">Start på nytt</button>
-    </footer>
     <p v-if="error" class="error toast" role="alert" @click="error = ''">{{ error }}</p>
   </main>
 
@@ -244,7 +225,20 @@
     <div class="phone-bar">
       <span class="brand">Rangeringshatten</span>
       <span v-if="me" class="me" :style="{ '--c': me.color }"><span class="dot"></span>{{ me.name }}</span>
+      <button v-if="me" class="link menu-btn" type="button" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">{{ menuOpen ? 'Lukk' : 'Meny' }}</button>
     </div>
+
+    <nav v-if="menuOpen && me" class="drawer" aria-label="Meny">
+      <button v-if="st.phase === 'rank' && ranked.length" class="btn ghost" type="button" @click="menuCommand('vis')">Vis listene nå</button>
+      <button v-if="st.phase === 'rank'" class="btn ghost" type="button" @click="menuCommand('bytt')">Bytt kategori</button>
+      <button v-if="st.phase === 'talk'" class="btn ghost" type="button" @click="menuCommand('endre')">La alle endre listen</button>
+      <button v-if="st.phase !== 'final' && playedRounds.length" class="btn ghost" type="button" @click="menuCommand('ferdig')">Ferdig for i kveld</button>
+      <button v-if="st.phase !== 'lobby'" class="btn ghost" type="button" @click="menuCommand('nytt', true)">{{ confirming === 'nytt' ? 'Trykk igjen' : 'Nytt spill med de samme' }}</button>
+      <button class="btn ghost" type="button" @click="menuCommand('lyd')">Lyd på eller av</button>
+      <button v-for="p in players.filter((x) => x.id !== uid)" :key="p.id" class="btn ghost" type="button" @click="menuCommand('fjern ' + p.id, true)">{{ confirming === 'fjern ' + p.id ? 'Trykk igjen' : 'Fjern ' + p.name }}</button>
+      <button class="btn ghost" type="button" @click="menuCommand('avslutt', true)">{{ confirming === 'avslutt' ? 'Trykk igjen' : locked ? 'Lukk rommet på TV-en' : 'Avslutt rommet for alle' }}</button>
+      <button class="btn ghost" type="button" @click="goOut">{{ confirming === 'ut' ? 'Trykk igjen' : 'Gå ut' }}</button>
+    </nav>
 
     <transition name="page" mode="out-in">
     <!-- Fjernet fra rommet -->
@@ -258,7 +252,8 @@
     <section v-else-if="st.phase === 'lobby'" class="wait" key="wait">
       <div class="hat" aria-hidden="true"></div>
       <h1>Du er med!</h1>
-      <p>Følg med på TV-en. Spillet starter snart.</p>
+      <p>Spillet starter når alle er klare.</p>
+      <button class="btn gold big ready" type="button" :class="{ on: isReady(uid) }" :aria-pressed="isReady(uid)" :disabled="sending" @click="toggleReady">{{ isReady(uid) ? 'Du er klar' : 'Klar' }}</button>
       <ul class="chips">
         <li v-for="p in players" :key="p.id" class="chip" :style="{ '--c': p.color }"><span class="dot"></span>{{ p.name }}</li>
       </ul>
@@ -307,6 +302,8 @@
         </Sorter>
       </template>
       <p v-else class="hint">Du sendte ikke inn en liste denne runden. Se på TV-en.</p>
+      <div class="follow"><button v-for="(it, i) in cat.items" :key="i" class="btn small ghost" type="button" :disabled="sending" @click="command('fokus ' + i)">{{ it }}</button></div>
+      <button class="btn gold big ready" type="button" :class="{ on: isReady(uid) }" :aria-pressed="isReady(uid)" :disabled="sending" @click="toggleReady">{{ isReady(uid) ? 'Du er klar' : 'Klar for neste' }}</button>
     </section>
 
     <section v-else-if="st.phase === 'final'" class="final-phone" key="final">
@@ -326,6 +323,7 @@
         <h2><span class="scroll-icon" :style="{ color: RHT[x.cat.theme].accent2 }" v-html="catIcon(x.cat)"></span>{{ x.cat.name }}</h2>
         <ul class="favs"><li v-for="f in x.favs" :key="f.p.id"><b :style="{ color: f.p.color }">{{ f.p.name }}</b> {{ f.name }}</li></ul>
       </article>
+      <button class="btn gold big ready" type="button" :class="{ on: isReady(uid) }" :aria-pressed="isReady(uid)" :disabled="sending" @click="toggleReady">{{ isReady(uid) ? 'Du er klar' : 'Spill videre' }}</button>
     </section>
         </transition>
 

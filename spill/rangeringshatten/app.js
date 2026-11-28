@@ -1,9 +1,11 @@
 // Rangeringshatten: Mac-en (TV-en) er verten, telefonene er spillerne.
+// TV-en styres ikke. Verten går videre når alle er klare, og telefonene sender beskjeder for resten.
 import * as S from './sync.js';
 
 const { createApp, ref, computed, watch, nextTick, onMounted, onBeforeUnmount } = Vue;
 
 const SIZE = 8;
+const READY = 998, NOTES = 999; // «rundene» der telefonene melder seg klare og sender beskjeder
 const COLORS = ['#e8604f', '#4fa6e8', '#5cc483', '#e9bf3f', '#b583ea', '#ea7fb9', '#47d2c6', '#e8924f', '#9db3d9', '#c9d65a'];
 const SESSION = 'rh-session-v1';
 const NAME = 'rh-name-v1';
@@ -131,8 +133,10 @@ createApp({
     const params = new URLSearchParams(location.search);
     const joinCode = ref(S.cleanCode(params.get('rom')));
     const pin = ref('');
-    const confirmEnd = ref(false);
+    const confirming = ref('');
+    const menuOpen = ref(false);
     let unwatch = null;
+    const opener = ref('off'); // off | wait | loading | play | out
 
     const st = computed(() => parse(data.value && data.value.state) || {});
     const locked = computed(() => S.isLocked(code.value));
@@ -158,6 +162,15 @@ createApp({
       for (const [id, o] of Object.entries(submitted.value)) { out[id] = []; o.forEach((item, pos) => { out[id][item] = pos + 1; }); }
       return out;
     });
+    /* ---------- Klar ---------- */
+    const notes = (r) => ((data.value && data.value.rankings) || {})['r' + r] || {};
+    const readyKey = computed(() => `klar ${st.value.phase} ${round.value}`);
+    const canReady = computed(() => ['lobby', 'talk', 'final'].includes(st.value.phase));
+    const isReady = (id) => canReady.value && notes(READY)[id] === readyKey.value;
+    const readyCount = computed(() => players.value.filter((p) => isReady(p.id)).length);
+    // Én spiller alene kan ikke starte fra lobbyen, for da rekker ikke de andre å bli med.
+    const allReady = computed(() => canReady.value && players.value.length >= (st.value.phase === 'lobby' ? 2 : 1) && readyCount.value === players.value.length);
+
     /* ---------- Sammenligning ---------- */
     const roundLists = (r) => {
       const raw = ((data.value && data.value.rankings) || {})['r' + r] || {};
@@ -261,7 +274,7 @@ createApp({
         });
       });
     }
-    const freshState = (phase = 'lobby', used = []) => ({ phase, round: 0, cats: [nextCat(used)], used });
+    const freshState = (phase = 'lobby', used = []) => ({ cmd: 0, phase, round: 0, cats: [nextCat(used)], used });
     /** Kategoriene dere har hatt, også tidligere kvelder i det faste rommet. */
     const usedCats = (cats) => [...(st.value.used || []), ...cats];
 
@@ -329,6 +342,8 @@ createApp({
       data.value = { ...data.value, state: JSON.stringify(next) };
       return S.writeState(code.value, next).catch((e) => { error.value = e.message; });
     }
+    /** Ny fase: alle må melde seg klare på nytt. */
+    const clearReady = () => S.clearRankings(code.value, [READY]).catch(() => {});
     const startGame = () => setState({ phase: 'rank', round: 0 });
     async function swapCategory() {
       const cats = (st.value.cats || []).slice();
@@ -336,8 +351,12 @@ createApp({
       await S.clearRankings(code.value, [round.value]).catch(() => {});
       setState({ cats });
     }
-    const reveal = () => setState({ phase: 'talk' });
-    const backToRank = () => setState({ phase: 'rank' });
+    const reveal = () => { clearReady(); return setState({ phase: 'talk' }); };
+    /** Alle kan endre listen sin. Utkastet ligger igjen på telefonen. */
+    async function backToRank() {
+      await S.clearRankings(code.value, [round.value, READY]).catch(() => {});
+      setState({ phase: 'rank' });
+    }
     /** Neste runde med en ny kategori. */
     function nextRound() {
       const cats = (st.value.cats || []).slice(0, round.value + 1);
@@ -345,7 +364,7 @@ createApp({
       setState({ cats, round: round.value + 1, phase: 'rank' });
     }
     /** Ferdig for i kveld: vis sammenligningen for hele kvelden. */
-    const finish = () => setState({ phase: 'final' });
+    const finish = () => { clearReady(); return setState({ phase: 'final' }); };
     const keepPlaying = () => nextRound();
     function nextRoundBtn() { sfx('seal'); nextRound(); }
     async function newGame() {
@@ -355,12 +374,41 @@ createApp({
     }
     const kick = (p) => S.kickPlayer(code.value, p.id).catch((e) => { error.value = e.message; });
     async function endRoom() {
-      if (!confirmEnd.value) { confirmEnd.value = true; setTimeout(() => { confirmEnd.value = false; }, 3000); return; }
-      confirmEnd.value = false;
       const c = code.value, keep = locked.value;
       leave();
       if (!keep) await S.deleteRoom(c).catch(() => {});
     }
+
+    /* ---------- Automatikk og beskjeder fra telefonene ---------- */
+    const wait = EMU ? 300 : 1500;
+    let autoTimer = null;
+    watch(() => [screen.value, opener.value, st.value.phase, round.value, allReady.value, allDone.value].join('|'), () => {
+      clearTimeout(autoTimer);
+      if (screen.value !== 'host' || opener.value !== 'off') return;
+      const go = { lobby: allReady.value && startGame, rank: allDone.value && reveal, talk: allReady.value && nextRoundBtn, final: allReady.value && keepPlaying }[st.value.phase];
+      if (go) autoTimer = setTimeout(go, wait);
+    });
+    const COMMAND = {
+      vis: () => { if (st.value.phase === 'rank' && ranked.value.length) reveal(); },
+      bytt: () => { if (st.value.phase === 'rank') swapCategory(); },
+      endre: () => { if (st.value.phase === 'talk') backToRank(); },
+      ferdig: () => { if (st.value.phase !== 'final' && playedRounds.value.length) finish(); },
+      nytt: () => newGame(),
+      lyd: () => toggleMute(),
+      fokus: (item) => { if (st.value.phase === 'talk') focus.value = focus.value === Number(item) ? null : Number(item); },
+      fjern: (id) => { const p = players.value.find((x) => x.id === id); if (p) kick(p); },
+      avslutt: () => endRoom()
+    };
+    watch(() => (screen.value === 'host' ? JSON.stringify(notes(NOTES)) + st.value.cmd : ''), () => {
+      if (screen.value !== 'host') return;
+      for (const p of players.value) {
+        const [n, what, arg] = String(notes(NOTES)[p.id] || '').split(' ');
+        if (n !== String(st.value.cmd || 0) || !COMMAND[what]) continue;
+        setState({ cmd: (st.value.cmd || 0) + 1 });
+        Promise.resolve(COMMAND[what](arg)).catch((e) => { error.value = e.message; });
+        return;
+      }
+    });
     const joinUrl = computed(() => `${location.origin}${location.pathname}?rom=${code.value}${EMU ? '&emu' : ''}`);
     const shortUrl = computed(() => (location.host + location.pathname).replace(/index\.html$/, '').replace(/\/$/, ''));
     const qrSvg = computed(() => {
@@ -400,6 +448,32 @@ createApp({
       try { await S.writeRanking(code.value, round.value, draft.value); } catch (e) { error.value = e.message; }
       sending.value = false;
     }
+    async function note(r, text) {
+      sending.value = true;
+      if (navigator.vibrate) navigator.vibrate(20);
+      try { await S.writeNote(code.value, r, text); } catch (e) { error.value = e.message; }
+      sending.value = false;
+    }
+    const toggleReady = () => note(READY, isReady(uid.value) ? 'nei' : readyKey.value);
+    const command = (what) => note(NOTES, `${st.value.cmd || 0} ${what}`);
+    /** Fra menyen. De som ikke kan angres, må trykkes to ganger. */
+    function twice(key, fn) {
+      if (confirming.value !== key) { confirming.value = key; setTimeout(() => { if (confirming.value === key) confirming.value = ''; }, 3000); return; }
+      confirming.value = '';
+      menuOpen.value = false;
+      return fn();
+    }
+    function menuCommand(what, sure) {
+      if (sure) return twice(what, () => command(what));
+      menuOpen.value = false;
+      return command(what);
+    }
+    const goOut = () => twice('ut', async () => {
+      const c = code.value, me0 = uid.value;
+      leave();
+      await S.kickPlayer(c, me0).catch(() => {});
+    });
+    watch(() => st.value.phase, () => { menuOpen.value = false; });
     async function unsubmit() {
       sending.value = true;
       try { await S.writeRanking(code.value, round.value, null); } catch (e) { error.value = e.message; }
@@ -430,7 +504,6 @@ createApp({
     window.addEventListener('pointerdown', () => startMusic(), { once: true });
 
     /* ---------- Den svarte skjermen og 3D-introen ---------- */
-    const opener = ref('off'); // off | wait | loading | play | out
     const introStage = ref(null);
     let introCtl = null;
     function showOpener() {
@@ -507,7 +580,7 @@ createApp({
 
     return {
       screen, error, busyText, uid, code, name, joinCode, st, round, cat, players, me, submitted, ranked, allDone,
-      placeOf, confirmEnd, joinUrl, shortUrl, qrSvg, draft, mine, sending,
+      placeOf, confirming, menuOpen, canReady, isReady, readyCount, allReady, toggleReady, command, menuCommand, goOut, joinUrl, shortUrl, qrSvg, draft, mine, sending,
       createRoom, openLocked, pin, locked, alltime, join, leave, startGame, swapCategory, reveal, backToRank, finish, keepPlaying, newGame, kick, endRoom, now, playedRounds, evening, myPairs, myEvening, focus, ITEM_COLORS, bumpPath, nextRoundBtn,
       RHT: RH.THEMES, fullscreen, moveDraft, theme, themeVars, icon, catIcon, muted, toggleMute, opener, introStage, openerClick, showOpener, submit, unsubmit, myPlace,
       cleanCode: S.cleanCode
