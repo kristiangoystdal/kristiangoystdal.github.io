@@ -1,9 +1,8 @@
 # Bygger, tester og publiserer hele nettsiden til GitHub Pages.
-# Hide and Seek bygges alltid fra jetlag/hide-and-seek-src (bygget ligger ikke i git). Testene (enhetstester,
-# simulerte runder og klikk-tester som iPhone og Android) kjøres bare når noe i jetlag/hide-and-seek-src er endret.
-# The Hollow Bell bygges på samme måte fra spill/hollow-bell-src til spill/hollow-bell/, og testene kjøres bare når
-# noe i spill/hollow-bell-src er endret.
-# Resten av nettsiden publiseres som den ligger.
+# Hide and Seek (jetlag/hide-and-seek-src) og The Hollow Bell (spill/hollow-bell-src) bygges alltid, siden byggene ikke
+# ligger i git. Resten av nettsiden publiseres som den ligger.
+# Testene kjøres i PR-er, bare for det som er endret (.github/scripts/changes.mjs), i hver sin jobb. På main bygges og
+# publiseres det uten tester. Startet for hånd (workflow_dispatch) kjøres alle testene.
 name: Bygg, test og publiser
 
 on:
@@ -14,16 +13,63 @@ on:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
-# Én publisering om gangen. En publisering som er i gang, avbrytes ikke.
+# Én publisering om gangen, og den avbrytes ikke. I en PR avløser en ny push den forrige kjøringen.
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  group: pages-${{ github.event_name == 'pull_request' && github.head_ref || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  test:
+  endret:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      hs: ${{ steps.endret.outputs.hs }}
+      hs_unit: ${{ steps.endret.outputs.hs_unit }}
+      hs_e2e: ${{ steps.endret.outputs.hs_e2e }}
+      hs_rules: ${{ steps.endret.outputs.hs_rules }}
+      hs_firebase: ${{ steps.endret.outputs.hs_firebase }}
+      hbjob: ${{ steps.endret.outputs.hbjob }}
+      hb: ${{ steps.endret.outputs.hb }}
+      hb_remote: ${{ steps.endret.outputs.hb_remote }}
+      spill: ${{ steps.endret.outputs.spill }}
+      regler: ${{ steps.endret.outputs.regler }}
+      rangeringshatten: ${{ steps.endret.outputs.rangeringshatten }}
+      uenig: ${{ steps.endret.outputs.uenig }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Test av utvalget
+        run: node --test .github/scripts/changes.test.mjs
+
+      # En PR sammenlignes med siste vellykkede kjøring av samme PR, ellers med main. Da testes også endringer fra
+      # kjøringer som feilet eller ble avbrutt.
+      - name: Hva er endret
+        id: endret
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          FROM=""
+          if [ "$EVENT" = "pull_request" ]; then
+            FROM="$BASE"
+            LAST=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow pages.yml --branch "$BRANCH" --event pull_request --status success --limit 1 --json headSha --jq '.[0].headSha // ""' || true)
+            # Bare hvis den er en del av denne PR-en, og nyere enn main.
+            if [ -n "$LAST" ] && git merge-base --is-ancestor "$LAST" HEAD && ! git merge-base --is-ancestor "$LAST" "$BASE"; then FROM="$LAST"; fi
+          fi
+          node .github/scripts/changes.mjs "$FROM"
+
+  hide-and-seek:
+    needs: endret
+    if: needs.endret.outputs.hs == 'true'
     # Fast versjon: Playwright 1.48 klarer ikke å installere nettleserne på Ubuntu 26 (ubuntu-latest fra oktober 2026).
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -32,37 +78,124 @@ jobs:
         working-directory: jetlag/hide-and-seek-src
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          fetch-depth: 0
+          node-version: 22
+          cache: npm
+          cache-dependency-path: jetlag/hide-and-seek-src/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
 
-      # Er noe i Hide and Seek endret? Ved push sammenlignes med forrige commit på main, i en PR med main.
-      # Startet for hånd (workflow_dispatch), eller uten noe å sammenligne med, kjøres alle testene.
-      - name: Hva er endret
-        id: changes
-        working-directory: .
+      - name: Enhetstester og simulerte runder
+        if: needs.endret.outputs.hs_unit == 'true'
+        run: npm run test:all
+
+      - name: Databasereglene, mot Firebase-emulatoren
+        if: needs.endret.outputs.hs_rules == 'true'
+        run: npm run test:rules
+
+      - name: Installer nettlesere for klikk-testene
+        if: needs.endret.outputs.hs_e2e == 'true' || needs.endret.outputs.hs_firebase == 'true'
+        run: npx playwright install --with-deps chromium webkit
+
+      - name: Klikk-tester som iPhone og Android
+        if: needs.endret.outputs.hs_e2e == 'true'
+        run: npm run build && npm run e2e
         env:
-          EVENT: ${{ github.event_name }}
-          BEFORE: ${{ github.event.before }}
-          BASE: ${{ github.event.pull_request.base.sha }}
-        run: |
-          if [ "$EVENT" = "pull_request" ]; then FROM="$BASE"; elif [ "$EVENT" = "push" ]; then FROM="$BEFORE"; else FROM=""; fi
-          if [ -z "$FROM" ] || ! git cat-file -e "$FROM^{commit}" 2>/dev/null; then
-            echo "Ingenting å sammenligne med: kjører alle testene."; echo "hs=true" >> "$GITHUB_OUTPUT"; echo "hb=true" >> "$GITHUB_OUTPUT"; echo "regler=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          CHANGED=$(git diff --name-only "$FROM" HEAD)
-          if echo "$CHANGED" | grep -q '^jetlag/hide-and-seek-src/'; then
-            echo "Hide and Seek er endret: kjører testene."; echo "hs=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "Hide and Seek er ikke endret: hopper over testene."; echo "hs=false" >> "$GITHUB_OUTPUT"
-          fi
-          if echo "$CHANGED" | grep -q '^spill/firebase/'; then echo "regler=true" >> "$GITHUB_OUTPUT"; else echo "regler=false" >> "$GITHUB_OUTPUT"; fi
-          if echo "$CHANGED" | grep -qE '^spill/(hollow-bell-src|firebase)/'; then
-            echo "The Hollow Bell er endret: kjører testene."; echo "hb=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "The Hollow Bell er ikke endret: hopper over testene."; echo "hb=false" >> "$GITHUB_OUTPUT"
-          fi
+          CI: true
+          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
 
+      - name: Delte oppsett som iPhone og Android, mot Firebase-emulatoren
+        if: needs.endret.outputs.hs_firebase == 'true'
+        run: npm run e2e:firebase
+        env:
+          CI: true
+
+  hollow-bell:
+    needs: endret
+    if: needs.endret.outputs.hbjob == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: spill/hollow-bell-src
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: spill/hollow-bell-src/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+
+      - name: Historiene og enhetstester
+        if: needs.endret.outputs.hb == 'true'
+        run: npm run validate && npm test
+
+      - name: Nettleser for klikk-testene
+        run: npx playwright install --with-deps chromium
+
+      - name: Spill gjennom i nettleseren
+        if: needs.endret.outputs.hb == 'true'
+        run: npm run e2e
+
+      - name: Mobilkontrollen, mot Firebase-emulatoren
+        if: needs.endret.outputs.hb_remote == 'true'
+        run: npm run e2e:remote
+
+  spill:
+    needs: endret
+    if: needs.endret.outputs.spill == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: spill/firebase
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: spill/firebase/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+
+      - name: Databasereglene, mot Firebase-emulatoren
+        if: needs.endret.outputs.regler == 'true'
+        run: npm run test:rules
+
+      - name: Nettleser for klikk-testene
+        if: needs.endret.outputs.rangeringshatten == 'true' || needs.endret.outputs.uenig == 'true'
+        run: npx playwright install --with-deps chromium
+
+      - name: Rangeringshatten med TV og mobiler
+        if: needs.endret.outputs.rangeringshatten == 'true'
+        run: npm run e2e:rangeringshatten
+
+      - name: Uenig med TV og mobiler
+        if: needs.endret.outputs.uenig == 'true'
+        run: npm run e2e:uenig
+
+  bygg:
+    needs: [endret, hide-and-seek, hollow-bell, spill]
+    # Jobber som ble hoppet over, er greit. Feilet én, stopper publiseringen.
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -70,92 +203,27 @@ jobs:
           cache-dependency-path: |
             jetlag/hide-and-seek-src/package-lock.json
             spill/hollow-bell-src/package-lock.json
-            spill/firebase/package-lock.json
-
-      # Firebase-emulatoren (for databasereglene, delte oppsett og mobilkontrollen i The Hollow Bell) trenger Java.
-      - uses: actions/setup-java@v4
-        if: steps.changes.outputs.hs == 'true' || steps.changes.outputs.hb == 'true' || steps.changes.outputs.regler == 'true'
-        with:
-          distribution: temurin
-          java-version: 21
-
-      - name: Installer
-        run: npm ci
-
-      - name: Enhetstester og simulerte runder
-        if: steps.changes.outputs.hs == 'true'
-        run: npm run test:all
 
       - name: Bygg Hide and Seek
-        run: npm run build
+        working-directory: jetlag/hide-and-seek-src
+        run: npm ci && npm run build
         env:
           # Firebase-nøklene ligger som hemmeligheter i repoet, ikke i koden (se jetlag/hide-and-seek-src/.env.example).
           VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
           VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
 
-      - name: Installer nettlesere for klikk-testene
-        if: steps.changes.outputs.hs == 'true'
-        run: npx playwright install --with-deps chromium webkit
-
-      - name: Klikk-tester som iPhone og Android
-        if: steps.changes.outputs.hs == 'true'
-        run: npm run e2e
-        env:
-          CI: true
-
-      - name: Databasereglene, mot Firebase-emulatoren
-        if: steps.changes.outputs.hs == 'true'
-        run: npm run test:rules
-
-      - name: Delte oppsett som iPhone og Android, mot Firebase-emulatoren
-        if: steps.changes.outputs.hs == 'true'
-        run: npm run e2e:firebase
-        env:
-          CI: true
-
-      - name: Databasereglene for spillene, mot Firebase-emulatoren
-        if: steps.changes.outputs.regler == 'true'
-        working-directory: spill/firebase
-        run: npm ci && npm run test:rules
-
-      - name: Installer The Hollow Bell
-        working-directory: spill/hollow-bell-src
-        run: npm ci
-
-      - name: "The Hollow Bell: historiene og enhetstester"
-        if: steps.changes.outputs.hb == 'true'
-        working-directory: spill/hollow-bell-src
-        run: npm run validate && npm test
-
       - name: Bygg The Hollow Bell
         working-directory: spill/hollow-bell-src
-        run: npm run build
+        run: npm ci && npm run build
         env:
           # Firebase-prosjektet for spillene, minigames-tv (mobilkontrollen, mappen hollowbell/).
           VITE_FIREBASE_API_KEY: ${{ secrets.SPILL_FIREBASE_API_KEY }}
           VITE_FIREBASE_APP_ID: ${{ secrets.SPILL_FIREBASE_APP_ID }}
 
-      - name: "The Hollow Bell: nettleser for klikk-testene"
-        if: steps.changes.outputs.hb == 'true'
-        working-directory: spill/hollow-bell-src
-        run: npx playwright install --with-deps chromium
-
-      - name: "The Hollow Bell: spill gjennom i nettleseren"
-        if: steps.changes.outputs.hb == 'true'
-        working-directory: spill/hollow-bell-src
-        run: npm run e2e
-
-      - name: "The Hollow Bell: mobilkontrollen, mot Firebase-emulatoren"
-        if: steps.changes.outputs.hb == 'true'
-        working-directory: spill/hollow-bell-src
-        run: npm run e2e:remote
-
       - name: Forsiden stemmer med homepage/pages.json
-        working-directory: .
         run: node homepage/build.mjs --check
 
       - name: Sett sammen nettsiden
-        working-directory: .
         run: |
           mkdir _site
           rsync -a --exclude '.git' --exclude '.github' --exclude '.claude' --exclude 'hide-and-seek-src' --exclude 'hollow-bell-src' --exclude 'homepage' --exclude 'spill/firebase' --exclude 'PLAN.md' --exclude '_site' --exclude '.DS_Store' ./ _site/
@@ -163,11 +231,9 @@ jobs:
           touch _site/.nojekyll
 
       - name: Videresendinger fra de gamle adressene
-        working-directory: .
         run: node homepage/redirects.mjs _site
 
       - name: Firebase-nøkkelen inn i Rangeringshatten og Uenig
-        working-directory: .
         env:
           # Firebase-prosjektet for spillene, minigames-tv.
           KEY: ${{ secrets.SPILL_FIREBASE_API_KEY }}
@@ -181,13 +247,14 @@ jobs:
           done
 
       - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request'
         with:
           path: _site
 
   deploy:
     # Bare fra main, og bare når alt over har bestått.
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: test
+    needs: bygg
+    if: ${{ !failure() && !cancelled() && needs.bygg.result == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages
