@@ -13,6 +13,7 @@ const MOVED = {
   'pokemon-tracker': 'pokemon/pokemon-tracker',
   pokedex: 'pokemon/pokedex',
   pokemon_sales: 'pokemon/pokemon_sales',
+  'spill/uenig': 'spill',
 };
 const EXTRA = { 'hollow-bell': ['remote.html'] };
 

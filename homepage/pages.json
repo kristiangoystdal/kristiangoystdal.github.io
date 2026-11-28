@@ -1,6 +1,14 @@
 {
-  "_how": "Which pages are listed on the homepage. show: false hides a page (it still works by its link, it just isn't listed, and it is not named anywhere on the published site). theme: spill, potter, jetlag or pokemon decides the section and its look (index.html has the styles, homepage/build.mjs the section names). icon: binder, route, bell, hat, book, train, coins or split (drawn in homepage/build.mjs). After editing: node homepage/build.mjs (CI checks that index.html matches). This folder is not published.",
+  "_how": "Which pages are listed on the homepage. show: false hides a page (it still works by its link, it just isn't listed, and it is not named anywhere on the published site). theme: spill, potter, jetlag or pokemon decides the section and its look (index.html has the styles, homepage/build.mjs the section names). icon: binder, route, bell, hat, book, train, coins or split (drawn in homepage/build.mjs). After editing: node homepage/build.mjs (CI checks that index.html matches). The games inside Spillkveld are listed on its own page (spill/felles/packs.js). This folder is not published.",
   "pages": [
+    {
+      "href": "spill/",
+      "title": "16 spill",
+      "desc": "Svar i hemmelighet på hver deres mobil, se svarene på TV-en og diskuter. Ett rom gjelder for alle spillene.",
+      "show": true,
+      "icon": "split",
+      "theme": "spill"
+    },
     {
       "href": "pokemon/pokemon-tracker/",
       "title": "Kortbok",
@@ -32,14 +40,6 @@
       "show": true,
       "icon": "hat",
       "theme": "potter"
-    },
-    {
-      "href": "spill/uenig/",
-      "title": "Uenig",
-      "desc": "Små spørsmål for to: svar i hemmelighet på mobilen, se på TV-en om dere er enige, og diskuter.",
-      "show": true,
-      "icon": "split",
-      "theme": "spill"
     },
     {
       "href": "pokemon/pokedex/",
