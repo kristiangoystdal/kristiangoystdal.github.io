@@ -1,5 +1,5 @@
 {
-  "_how": "Which pages are listed on the homepage, and how their tile looks. show: false hides a page (it still works by its link, it just isn't listed, and it is not named anywhere on the published site). icon: binder, route, bell, hat, book, train or coins (drawn in homepage/build.mjs). color: the tile, ink: text and lines on it. After editing: node homepage/build.mjs (CI checks that index.html matches). This folder is not published.",
+  "_how": "Which pages are listed on the homepage. show: false hides a page (it still works by its link, it just isn't listed, and it is not named anywhere on the published site). theme: spill, potter, jetlag or pokemon decides the section and its look (index.html has the styles, homepage/build.mjs the section names). icon: binder, route, bell, hat, book, train, coins or split (drawn in homepage/build.mjs). After editing: node homepage/build.mjs (CI checks that index.html matches). This folder is not published.",
   "pages": [
     {
       "href": "pokemon/pokemon-tracker/",
@@ -7,35 +7,39 @@
       "desc": "Spor Pokémon-kortsamlingen din og hvor mye du har tjent på salg, importert fra en Collectr-eksport.",
       "show": true,
       "icon": "binder",
-      "color": "#f2c14e",
-      "ink": "#3b2a08"
+      "theme": "pokemon"
     },
     {
       "href": "jetlag/hide-and-seek/",
-      "title": "Hide and Seek Oslo",
-      "desc": "Spørsmålstracker for Jetlag Hide and Seek på Oslo T-bane: kart, spørsmålslogg og mulige stasjoner.",
+      "title": "Hide and Seek Norge",
+      "desc": "Spørsmålstracker for Jetlag Hide and Seek i Oslo, Bergen, Stavanger og Trondheim: kart, spørsmålslogg og mulige stasjoner.",
       "show": true,
       "icon": "route",
-      "color": "#e8664a",
-      "ink": "#2e0d06"
+      "theme": "jetlag"
     },
     {
       "href": "spill/hollow-bell/",
       "title": "The Hollow Bell",
-      "desc": "A choose-your-own-adventure in watercolour, with choices, dice and many endings. Your phone can be the remote.",
+      "desc": "Et interaktivt eventyr i akvarell, på engelsk, med valg, terninger og mange slutter. Mobilen kan være fjernkontroll.",
       "show": true,
       "icon": "bell",
-      "color": "#7d7fd6",
-      "ink": "#141238"
+      "theme": "potter"
     },
     {
       "href": "spill/rangeringshatten/",
       "title": "Rangeringshatten",
-      "desc": "Rangér Harry Potter sammen: hver på sin mobil, og så sammenligner dere på TV-en.",
+      "desc": "Rangér i hemmelighet på hver deres mobil, og sammenlign listene på TV-en.",
       "show": true,
       "icon": "hat",
-      "color": "#b48ad8",
-      "ink": "#2a1340"
+      "theme": "potter"
+    },
+    {
+      "href": "spill/uenig/",
+      "title": "Uenig",
+      "desc": "Små spørsmål for to: svar i hemmelighet på mobilen, se på TV-en om dere er enige, og diskuter.",
+      "show": true,
+      "icon": "split",
+      "theme": "spill"
     },
     {
       "href": "pokemon/pokedex/",
@@ -43,8 +47,7 @@
       "desc": "Track which Pokémon you've caught, grouped by generation, with cloud sync.",
       "show": false,
       "icon": "book",
-      "color": "#e26a6a",
-      "ink": "#3a0e0e"
+      "theme": "pokemon"
     },
     {
       "href": "countdown/",
@@ -53,8 +56,7 @@
       "show": false,
       "countdown": true,
       "icon": "train",
-      "color": "#6cc3d5",
-      "ink": "#0c2c33"
+      "theme": "spill"
     },
     {
       "href": "pokemon/pokemon_sales/",
@@ -62,8 +64,7 @@
       "desc": "Internal tool for planning and pricing Pokémon bulk sale packs from a Collectr export.",
       "show": false,
       "icon": "coins",
-      "color": "#9fcf7b",
-      "ink": "#16300a"
+      "theme": "pokemon"
     }
   ]
 }

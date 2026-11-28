@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Rangeringshatten</title>
   <meta name="description" content="Rangér Harry Potter sammen: hver på sin mobil, og så blir dere enige på TV-en.">
-  <meta name="theme-color" content="#0f1626">
+  <meta name="theme-color" content="#14122a">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Alegreya+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=EB+Garamond:wght@400;500;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <script src="https://unpkg.com/vue@3.4.38/dist/vue.global.prod.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
@@ -46,6 +46,12 @@
       <h2>Vis spillet på TV-en</h2>
       <p>Åpne denne siden på Mac-en som er koblet til TV-en, og lag et rom der.</p>
       <button class="btn ghost" type="button" @click="createRoom">Lag rom på denne skjermen</button>
+      <form class="pin" @submit.prevent="openLocked">
+        <label>Har dere et fast rom?
+          <input :value="pin" class="pin-input" @input="pin = cleanCode($event.target.value)" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="Fire tall">
+        </label>
+        <button class="btn ghost" type="submit">Åpne fast rom</button>
+      </form>
     </section>
 
     <p v-if="error" class="error" role="alert">{{ error }}</p>
@@ -90,6 +96,7 @@
           </li>
         </ul>
         <button class="btn gold big" type="button" :disabled="!players.length" @click="startGame">Start spillet</button>
+        <p v-if="locked" class="hint">Fast rom for to. <template v-if="alltime.n">Dere er {{ alltime.pct }} % like over {{ alltime.n }} {{ alltime.n === 1 ? 'runde' : 'runder' }}.</template></p>
         <p class="hint">8 ting per runde. Spill så mange runder dere vil. <button class="link" type="button" @click="showOpener">Se introen igjen</button></p>
       </div>
     </section>
@@ -207,7 +214,8 @@
         </ul>
         <p v-if="evening.rebel" class="eve-rebel">Kveldens rebell: <b :style="{ color: evening.rebel.p.color }">{{ evening.rebel.p.name }}</b>, i snitt {{ evening.rebel.sim }} % lik de andre.</p>
       </div>
-      <p v-else class="hint center">Spill med flere for å se hvem som er mest like.</p>
+      <p v-if="locked && alltime.n" class="eve-rebel">Alle kvelder: {{ alltime.pct }} % like over {{ alltime.n }} {{ alltime.n === 1 ? 'runde' : 'runder' }}.</p>
+      <p v-if="!evening.pairs.length" class="hint center">Spill med flere for å se hvem som er mest like.</p>
       <div class="scrolls">
         <article v-for="(x, n) in playedRounds" :key="x.r" class="scroll" :style="{ '--n': n }">
           <h2><span class="scroll-icon" :style="{ color: RHT[x.cat.theme].accent2 }" v-html="catIcon(x.cat)"></span>{{ x.cat.name }}</h2>
@@ -217,7 +225,7 @@
         </article>
       </div>
       <div class="actions">
-        <button class="btn ghost" type="button" @click="endRoom">{{ confirmEnd ? 'Trykk igjen for å avslutte' : 'Avslutt rommet' }}</button>
+        <button class="btn ghost" type="button" @click="endRoom">{{ confirmEnd ? 'Trykk igjen' : locked ? 'Lukk rommet' : 'Avslutt rommet' }}</button>
         <button class="btn ghost" type="button" @click="newGame">Nytt spill med de samme</button>
         <button class="btn gold big" type="button" @click="keepPlaying">Spill videre</button>
       </div>
@@ -225,7 +233,7 @@
         </transition>
 
     <footer class="host-foot" v-if="st.phase !== 'final'">
-      <button class="link" type="button" @click="endRoom">{{ confirmEnd ? 'Trykk igjen for å avslutte rommet' : 'Avslutt rommet' }}</button>
+      <button class="link" type="button" @click="endRoom">{{ confirmEnd ? 'Trykk igjen' : locked ? 'Lukk rommet' : 'Avslutt rommet' }}</button>
       <button v-if="st.phase !== 'lobby'" class="link" type="button" @click="newGame">Start på nytt</button>
     </footer>
     <p v-if="error" class="error toast" role="alert" @click="error = ''">{{ error }}</p>
@@ -251,6 +259,7 @@
       <div class="hat" aria-hidden="true"></div>
       <h1>Du er med!</h1>
       <p>Følg med på TV-en. Spillet starter snart.</p>
+      <button v-if="locked" class="link" type="button" @click="freeTv">{{ confirmTv ? 'Trykk igjen for å frigjøre TV-en' : 'Vi har byttet TV' }}</button>
       <ul class="chips">
         <li v-for="p in players" :key="p.id" class="chip" :style="{ '--c': p.color }"><span class="dot"></span>{{ p.name }}</li>
       </ul>

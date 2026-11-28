@@ -1,0 +1,96 @@
+// Alt som snakker med Firebase. Et rom ligger i uenig/<KODE>:
+//   host      uid-en til TV-en (bare den kan endre state)
+//   created   når rommet ble laget
+//   state     JSON: fase, oppgave, brukte oppgaver og stilling
+//   players   a og b: { uid, name }       (hver mobil skriver bare sin egen plass)
+//   answers   r<runde>/<a|b>: svaret      (hver mobil skriver bare sitt eget)
+// Koden er fire bokstaver. Er den fire tall, er det et fast rom: det slettes aldri, og bare TV-en og de
+// to mobilene som har tatt plassene, kan lese det (se databasereglene).
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-app.js';
+import { getDatabase, connectDatabaseEmulator, ref, get, set, remove, onValue, serverTimestamp } from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-database.js';
+import { getAuth, connectAuthEmulator, signInAnonymously } from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js';
+import { FIREBASE } from './firebase-config.js';
+
+const ROOT = 'uenig';
+// Uten I, L og O, som er lette å forveksle.
+const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ';
+export const CODE_LENGTH = 4;
+export const cleanCode = (t) => String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE_LENGTH);
+export const isLocked = (c) => /^\d{4}$/.test(c);
+export const validCode = (c) => isLocked(c) || new RegExp(`^[${ALPHABET}]{${CODE_LENGTH}}$`).test(c);
+const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(CODE_LENGTH)), (b) => ALPHABET[b % ALPHABET.length]).join('');
+
+const TIMEOUT = 12000;
+const withTimeout = (p) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('Fikk ikke kontakt med databasen. Sjekk nettet og prøv igjen.')), TIMEOUT))]);
+export const isDenied = (e) => /permission.denied/i.test((e && (e.code || '')) + ' ' + (e && e.message));
+
+let db = null;
+let uid = null;
+
+/** Kobler til og logger inn anonymt. ?emu i adressen bruker Firebase-emulatoren (for testene). */
+export async function connect() {
+  if (uid) return uid;
+  const emu = new URLSearchParams(location.search).has('emu');
+  const cfg = emu
+    ? { apiKey: 'demo-key', projectId: 'demo-minigames', databaseURL: 'http://127.0.0.1:9000?ns=demo-minigames-default-rtdb' }
+    : FIREBASE;
+  if (cfg.apiKey.startsWith('__')) throw new Error('Firebase-nøkkelen mangler. Den settes inn når siden publiseres, så åpne den publiserte siden.');
+  const app = initializeApp(cfg);
+  db = getDatabase(app);
+  const auth = getAuth(app);
+  if (emu) {
+    connectDatabaseEmulator(db, '127.0.0.1', 9000);
+    connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+  }
+  await withTimeout(auth.authStateReady());
+  uid = auth.currentUser ? auth.currentUser.uid : (await withTimeout(signInAnonymously(auth))).user.uid;
+  return uid;
+}
+
+const room = (code, ...path) => ref(db, [ROOT, code, ...path].join('/'));
+const tryWrite = async (p) => { try { await withTimeout(p); return true; } catch (e) { if (isDenied(e)) return false; throw e; } };
+
+/** Rommet, null om det ikke finnes, eller false om vi ikke har lov til å se det. */
+export async function readRoom(code) {
+  try { return (await withTimeout(get(room(code)))).val(); } catch (e) { if (isDenied(e)) return false; throw e; }
+}
+
+/** Lager et nytt rom med en ledig kode. */
+export async function createRoom(state) {
+  for (let i = 0; i < 8; i++) {
+    const code = newCode();
+    if (await readRoom(code)) continue;
+    if (await tryWrite(set(room(code), { host: uid, created: serverTimestamp(), state: JSON.stringify(state) }))) return code;
+  }
+  throw new Error('Fant ingen ledig kode. Prøv igjen.');
+}
+
+/** Åpner det faste rommet på TV-en: fortsett som vert, lag det første gang, eller ta over en frigjort TV-plass. */
+export async function openLocked(code, state) {
+  const val = await readRoom(code);
+  if (val && val.host === uid) return;
+  if (!val && await tryWrite(set(room(code), { host: uid, created: serverTimestamp(), state: JSON.stringify(state) }))) return;
+  if (await tryWrite(set(room(code, 'host'), uid))) return;
+  throw new Error(`Koden ${code} virker ikke på denne skjermen. Hører rommet til en annen TV, kan en av mobilene frigjøre den.`);
+}
+
+/** Tar en ledig plass, eller går tilbake til plassen vi hadde. Returnerer 'a' eller 'b'. */
+export async function takeSeat(code, name) {
+  const val = await readRoom(code);
+  if (val === null) throw new Error(`Fant ikke rommet ${code}. Sjekk koden.`);
+  const mine = val && ['a', 'b'].find((s) => val.players && val.players[s] && val.players[s].uid === uid);
+  for (const s of mine ? [mine] : ['a', 'b']) {
+    if (await tryWrite(set(room(code, 'players', s), { uid, name }))) return s;
+  }
+  throw new Error(isLocked(code) ? `Koden ${code} virker ikke på denne mobilen. Er det deres faste rom, kan TV-en frigjøre plassen din.` : 'Rommet er fullt. Uenig er for to.');
+}
+
+/** Følger hele rommet. cb får rommet (eller null når det er borte eller vi ikke lenger har plass). */
+export const watchRoom = (code, cb) => onValue(room(code), (snap) => cb(snap.val()), () => cb(null));
+
+export const writeState = (code, state) => withTimeout(set(room(code, 'state'), JSON.stringify(state)));
+export const writeAnswer = (code, round, seat, value) => withTimeout(set(room(code, 'answers', 'r' + round, seat), String(value)));
+export const clearAnswers = (code) => withTimeout(remove(room(code, 'answers')));
+export const freeSeat = (code, seat) => withTimeout(remove(room(code, 'players', seat)));
+export const freeHost = (code) => withTimeout(set(room(code, 'host'), ''));
+export const deleteRoom = (code) => withTimeout(remove(room(code)));

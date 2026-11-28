@@ -1,4 +1,4 @@
-# Hide and Seek Oslo: funksjonsoversikt for AI-assistent
+# Hide and Seek Norge: funksjonsoversikt for AI-assistent
 
 Dette dokumentet beskriver nøyaktig hva en eksisterende nettside kan og ikke kan.
 Det er skrevet for at en AI-assistent skal kunne sammenligne nettsiden med
@@ -9,7 +9,7 @@ finnes ikke. Ikke anta funksjoner som ikke er nevnt.
 
 ## 1. Hva nettsiden er
 
-- Et hjelpeverktøy for Jetlag Hide and Seek spilt på Oslo T-bane.
+- Et hjelpeverktøy for Jetlag Hide and Seek spilt i Oslo, Bergen, Stavanger og Trondheim.
 - Seekerne stiller spørsmål, hider svarer, og seekernes kart viser hvor hider
   fortsatt kan være.
 - Spillerne har en fysisk kortstokk. Nettsiden har verken trekk, kostnad eller

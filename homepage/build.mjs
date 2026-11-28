@@ -19,18 +19,40 @@ const ICONS = {
   hat: `<path d="M14 36c5-1 9-12 13-20s9-10 12-9c-2 4-1 9 1 14s5 11 10 15z" class="hi"/><path d="M8 38c8 3 40 3 48 0"/><rect x="25" y="44" width="14" height="14" rx="1"/><rect x="11" y="49" width="14" height="9" rx="1"/><rect x="39" y="52" width="14" height="6" rx="1"/><path d="M32 48v5"/>`,
   book: `<path d="M32 14c-6-4-14-5-22-4v40c8-1 16 0 22 4 6-4 14-5 22-4V10c-8-1-16 0-22 4z"/><path d="M32 14v40"/><circle cx="44" cy="30" r="7" class="hi"/><path d="M37 30h14"/><circle cx="44" cy="30" r="2" class="dot"/>`,
   train: `<rect x="14" y="8" width="36" height="40" rx="8" class="hi"/><rect x="19" y="14" width="26" height="12" rx="2"/><circle cx="23" cy="37" r="2.5" class="dot"/><circle cx="41" cy="37" r="2.5" class="dot"/><path d="M20 48l-6 10M44 48l6 10M17 54h30"/>`,
+  split: `<path d="M8 12h20l-3 34H15l-7 8z"/><path d="M36 12h20v42l-7-8H33z" class="hi"/><path d="M14 22h8M14 30h7M42 22h8M41 30h9"/>`,
   coins: `<ellipse cx="24" cy="46" rx="14" ry="5"/><path d="M10 46v-8c0 3 6 5 14 5s14-2 14-5v8"/><ellipse cx="24" cy="38" rx="14" ry="5" class="hi"/><ellipse cx="42" cy="26" rx="13" ry="5"/><path d="M29 26v8M55 26v10c0 3-6 5-13 5"/><path d="M42 12v6M38 15h8" class="spark"/>`,
 };
 const icon = (name) => `<svg class="icon" viewBox="0 0 64 64" aria-hidden="true">${ICONS[name] ?? ICONS.book}</svg>`;
 
-const cards = shown
-  .map((p) =>
+// The sections, in order. A section without visible pages is left out.
+const THEMES = [
+  ['spill', 'Spillkveld', 'For TV-en og to mobiler.'],
+  ['potter', 'Harry Potter', 'Når det er mørkt ute.'],
+  ['jetlag', 'Jetlag', 'Ute i byen.'],
+  ['pokemon', 'Pokémon', 'Permen og tallene.'],
+];
+const unknown = shown.find((p) => !THEMES.some(([id]) => id === p.theme));
+if (unknown) throw new Error(`${unknown.href} has an unknown theme: ${unknown.theme}`);
+
+const card = (p) =>
+  [
+    `\t\t\t\t\t<a class="card" href="${esc(p.href)}">`,
+    `\t\t\t\t\t\t${icon(p.icon)}`,
+    `\t\t\t\t\t\t<span class="card-title"${p.countdown ? ' id="countdownTitle"' : ''}>${esc(p.title)}</span>`,
+    `\t\t\t\t\t\t<span class="card-desc"${p.countdown ? ' id="countdownDesc"' : ''}>${esc(p.desc)}</span>`,
+    `\t\t\t\t\t</a>`,
+  ].join('\n');
+
+const cards = THEMES.map(([id, name, line]) => [id, name, line, shown.filter((p) => p.theme === id)])
+  .filter(([, , , list]) => list.length)
+  .map(([id, name, line, list]) =>
     [
-      `\t\t\t<a class="tile" href="${esc(p.href)}" style="--tile:${p.color};--ink:${p.ink}">`,
-      `\t\t\t\t${icon(p.icon)}`,
-      `\t\t\t\t<span class="tile-title"${p.countdown ? ' id="countdownTitle"' : ''}>${esc(p.title)}</span>`,
-      `\t\t\t\t<span class="tile-desc"${p.countdown ? ' id="countdownDesc"' : ''}>${esc(p.desc)}</span>`,
-      `\t\t\t</a>`,
+      `\t\t\t<section class="world ${id}" aria-labelledby="w-${id}">`,
+      `\t\t\t\t<div class="head"><h2 id="w-${id}">${esc(name)}</h2><p>${esc(line)}</p></div>`,
+      `\t\t\t\t<div class="cards">`,
+      list.map(card).join('\n'),
+      `\t\t\t\t</div>`,
+      `\t\t\t</section>`,
     ].join('\n'),
   )
   .join('\n\n');

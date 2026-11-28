@@ -14,9 +14,9 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {
-        name: 'Hide and Seek Oslo',
+        name: 'Hide and Seek Norge',
         short_name: 'Hide & Seek',
-        description: 'Spørsmålstracker for Jetlag Hide and Seek på Oslo T-bane',
+        description: 'Spørsmålstracker for Jetlag Hide and Seek i Oslo, Bergen, Stavanger og Trondheim',
         lang: 'nb',
         start_url: './',
         scope: './',

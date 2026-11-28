@@ -1,4 +1,4 @@
-# Hide and Seek Oslo
+# Hide and Seek Norge
 
 Spørsmålstracker for Jetlag Hide and Seek. Spilles i Oslo (T-bane og trikk),
 Bergen (Bybanen og bybuss), Stavanger (bybuss på Nord-Jæren) og Trondheim

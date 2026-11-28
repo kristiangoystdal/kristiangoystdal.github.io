@@ -130,10 +130,13 @@ createApp({
     const name = ref(load(NAME) || '');
     const params = new URLSearchParams(location.search);
     const joinCode = ref(S.cleanCode(params.get('rom')));
+    const pin = ref('');
+    const confirmTv = ref(false);
     const confirmEnd = ref(false);
     let unwatch = null;
 
     const st = computed(() => parse(data.value && data.value.state) || {});
+    const locked = computed(() => S.isLocked(code.value));
     const round = computed(() => st.value.round || 0);
     const cat = computed(() => CATS[(st.value.cats || [])[round.value]] || null);
     const players = computed(() => Object.entries((data.value && data.value.players) || {})
@@ -207,6 +210,13 @@ createApp({
       }).filter((x) => x.sim !== null).sort((x, y) => x.sim - y.sim);
       return { pairs, rebel: players.value.length > 2 && avg.length ? avg[0] : null };
     });
+    /** I det faste rommet: alle kvelder til sammen, denne medregnet. */
+    const alltime = computed(() => {
+      const old = st.value.alltime || { n: 0, sum: 0 };
+      const p = evening.value.pairs;
+      const n = old.n + p.reduce((t, x) => t + x.n, 0), sum = old.sum + p.reduce((t, x) => t + x.sim * x.n, 0);
+      return { n, sum, pct: n ? Math.round(sum / n) : null };
+    });
     /** For telefonen: hvem jeg ligner mest og minst denne runden. */
     const myPairs = computed(() => (now.value ? now.value.pairs.filter((x) => x.a.id === uid.value || x.b.id === uid.value)
       .map((x) => ({ other: x.a.id === uid.value ? x.b : x.a, sim: x.sim })) : []));
@@ -243,7 +253,7 @@ createApp({
             save(SESSION, null);
             data.value = null;
             screen.value = 'start';
-            error.value = seen ? 'Rommet er avsluttet.' : `Fant ikke rommet ${c}. Sjekk koden.`;
+            error.value = S.isLocked(c) ? 'Denne enheten har ikke lenger en plass i rommet.' : seen ? 'Rommet er avsluttet.' : `Fant ikke rommet ${c}. Sjekk koden.`;
             resolve(false);
             return;
           }
@@ -252,17 +262,34 @@ createApp({
         });
       });
     }
-    const freshState = (phase = 'lobby') => ({ phase, round: 0, cats: [nextCat()] });
+    const freshState = (phase = 'lobby', used = []) => ({ phase, round: 0, cats: [nextCat(used)], used });
+    /** Kategoriene dere har hatt, også tidligere kvelder i det faste rommet. */
+    const usedCats = (cats) => [...(st.value.used || []), ...cats];
 
     function createRoom() {
       return busy('Lager rom …', async () => {
         uid.value = await S.connect();
         const old = load(SESSION);
-        if (old && old.role === 'host') S.deleteRoom(old.code).catch(() => {});
+        if (old && old.role === 'host' && !S.isLocked(old.code)) S.deleteRoom(old.code).catch(() => {});
         const c = await S.createRoom(freshState());
         await follow(c, 'host');
         showOpener();
       });
+    }
+    /** Det faste rommet på TV-en. Fortsetter der dere slapp. */
+    function openLocked() {
+      const c = S.cleanCode(pin.value);
+      if (!S.isLocked(c)) { error.value = 'Koden til et fast rom er fire tall.'; return; }
+      return busy('Åpner rommet …', async () => {
+        uid.value = await S.connect();
+        await S.openLocked(c, freshState());
+        if (await follow(c, 'host')) showOpener();
+      });
+    }
+    function freeTv() {
+      if (!confirmTv.value) { confirmTv.value = true; setTimeout(() => { confirmTv.value = false; }, 3000); return; }
+      confirmTv.value = false;
+      S.freeHost(code.value).catch((e) => { error.value = e.message; });
     }
     function join() {
       const c = S.cleanCode(joinCode.value);
@@ -271,8 +298,8 @@ createApp({
       if (!n) { error.value = 'Skriv navnet ditt.'; return; }
       return busy('Kobler til …', async () => {
         uid.value = await S.connect();
-        const host = await S.roomHost(c);
-        if (!host) throw new Error(`Fant ikke rommet ${c}. Sjekk koden.`);
+        if (S.isLocked(c)) await S.takeSeat(c);
+        else if (!await S.roomHost(c)) throw new Error(`Fant ikke rommet ${c}. Sjekk koden.`);
         save(NAME, n);
         const at = me.value && code.value === c ? me.value.at : Date.now();
         await S.writePlayer(c, { name: n, at });
@@ -286,6 +313,7 @@ createApp({
       if (joinCode.value && joinCode.value !== s.code) return;
       busy('Kobler til igjen …', async () => {
         uid.value = await S.connect();
+        if (S.isLocked(s.code)) { await follow(s.code, s.role); return; }
         const host = await S.roomHost(s.code);
         if (!host) { save(SESSION, null); throw new Error('Rommet du var i, finnes ikke lenger.'); }
         await follow(s.code, host === uid.value ? 'host' : 'player');
@@ -310,7 +338,7 @@ createApp({
     const startGame = () => setState({ phase: 'rank', round: 0 });
     async function swapCategory() {
       const cats = (st.value.cats || []).slice();
-      cats[round.value] = nextCat(cats);
+      cats[round.value] = nextCat(usedCats(cats));
       await S.clearRankings(code.value, [round.value]).catch(() => {});
       setState({ cats });
     }
@@ -319,7 +347,7 @@ createApp({
     /** Neste runde med en ny kategori. */
     function nextRound() {
       const cats = (st.value.cats || []).slice(0, round.value + 1);
-      cats.push(nextCat(cats));
+      cats.push(nextCat(usedCats(cats)));
       setState({ cats, round: round.value + 1, phase: 'rank' });
     }
     /** Ferdig for i kveld: vis sammenligningen for hele kvelden. */
@@ -327,16 +355,17 @@ createApp({
     const keepPlaying = () => nextRound();
     function nextRoundBtn() { sfx('seal'); nextRound(); }
     async function newGame() {
+      const keep = locked.value ? { used: usedCats(playedRounds.value.map((x) => x.cat.id)), alltime: { n: alltime.value.n, sum: alltime.value.sum } } : { used: [] };
       await S.clearAllRankings(code.value).catch(() => {});
-      setState(freshState());
+      setState({ ...freshState('lobby', keep.used), ...keep });
     }
     const kick = (p) => S.kickPlayer(code.value, p.id).catch((e) => { error.value = e.message; });
     async function endRoom() {
       if (!confirmEnd.value) { confirmEnd.value = true; setTimeout(() => { confirmEnd.value = false; }, 3000); return; }
       confirmEnd.value = false;
-      const c = code.value;
+      const c = code.value, keep = locked.value;
       leave();
-      await S.deleteRoom(c).catch(() => {});
+      if (!keep) await S.deleteRoom(c).catch(() => {});
     }
     const joinUrl = computed(() => `${location.origin}${location.pathname}?rom=${code.value}${EMU ? '&emu' : ''}`);
     const shortUrl = computed(() => (location.host + location.pathname).replace(/index\.html$/, '').replace(/\/$/, ''));
@@ -485,7 +514,7 @@ createApp({
     return {
       screen, error, busyText, uid, code, name, joinCode, st, round, cat, players, me, submitted, ranked, allDone,
       placeOf, confirmEnd, joinUrl, shortUrl, qrSvg, draft, mine, sending,
-      createRoom, join, leave, startGame, swapCategory, reveal, backToRank, finish, keepPlaying, newGame, kick, endRoom, now, playedRounds, evening, myPairs, myEvening, focus, ITEM_COLORS, bumpPath, nextRoundBtn,
+      createRoom, openLocked, pin, locked, alltime, freeTv, confirmTv, join, leave, startGame, swapCategory, reveal, backToRank, finish, keepPlaying, newGame, kick, endRoom, now, playedRounds, evening, myPairs, myEvening, focus, ITEM_COLORS, bumpPath, nextRoundBtn,
       RHT: RH.THEMES, fullscreen, moveDraft, theme, themeVars, icon, catIcon, muted, toggleMute, opener, introStage, openerClick, showOpener, submit, unsubmit, myPlace,
       cleanCode: S.cleanCode
     };

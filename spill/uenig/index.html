@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="no">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Uenig</title>
+  <meta name="description" content="Små spørsmål for to: svar i hemmelighet på mobilen, se svarene på TV-en og diskuter.">
+  <meta name="theme-color" content="#1c1b4b">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://unpkg.com/vue@3.4.38/dist/vue.global.prod.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+<div id="app" v-cloak>
+
+  <!-- ============ Start ============ -->
+  <main v-if="screen === 'start'" class="start">
+    <h1 class="logo"><span>Ue</span><span>nig</span></h1>
+    <p class="lede">Svar i hemmelighet på hver deres mobil. Se på TV-en om dere er enige. Diskuter.</p>
+    <div class="start-cols">
+      <form class="join" @submit.prevent="join">
+        <h2>På mobilen</h2>
+        <label>Koden fra TV-en
+          <input class="code-input" :value="joinCode" @input="joinCode = cleanCode($event.target.value)" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="4">
+        </label>
+        <label>Navnet ditt
+          <input v-model="name" class="name-input" maxlength="20" autocomplete="nickname">
+        </label>
+        <button class="btn" type="submit">Bli med</button>
+      </form>
+      <section class="tv">
+        <h2>På TV-en</h2>
+        <button class="btn" type="button" @click="createRoom">Lag rom</button>
+        <form class="pin" @submit.prevent="openLocked">
+          <label>Har dere et fast rom?
+            <input :value="pin" class="pin-input" @input="pin = cleanCode($event.target.value)" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="Fire tall">
+          </label>
+          <button class="btn quiet" type="submit">Åpne fast rom</button>
+        </form>
+      </section>
+    </div>
+    <p v-if="error" class="error" role="alert">{{ error }}</p>
+  </main>
+
+  <main v-else-if="screen === 'busy'" class="busy" aria-live="polite"><p>{{ busyText }} …</p></main>
+
+  <!-- ============ TV ============ -->
+  <main v-else-if="screen === 'host'" class="host" :class="['phase-' + st.phase, verdict ? (verdict.agree ? 'agree' : 'apart') : '']">
+    <div class="half half-a" aria-hidden="true"></div>
+    <div class="half half-b" aria-hidden="true"></div>
+
+    <!-- Rom og meny -->
+    <section v-if="st.phase === 'menu'" class="sheet menu">
+      <header class="menu-head">
+        <h1 class="logo small"><span>Ue</span><span>nig</span></h1>
+        <ul class="seats">
+          <li v-for="s in seats" :key="s.seat" :class="'seat-' + s.seat">
+            <template v-if="s.uid">{{ s.name }} <button class="link" type="button" @click="free(s.seat)">{{ confirming === 'seat' + s.seat ? 'Trykk igjen' : 'Frigjør' }}</button></template>
+            <template v-else>Ledig plass</template>
+          </li>
+        </ul>
+      </header>
+      <div v-if="!full" class="lobby">
+        <div>
+          <p class="lede">Skann med mobilen, eller gå til <b>{{ shortUrl }}</b> og skriv</p>
+          <p class="code-big" :aria-label="'Romkode ' + code.split('').join(' ')">{{ code }}</p>
+          <p v-if="locked" class="hint">Fast rom. Den første som tar en plass, beholder den.</p>
+        </div>
+        <div class="qr" v-html="qrSvg" aria-label="QR-kode for å bli med"></div>
+      </div>
+      <template v-else>
+        <div class="games">
+          <button class="game mix" type="button" :disabled="!anyLeft" @click="play('mix')"><b>Overrask oss</b><span>Et tilfeldig spill hver runde.</span></button>
+          <div v-for="g in menu" :key="g.id" class="game-wrap">
+            <button class="game" type="button" :disabled="!g.left" :data-game="g.id" @click="play(g.id)"><b>{{ g.navn }}</b><span>{{ g.hjelp }}</span></button>
+            <button v-if="!g.left" class="link again" type="button" @click="restartGame(g.id)">Alle brukt. Bruk dem på nytt</button>
+            <span v-else class="left">{{ g.left }} igjen</span>
+          </div>
+        </div>
+      </template>
+      <footer class="bar">
+        <button class="btn quiet" type="button" @click="endRoom">{{ confirming === 'end' ? 'Trykk igjen' : locked ? 'Lukk rommet' : 'Avslutt rommet' }}</button>
+        <button class="btn quiet" type="button" @click="fullscreen">Fullskjerm</button>
+        <button v-if="full" class="btn quiet" type="button" @click="toScore">Stillingen</button>
+      </footer>
+    </section>
+
+    <!-- Stillingen -->
+    <section v-else-if="st.phase === 'score'" class="sheet score">
+      <h1 v-if="total.n">Dere er enige {{ total.agree }} av {{ total.n }} ganger</h1>
+      <h1 v-else>Ingen runder spilt ennå</h1>
+      <div class="score-cols">
+        <ul class="bars">
+          <li v-for="g in perGame" :key="g.id"><span>{{ g.navn }}</span><i :style="{ '--w': g.pct + '%' }"></i><b>{{ g.pct }} %</b></li>
+        </ul>
+        <div v-if="duels" class="points">
+          <h2>Forsvareren</h2>
+          <p class="seat-a"><b>{{ st.points.a }}</b> {{ nameOf('a') }}</p>
+          <p class="seat-b"><b>{{ st.points.b }}</b> {{ nameOf('b') }}</p>
+        </div>
+      </div>
+      <footer class="bar">
+        <button class="btn quiet" type="button" @click="resetScore">{{ confirming === 'score' ? 'Trykk igjen for å nullstille' : 'Nullstill stillingen' }}</button>
+        <button class="btn" type="button" @click="toMenu">Til spillene</button>
+      </footer>
+    </section>
+
+    <!-- En runde -->
+    <section v-else-if="game && task" class="round">
+      <div class="question" :key="'runde' + st.round">
+        <p class="game-name">{{ game.navn }}</p>
+        <h1>{{ task.tekst }}</h1>
+        <p v-if="st.duel" class="duel-line"><b :class="'ink-' + st.duel.seat">{{ nameOf(st.duel.seat) }}</b> er {{ duelSide }}. {{ nameOf(other(st.duel.seat)) }} dømmer.</p>
+      </div>
+
+      <div v-if="st.phase === 'argue'" class="clock" role="timer"><span>{{ secondsLeft }}</span></div>
+
+      <div v-else class="sides">
+        <div v-for="s in seats" :key="s.seat" class="side" :class="'side-' + s.seat">
+          <p class="who">{{ nameOf(s.seat) }}</p>
+          <p v-if="!voters.includes(s.seat)" class="says muted">Forsvarer</p>
+          <p v-else-if="st.phase === 'reveal'" class="says">{{ optionText(st.result.answers[s.seat]) }}</p>
+          <p v-else class="says muted">{{ answers[s.seat] !== undefined ? 'Klar' : 'Tenker …' }}</p>
+        </div>
+      </div>
+
+      <div v-if="verdict" class="verdict" aria-live="polite"><b>{{ verdict.title }}</b><span>{{ verdict.text }}</span></div>
+
+      <footer class="bar">
+        <button class="btn quiet" type="button" @click="toMenu">{{ st.phase === 'reveal' ? 'Stopp' : 'Avbryt' }}</button>
+        <button v-if="st.phase === 'reveal'" class="btn quiet" type="button" @click="toScore">Stillingen</button>
+        <button v-if="st.phase !== 'reveal'" class="btn quiet" type="button" @click="next">Bytt oppgave</button>
+        <button v-if="st.phase === 'argue' && !st.duel.end" class="btn" type="button" @click="startClock">Start klokka</button>
+        <button v-if="st.phase === 'argue' && st.duel.end" class="btn" type="button" @click="judge">Ferdig, døm nå</button>
+        <button v-if="st.phase === 'reveal'" class="btn" type="button" @click="next">Neste</button>
+      </footer>
+    </section>
+    <p v-if="error" class="error toast" role="alert" @click="error = ''">{{ error }}</p>
+  </main>
+
+  <!-- ============ Mobil ============ -->
+  <main v-else-if="screen === 'player'" class="phone" :class="'seat-' + mySeat">
+    <header class="phone-head"><b>{{ nameOf(mySeat) }}</b><button class="link" type="button" @click="leave">Gå ut</button></header>
+
+    <section v-if="st.phase === 'ask' && game && task && myTurn" class="ask" :key="'runde' + st.round">
+      <p class="game-name">{{ game.navn }}</p>
+      <h1>{{ st.duel ? 'Ble du overbevist?' : task.tekst }}</h1>
+      <div class="choices">
+        <button v-for="o in options" :key="o.id" class="choice" type="button" :class="{ on: myAnswer === o.id, off: myAnswer !== undefined && myAnswer !== o.id }"
+                :aria-pressed="myAnswer === o.id" :disabled="sending" @click="answer(o.id)">{{ o.text }}</button>
+      </div>
+      <p class="hint">{{ myAnswer === undefined ? 'Svaret er hemmelig til begge har svart.' : allIn ? 'Se på TV-en.' : 'Sendt. Du kan ombestemme deg til begge har svart.' }}</p>
+    </section>
+    <section v-else-if="(st.phase === 'argue' || st.phase === 'ask') && st.duel && task" class="ask">
+      <p class="game-name">Forsvareren</p>
+      <template v-if="st.duel.seat === mySeat">
+        <h1>Du er {{ duelSide }}</h1>
+        <p class="lede">«{{ task.tekst }}»</p>
+        <p class="hint">{{ st.phase === 'argue' ? 'Du har 30 sekunder fra klokka starter på TV-en.' : 'Nå dømmer den andre.' }}</p>
+      </template>
+      <template v-else>
+        <h1>Du er dommer</h1>
+        <p class="lede">Hør på {{ nameOf(st.duel.seat) }}, som er {{ duelSide }} at «{{ task.tekst }}»</p>
+      </template>
+    </section>
+    <section v-else-if="st.phase === 'reveal' && verdict" class="ask">
+      <h1>{{ verdict.title }}</h1>
+      <p class="lede">{{ verdict.text }}</p>
+    </section>
+    <section v-else class="ask">
+      <h1>Du er med</h1>
+      <p class="lede">{{ full ? 'Velg et spill på TV-en.' : 'Venter på den andre.' }}</p>
+      <button v-if="locked" class="link" type="button" @click="freeTv">{{ confirming === 'tv' ? 'Trykk igjen for å frigjøre TV-en' : 'Vi har byttet TV' }}</button>
+    </section>
+    <p v-if="error" class="error toast" role="alert" @click="error = ''">{{ error }}</p>
+  </main>
+</div>
+</body>
+</html>

@@ -166,16 +166,19 @@ jobs:
         working-directory: .
         run: node homepage/redirects.mjs _site
 
-      - name: Firebase-nøkkelen inn i Rangeringshatten
+      - name: Firebase-nøkkelen inn i Rangeringshatten og Uenig
         working-directory: .
         env:
-          # Firebase-prosjektet for spillene, minigames-tv, i mappen rangeringshatten/.
+          # Firebase-prosjektet for spillene, minigames-tv.
           KEY: ${{ secrets.SPILL_FIREBASE_API_KEY }}
           APP_ID: ${{ secrets.SPILL_FIREBASE_APP_ID }}
         run: |
           if [ -z "$KEY" ] || [ -z "$APP_ID" ]; then echo "Mangler SPILL_FIREBASE_API_KEY eller SPILL_FIREBASE_APP_ID"; exit 1; fi
-          sed -i "s|__FIREBASE_API_KEY__|$KEY|; s|__FIREBASE_APP_ID__|$APP_ID|" _site/spill/rangeringshatten/firebase-config.js
-          grep -q "__FIREBASE_API_KEY__" _site/spill/rangeringshatten/firebase-config.js && { echo "Mangler Firebase-nøkkelen"; exit 1; } || true
+          for APP in rangeringshatten uenig; do
+            FILE=_site/spill/$APP/firebase-config.js
+            sed -i "s|__FIREBASE_API_KEY__|$KEY|; s|__FIREBASE_APP_ID__|$APP_ID|" "$FILE"
+            if grep -q "__FIREBASE_" "$FILE"; then echo "Mangler Firebase-nøkkelen i $APP"; exit 1; fi
+          done
 
       - uses: actions/upload-pages-artifact@v3
         with:

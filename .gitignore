@@ -8,3 +8,6 @@
 
 # Bygges av GitHub Actions (spill/hollow-bell-src → npm run build)
 /spill/hollow-bell/
+
+# Bare lokalt, publiseres ikke
+/spill/jeopardy/

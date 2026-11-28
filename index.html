@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="no">
 	<head>
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-		<title>Kristian Gøystdal</title>
+		<title>Spill og verktøy</title>
 		<link
 			rel="icon"
 			href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>&#127922;</text></svg>"
@@ -12,100 +12,94 @@
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 		<link
 			rel="stylesheet"
-			href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap"
+			href="https://fonts.googleapis.com/css2?family=EB+Garamond:wght@400;500&family=Gabarito:wght@400;500;900&family=IM+Fell+English&family=Lexend:wght@400;800&family=Overpass:wght@400;800&display=swap"
 		/>
 		<style>
-			/* A games table: dark green felt, each page its own coloured tile with a drawn icon. */
-			:root {
-				--felt: #123a2f;
-				--felt-deep: #0b2620;
-				--chalk: #eef3e8;
-				--chalk-soft: #a9c2b4;
-				--focus: #ffe08a;
-			}
+			/* Four worlds stacked edge to edge. Each section borrows the look of the pages it leads to. */
 			* {
 				margin: 0;
 				padding: 0;
 				box-sizing: border-box;
 			}
-			html {
-				min-height: 100%;
-				background: var(--felt-deep);
-			}
 			body {
-				min-height: 100vh;
-				color: var(--chalk);
-				font-family: "Bricolage Grotesque", system-ui, sans-serif;
-				font-optical-sizing: auto;
-				/* felt: a soft light in the middle and a fine woven grain */
-				background:
-					radial-gradient(120% 80% at 50% 0%, #1c5443 0%, transparent 60%),
-					repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.018) 0 2px, transparent 2px 5px),
-					var(--felt);
-				padding: clamp(28px, 7vh, 80px) clamp(18px, 5vw, 48px) 32px;
-				display: flex;
-				flex-direction: column;
-				align-items: center;
+				background: #f1f0fb;
+				color: #1c1b4b;
+				font: 400 1.05rem/1.45 Gabarito, system-ui, sans-serif;
 			}
-			main {
-				width: 100%;
-				max-width: 880px;
+			.top,
+			.world,
+			footer {
+				padding-inline: max(20px, calc((100vw - 1120px) / 2));
 			}
-			header {
-				margin-bottom: clamp(24px, 5vh, 48px);
+			.top {
+				padding-block: clamp(36px, 8vh, 84px) clamp(28px, 5vh, 52px);
 			}
 			h1 {
-				font-size: clamp(2.6rem, 8vw, 4.6rem);
-				font-weight: 800;
+				font-size: clamp(2.8rem, 9vw, 6rem);
+				font-weight: 900;
 				line-height: 0.95;
 				letter-spacing: -0.03em;
-				font-variation-settings: "opsz" 96;
 			}
-			.subtitle {
+			.top p {
 				margin-top: 0.7rem;
-				color: var(--chalk-soft);
-				font-size: 1.1rem;
-				max-width: 34em;
+				font-size: 1.2rem;
 			}
-			.grid {
-				display: grid;
-				grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
-				gap: clamp(14px, 2.4vw, 22px);
-			}
-			.tile {
+			.world {
 				position: relative;
+				isolation: isolate;
+				overflow: hidden;
+				padding-block: clamp(36px, 6vh, 64px);
 				display: grid;
-				grid-template-rows: auto auto 1fr;
+				grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr);
+				gap: 28px 40px;
+				align-items: center;
+			}
+			.head h2 {
+				font-size: clamp(2.2rem, 4.6vw, 3.4rem);
+				line-height: 1;
+				overflow-wrap: anywhere;
+			}
+			.head p {
+				margin-top: 0.5rem;
+			}
+			.cards {
+				display: grid;
+				grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+				gap: 18px;
+			}
+			.card {
+				display: grid;
 				align-content: start;
-				min-height: 230px;
-				padding: 22px 24px 24px;
-				border-radius: 22px 22px 22px 6px;
-				background: var(--tile);
-				color: var(--ink);
+				gap: 6px;
+				padding: 20px 22px 24px;
+				color: inherit;
 				text-decoration: none;
-				/* the tile sits on the felt: a hard offset edge rather than a soft shadow */
-				box-shadow:
-					inset 0 1px 0 rgba(255, 255, 255, 0.35),
-					0 6px 0 rgba(0, 0, 0, 0.28);
-				transition: transform 0.18s ease, box-shadow 0.18s ease;
+				transition: transform 0.15s;
+			}
+			.card:hover,
+			.card:focus-visible {
+				transform: translateY(-4px);
+			}
+			.card:focus-visible {
+				outline: 4px solid currentColor;
+				outline-offset: 3px;
 			}
 			.icon {
-				width: 72px;
-				height: 72px;
+				width: 60px;
+				height: 60px;
+				margin-bottom: 8px;
 				fill: none;
-				stroke: var(--ink);
+				stroke: currentColor;
 				stroke-width: 3;
 				stroke-linecap: round;
 				stroke-linejoin: round;
-				transform-origin: 50% 60%;
-				transition: transform 0.3s cubic-bezier(0.3, 1.6, 0.5, 1);
 			}
 			.icon .hi {
-				fill: color-mix(in srgb, var(--tile) 55%, white);
+				fill: var(--hi);
 			}
 			.icon .dot,
 			.icon .spark {
-				fill: var(--ink);
+				fill: currentColor;
 			}
 			.icon .spark {
 				stroke-width: 1.5;
@@ -113,106 +107,204 @@
 			.icon .dash {
 				stroke-dasharray: 2 6;
 			}
-			.tile-title {
-				margin-top: 18px;
-				font-size: clamp(1.5rem, 3.2vw, 1.9rem);
+			.card-title {
+				font-size: 1.6rem;
+				line-height: 1.1;
+			}
+
+			/* Spillkveld: the split TV from Uenig */
+			.spill {
+				--hi: #ffc93c;
+				background: linear-gradient(94deg, #3d6bff 50%, #ffc93c 50.1%);
+			}
+			.spill .head {
+				color: #fff;
+			}
+			.spill h2,
+			.spill .card-title {
+				font-weight: 900;
+				letter-spacing: -0.02em;
+			}
+			.spill .card {
+				background: #f1f0fb;
+				border-radius: 6px 22px 22px 22px;
+				box-shadow: 0 6px 0 #1c1b4b;
+			}
+
+			/* Harry Potter: night, parchment and candle gold */
+			.potter {
+				--hi: rgba(217, 164, 90, 0.45);
+				color: #f3ead7;
+				font: 400 1.2rem/1.4 'EB Garamond', Georgia, serif;
+				background:
+					radial-gradient(60% 90% at 85% 0%, rgba(217, 164, 90, 0.28), transparent 70%),
+					radial-gradient(60% 90% at 10% 110%, rgba(120, 96, 190, 0.3), transparent 70%),
+					#14122a;
+			}
+			.potter h2,
+			.potter .card-title {
+				font-family: 'IM Fell English', Georgia, serif;
+				font-weight: 400;
+			}
+			.potter h2 {
+				color: #f0cf95;
+			}
+			.potter .card {
+				background: rgba(48, 43, 85, 0.65);
+				border: 1px solid rgba(217, 164, 90, 0.55);
+				border-radius: 18px;
+			}
+			.potter .icon {
+				stroke: #f0cf95;
+			}
+
+			/* Jetlag: the line map behind, station signs in front */
+			.jetlag {
+				--hi: #f0a468;
+				color: #16234a;
+				font-family: Overpass, system-ui, sans-serif;
+				background: #e3e8f0;
+			}
+			.jetlag::before {
+				content: '';
+				position: absolute;
+				z-index: -1;
+				inset: 0;
+				background:
+					radial-gradient(circle at center, #fff 0 7px, #d9530b 7.5px 12px, transparent 12.5px) 0 50% / 150px 24px repeat-x,
+					linear-gradient(#d9530b, #d9530b) 0 50% / 100% 8px no-repeat;
+				opacity: 0.35;
+			}
+			.jetlag h2,
+			.jetlag .card-title {
 				font-weight: 800;
-				letter-spacing: -0.015em;
-				line-height: 1.05;
+				letter-spacing: -0.01em;
 			}
-			.tile-desc {
-				margin-top: 0.5rem;
-				font-size: 1rem;
-				line-height: 1.45;
-				max-width: 32em;
-				opacity: 0.82;
+			.jetlag .head {
+				justify-self: start;
+				background: #16234a;
+				color: #fff;
+				padding: 16px 22px 14px;
+				border-radius: 8px;
 			}
-			.tile:hover,
-			.tile:focus-visible {
-				transform: translateY(-3px);
+			.jetlag .card {
+				background: #fff;
+				border-radius: 8px;
+				border-top: 10px solid #d9530b;
+			}
+
+			/* Pokémon: a binder page with card pockets */
+			.pokemon {
+				--hi: #ffcb3d;
+				color: #f2f4ff;
+				font-family: Lexend, system-ui, sans-serif;
+				background: #131a38;
+			}
+			.pokemon h2,
+			.pokemon .card-title {
+				font-weight: 800;
+				letter-spacing: -0.02em;
+			}
+			.pokemon h2 {
+				color: #ffcb3d;
+			}
+			.pokemon .card {
+				background: #1c2549;
+				border-radius: 14px;
 				box-shadow:
-					inset 0 1px 0 rgba(255, 255, 255, 0.35),
-					0 9px 0 rgba(0, 0, 0, 0.28);
+					inset 0 0 0 2px #3a4679,
+					inset 0 0 0 9px #131a38,
+					inset 0 0 0 10px #3a4679;
+				padding: 28px 30px 30px;
 			}
-			.tile:hover .icon,
-			.tile:focus-visible .icon {
-				transform: rotate(-8deg) scale(1.08);
+			.pokemon .icon .hi {
+				fill: #ffcb3d;
 			}
-			.tile:active {
-				transform: translateY(2px);
-				box-shadow:
-					inset 0 1px 0 rgba(255, 255, 255, 0.35),
-					0 3px 0 rgba(0, 0, 0, 0.28);
-			}
-			.tile:focus-visible {
-				outline: 3px solid var(--focus);
-				outline-offset: 4px;
-			}
+
 			footer {
-				margin-top: auto;
-				padding-top: 48px;
-				font-size: 0.95rem;
+				padding-block: 32px;
 			}
 			footer a {
-				color: var(--chalk-soft);
+				color: inherit;
 				text-underline-offset: 3px;
 			}
-			footer a:hover,
-			footer a:focus-visible {
-				color: var(--chalk);
+			@media (max-width: 760px) {
+				.world {
+					grid-template-columns: 1fr;
+				}
+				.spill {
+					background: linear-gradient(176deg, #3d6bff 50%, #ffc93c 50.1%);
+				}
 			}
 			@media (prefers-reduced-motion: reduce) {
-				.tile,
-				.icon {
+				.card {
 					transition: none;
-				}
-				.tile:hover .icon,
-				.tile:focus-visible .icon {
-					transform: none;
 				}
 			}
 		</style>
 	</head>
 	<body>
+		<header class="top">
+			<h1>Spill og verktøy</h1>
+			<p>Laget for å brukes sammen med andre.</p>
+		</header>
+
 		<main>
-			<header>
-				<h1>Kristian Gøystdal</h1>
-				<p class="subtitle">Games and tools I've made, mostly for playing with friends.</p>
-			</header>
-
-			<div class="grid">
 		<!-- pages:start (generated by homepage/build.mjs from homepage/pages.json) -->
-			<a class="tile" href="pokemon/pokemon-tracker/" style="--tile:#f2c14e;--ink:#3b2a08">
-				<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><rect x="10" y="8" width="44" height="50" rx="5"/><path d="M18 8v50"/><circle cx="14" cy="18" r="1.6" class="dot"/><circle cx="14" cy="33" r="1.6" class="dot"/><circle cx="14" cy="48" r="1.6" class="dot"/><rect x="24" y="15" width="11" height="15" rx="2"/><rect x="39" y="15" width="11" height="15" rx="2" class="hi"/><rect x="24" y="35" width="11" height="15" rx="2"/><rect x="39" y="35" width="11" height="15" rx="2"/><path d="M44.5 19.5l1.3 2.7 3 .4-2.2 2 .5 2.9-2.6-1.4-2.6 1.4.5-2.9-2.2-2 3-.4z" class="spark"/></svg>
-				<span class="tile-title">Kortbok</span>
-				<span class="tile-desc">Spor Pokémon-kortsamlingen din og hvor mye du har tjent på salg, importert fra en Collectr-eksport.</span>
-			</a>
+			<section class="world spill" aria-labelledby="w-spill">
+				<div class="head"><h2 id="w-spill">Spillkveld</h2><p>For TV-en og to mobiler.</p></div>
+				<div class="cards">
+					<a class="card" href="spill/uenig/">
+						<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><path d="M8 12h20l-3 34H15l-7 8z"/><path d="M36 12h20v42l-7-8H33z" class="hi"/><path d="M14 22h8M14 30h7M42 22h8M41 30h9"/></svg>
+						<span class="card-title">Uenig</span>
+						<span class="card-desc">Små spørsmål for to: svar i hemmelighet på mobilen, se på TV-en om dere er enige, og diskuter.</span>
+					</a>
+				</div>
+			</section>
 
-			<a class="tile" href="jetlag/hide-and-seek/" style="--tile:#e8664a;--ink:#2e0d06">
-				<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><path d="M8 50c8 0 10-12 18-12s9 10 17 10 8-22 13-30" class="dash"/><circle cx="8" cy="50" r="4"/><circle cx="26" cy="38" r="4"/><circle cx="43" cy="48" r="4"/><path d="M38 15c3-5 8-7 12-7s9 2 12 7c-3 5-8 7-12 7s-9-2-12-7z" class="hi"/><circle cx="50" cy="15" r="3" class="dot"/></svg>
-				<span class="tile-title">Hide and Seek Oslo</span>
-				<span class="tile-desc">Spørsmålstracker for Jetlag Hide and Seek på Oslo T-bane: kart, spørsmålslogg og mulige stasjoner.</span>
-			</a>
+			<section class="world potter" aria-labelledby="w-potter">
+				<div class="head"><h2 id="w-potter">Harry Potter</h2><p>Når det er mørkt ute.</p></div>
+				<div class="cards">
+					<a class="card" href="spill/hollow-bell/">
+						<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 8v5"/><path d="M20 40V28a12 12 0 0124 0v12l5 7H15z" class="hi"/><path d="M27 52a5 5 0 0010 0"/><path d="M8 24c-2 5-2 11 0 16M56 24c2 5 2 11 0 16M3 20c-4 8-4 16 0 24M61 20c4 8 4 16 0 24"/></svg>
+						<span class="card-title">The Hollow Bell</span>
+						<span class="card-desc">Et interaktivt eventyr i akvarell, på engelsk, med valg, terninger og mange slutter. Mobilen kan være fjernkontroll.</span>
+					</a>
+					<a class="card" href="spill/rangeringshatten/">
+						<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><path d="M14 36c5-1 9-12 13-20s9-10 12-9c-2 4-1 9 1 14s5 11 10 15z" class="hi"/><path d="M8 38c8 3 40 3 48 0"/><rect x="25" y="44" width="14" height="14" rx="1"/><rect x="11" y="49" width="14" height="9" rx="1"/><rect x="39" y="52" width="14" height="6" rx="1"/><path d="M32 48v5"/></svg>
+						<span class="card-title">Rangeringshatten</span>
+						<span class="card-desc">Rangér i hemmelighet på hver deres mobil, og sammenlign listene på TV-en.</span>
+					</a>
+				</div>
+			</section>
 
-			<a class="tile" href="spill/hollow-bell/" style="--tile:#7d7fd6;--ink:#141238">
-				<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 8v5"/><path d="M20 40V28a12 12 0 0124 0v12l5 7H15z" class="hi"/><path d="M27 52a5 5 0 0010 0"/><path d="M8 24c-2 5-2 11 0 16M56 24c2 5 2 11 0 16M3 20c-4 8-4 16 0 24M61 20c4 8 4 16 0 24"/></svg>
-				<span class="tile-title">The Hollow Bell</span>
-				<span class="tile-desc">A choose-your-own-adventure in watercolour, with choices, dice and many endings. Your phone can be the remote.</span>
-			</a>
+			<section class="world jetlag" aria-labelledby="w-jetlag">
+				<div class="head"><h2 id="w-jetlag">Jetlag</h2><p>Ute i byen.</p></div>
+				<div class="cards">
+					<a class="card" href="jetlag/hide-and-seek/">
+						<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><path d="M8 50c8 0 10-12 18-12s9 10 17 10 8-22 13-30" class="dash"/><circle cx="8" cy="50" r="4"/><circle cx="26" cy="38" r="4"/><circle cx="43" cy="48" r="4"/><path d="M38 15c3-5 8-7 12-7s9 2 12 7c-3 5-8 7-12 7s-9-2-12-7z" class="hi"/><circle cx="50" cy="15" r="3" class="dot"/></svg>
+						<span class="card-title">Hide and Seek Norge</span>
+						<span class="card-desc">Spørsmålstracker for Jetlag Hide and Seek i Oslo, Bergen, Stavanger og Trondheim: kart, spørsmålslogg og mulige stasjoner.</span>
+					</a>
+				</div>
+			</section>
 
-			<a class="tile" href="spill/rangeringshatten/" style="--tile:#b48ad8;--ink:#2a1340">
-				<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><path d="M14 36c5-1 9-12 13-20s9-10 12-9c-2 4-1 9 1 14s5 11 10 15z" class="hi"/><path d="M8 38c8 3 40 3 48 0"/><rect x="25" y="44" width="14" height="14" rx="1"/><rect x="11" y="49" width="14" height="9" rx="1"/><rect x="39" y="52" width="14" height="6" rx="1"/><path d="M32 48v5"/></svg>
-				<span class="tile-title">Rangeringshatten</span>
-				<span class="tile-desc">Rangér Harry Potter sammen: hver på sin mobil, og så sammenligner dere på TV-en.</span>
-			</a>
+			<section class="world pokemon" aria-labelledby="w-pokemon">
+				<div class="head"><h2 id="w-pokemon">Pokémon</h2><p>Permen og tallene.</p></div>
+				<div class="cards">
+					<a class="card" href="pokemon/pokemon-tracker/">
+						<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><rect x="10" y="8" width="44" height="50" rx="5"/><path d="M18 8v50"/><circle cx="14" cy="18" r="1.6" class="dot"/><circle cx="14" cy="33" r="1.6" class="dot"/><circle cx="14" cy="48" r="1.6" class="dot"/><rect x="24" y="15" width="11" height="15" rx="2"/><rect x="39" y="15" width="11" height="15" rx="2" class="hi"/><rect x="24" y="35" width="11" height="15" rx="2"/><rect x="39" y="35" width="11" height="15" rx="2"/><path d="M44.5 19.5l1.3 2.7 3 .4-2.2 2 .5 2.9-2.6-1.4-2.6 1.4.5-2.9-2.2-2 3-.4z" class="spark"/></svg>
+						<span class="card-title">Kortbok</span>
+						<span class="card-desc">Spor Pokémon-kortsamlingen din og hvor mye du har tjent på salg, importert fra en Collectr-eksport.</span>
+					</a>
+				</div>
+			</section>
 			<!-- pages:end -->
-			</div>
 		</main>
 
 		<footer>
 			<a href="https://github.com/kristiangoystdal" target="_blank" rel="noopener">github.com/kristiangoystdal</a>
 		</footer>
-
 		<!-- scripts:start (generated by homepage/build.mjs from homepage/pages.json) -->
 		<!-- scripts:end -->
 	</body>

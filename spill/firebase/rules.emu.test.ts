@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing'
-import { get, ref, remove, set } from 'firebase/database'
+import { get, ref, remove, set, update } from 'firebase/database'
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest'
 
 /**
@@ -27,22 +27,22 @@ const nobody = () => env.unauthenticatedContext().database()
  * Alle spillene står i samme fil, fordi testfilene ellers tømmer databasen for hverandre.
  */
 const mac = () => env.authenticatedContext('mac').database()
-const R = 'rangeringshatten/K7QM'
+const R = 'rangeringshatten/KQQM'
 const newRoom = (host = 'mac') => ({ host, created: 1, state: '{"phase":"lobby"}' })
 const seed = () => env.withSecurityRulesDisabled((c) => set(ref(c.database(), R), newRoom()))
 
 describe('rangeringshatten', () => {
   it('innloggede kan lage et rom med seg selv som vert', async () => {
     await assertSucceeds(set(ref(mac(), R), newRoom()))
-    await assertFails(set(ref(nobody(), 'rangeringshatten/K7QN'), newRoom()))
-    await assertFails(set(ref(ada(), 'rangeringshatten/K7QP'), newRoom('mac')))
-    await assertFails(set(ref(ada(), 'rangeringshatten/K7QR'), { host: 'ada', created: 1 }))
+    await assertFails(set(ref(nobody(), 'rangeringshatten/KQQN'), newRoom()))
+    await assertFails(set(ref(ada(), 'rangeringshatten/KQQP'), newRoom('mac')))
+    await assertFails(set(ref(ada(), 'rangeringshatten/KQQR'), { host: 'ada', created: 1 }))
   })
 
-  it('koden må ha fire tegn uten de som er lette å forveksle', async () => {
-    await assertFails(set(ref(mac(), 'rangeringshatten/K7Q0'), newRoom()))
-    await assertFails(set(ref(mac(), 'rangeringshatten/k7qm'), newRoom()))
-    await assertFails(set(ref(mac(), 'rangeringshatten/K7QMX'), newRoom()))
+  it('koden må ha fire bokstaver uten de som er lette å forveksle', async () => {
+    await assertFails(set(ref(mac(), 'rangeringshatten/KQQ2'), newRoom()))
+    await assertFails(set(ref(mac(), 'rangeringshatten/kqqm'), newRoom()))
+    await assertFails(set(ref(mac(), 'rangeringshatten/KQQMX'), newRoom()))
   })
 
   it('bare verten endrer spillet og kan slette rommet', async () => {
@@ -78,6 +78,53 @@ describe('rangeringshatten', () => {
     await seed()
     await assertSucceeds(get(ref(nobody(), R)))
     await assertFails(get(ref(ada(), 'rangeringshatten')))
+  })
+
+  describe('det faste rommet, 1210', () => {
+    const L = 'rangeringshatten/1210'
+    const cy = () => env.authenticatedContext('cy').database()
+    const seedLocked = () => env.withSecurityRulesDisabled((c) => set(ref(c.database(), L), { ...newRoom(), seats: { a: 'ada', b: 'bo' }, players: { ada: '{"name":"Ada"}' }, rankings: { r0: { ada: '[0]' }, r1: { ada: '[1]' } } }))
+
+    it('bare TV-en og de to plassene kan lese og skrive', async () => {
+      await assertFails(set(ref(mac(), 'rangeringshatten/1211'), newRoom()))
+      await seedLocked()
+      for (const db of [mac(), ada(), bo()]) await assertSucceeds(get(ref(db, L)))
+      await assertFails(get(ref(cy(), L)))
+      await assertFails(get(ref(nobody(), L)))
+      await assertFails(set(ref(cy(), `${L}/players/cy`), '{"name":"Cy"}'))
+      await assertFails(set(ref(cy(), `${L}/rankings/r0/cy`), '[0]'))
+      await assertFails(set(ref(cy(), `${L}/seats/a`), 'cy'))
+      await assertFails(set(ref(cy(), `${L}/host`), 'cy'))
+      await assertFails(set(ref(ada(), `${L}/rankings/r0/bo`), '[0]'))
+      await assertSucceeds(set(ref(bo(), `${L}/players/bo`), '{"name":"Bo"}'))
+      await assertSucceeds(set(ref(bo(), `${L}/rankings/r0/bo`), '[0]'))
+      await assertFails(set(ref(ada(), `${L}/state`), '{}'))
+      await assertSucceeds(set(ref(mac(), `${L}/state`), '{}'))
+    })
+
+    it('kan ikke slettes, men verten kan fjerne lister', async () => {
+      await seedLocked()
+      await assertFails(remove(ref(mac(), L)))
+      await assertFails(set(ref(mac(), L), newRoom()))
+      await assertFails(remove(ref(mac(), `${L}/state`)))
+      await assertFails(remove(ref(ada(), `${L}/rankings`)))
+      await assertSucceeds(update(ref(mac(), `${L}/rankings`), { r0: null }))
+      await assertSucceeds(remove(ref(mac(), `${L}/rankings`)))
+    })
+
+    it('plasser tas én gang, og kan frigjøres', async () => {
+      await assertSucceeds(set(ref(mac(), L), newRoom()))
+      await assertSucceeds(set(ref(ada(), `${L}/seats/a`), 'ada'))
+      await assertFails(set(ref(ada(), `${L}/seats/b`), 'ada'))
+      await assertFails(set(ref(bo(), `${L}/seats/b`), 'ada'))
+      await assertSucceeds(set(ref(bo(), `${L}/seats/b`), 'bo'))
+      await assertFails(remove(ref(bo(), `${L}/seats/a`)))
+      await assertSucceeds(remove(ref(mac(), `${L}/seats/b`)))
+      await assertSucceeds(set(ref(cy(), `${L}/seats/b`), 'cy'))
+      await assertSucceeds(set(ref(ada(), `${L}/host`), ''))
+      await assertFails(get(ref(mac(), L)))
+      await assertSucceeds(set(ref(bo(), `${L}/host`), 'bo'))
+    })
   })
 })
 
@@ -152,3 +199,92 @@ describe('hollowbell, two players', () => {
     await assertSucceeds(remove(ref(ada(), HB)));
   });
 });
+
+/**
+ * Uenig (spill/uenig): TV-en er host, de to mobilene sitter på plass a og b. Vanlige rom har en kode på fire bokstaver.
+ * Koden 1210 er et fast rom som bare enhetene på de tre plassene kan lese.
+ */
+describe('uenig', () => {
+  const cy = () => env.authenticatedContext('cy').database()
+  const U = 'uenig/KQMX', L = 'uenig/1210'
+  const room = (host = 'mac') => ({ host, created: 1, state: '{"phase":"menu"}' })
+  const me = (uid: string, name = 'Navn') => ({ uid, name })
+  const seedRoom = (path: string, extra = {}) => env.withSecurityRulesDisabled((c) => set(ref(c.database(), path), { ...room(), ...extra }))
+  const full = { players: { a: me('ada'), b: me('bo') } }
+
+  it('vanlige koder er fire bokstaver, og bare 1210 er lov med tall', async () => {
+    await assertSucceeds(set(ref(mac(), U), room()))
+    for (const c of ['KQM2', 'kqmx', 'KQMXX', '1211', '0000', 'KOLI']) await assertFails(set(ref(mac(), 'uenig/' + c), room()))
+    await assertFails(set(ref(nobody(), 'uenig/ABCD'), room()))
+    await assertFails(set(ref(ada(), 'uenig/ABCE'), room('mac')))
+  })
+
+  it('to plasser, én per enhet, og ingen kan ta en opptatt plass', async () => {
+    await assertFails(set(ref(ada(), `${U}/players/a`), me('ada')))
+    await seedRoom(U)
+    await assertSucceeds(set(ref(ada(), `${U}/players/a`), me('ada')))
+    await assertFails(set(ref(ada(), `${U}/players/b`), me('ada')))
+    await assertFails(set(ref(bo(), `${U}/players/a`), me('bo')))
+    await assertFails(set(ref(bo(), `${U}/players/b`), me('ada')))
+    await assertSucceeds(set(ref(bo(), `${U}/players/b`), me('bo')))
+    await assertFails(set(ref(cy(), `${U}/players/c`), me('cy')))
+    await assertFails(set(ref(ada(), `${U}/players/a`), me('ada', 'x'.repeat(21))))
+    await assertFails(remove(ref(bo(), `${U}/players/a`)))
+    await assertSucceeds(remove(ref(mac(), `${U}/players/a`)))
+  })
+
+  it('svar skrives bare fra egen plass, og verten kan bare slette dem', async () => {
+    await seedRoom(U, full)
+    await assertSucceeds(set(ref(ada(), `${U}/answers/r1/a`), '0'))
+    await assertFails(set(ref(ada(), `${U}/answers/r1/b`), '0'))
+    await assertFails(set(ref(cy(), `${U}/answers/r1/a`), '0'))
+    await assertFails(set(ref(ada(), `${U}/answers/x1/a`), '0'))
+    await assertFails(set(ref(ada(), `${U}/answers/r1/a`), 'x'.repeat(300)))
+    await assertFails(remove(ref(bo(), `${U}/answers`)))
+    await assertSucceeds(remove(ref(mac(), `${U}/answers`)))
+  })
+
+  it('bare verten endrer state og sletter rommet', async () => {
+    await seedRoom(U, full)
+    await assertFails(set(ref(ada(), `${U}/state`), '{}'))
+    await assertSucceeds(set(ref(mac(), `${U}/state`), '{}'))
+    await assertFails(set(ref(mac(), `${U}/tull`), '1'))
+    await assertFails(remove(ref(ada(), U)))
+    await assertFails(get(ref(ada(), 'uenig')))
+    await assertSucceeds(remove(ref(mac(), U)))
+  })
+
+  it('det faste rommet kan ikke leses eller endres av andre', async () => {
+    await seedRoom(L, full)
+    for (const db of [mac(), ada(), bo()]) await assertSucceeds(get(ref(db, L)))
+    await assertFails(get(ref(cy(), L)))
+    await assertFails(get(ref(cy(), `${L}/host`)))
+    await assertFails(set(ref(cy(), L), room('cy')))
+    await assertFails(set(ref(cy(), `${L}/host`), 'cy'))
+    await assertFails(set(ref(cy(), `${L}/players/a`), me('cy')))
+    await assertFails(set(ref(cy(), `${L}/answers/r1/a`), '0'))
+    await assertSucceeds(set(ref(ada(), `${L}/answers/r1/a`), '0'))
+    await assertSucceeds(remove(ref(mac(), `${L}/answers`)))
+    await assertSucceeds(set(ref(mac(), `${L}/state`), '{}'))
+  })
+
+  it('det faste rommet kan ikke slettes eller nullstilles, heller ikke av verten', async () => {
+    await seedRoom(L, full)
+    await assertFails(remove(ref(mac(), L)))
+    await assertFails(set(ref(mac(), L), room()))
+    await assertFails(remove(ref(mac(), `${L}/host`)))
+    await assertFails(remove(ref(mac(), `${L}/state`)))
+  })
+
+  it('TV-en kan frigjøre en mobilplass, og en mobil kan frigjøre TV-en', async () => {
+    await seedRoom(L, full)
+    await assertFails(set(ref(cy(), `${L}/host`), ''))
+    await assertSucceeds(remove(ref(mac(), `${L}/players/b`)))
+    await assertSucceeds(set(ref(cy(), `${L}/players/b`), me('cy')))
+    await assertFails(get(ref(bo(), L)))
+    await assertSucceeds(set(ref(ada(), `${L}/host`), ''))
+    await assertFails(get(ref(mac(), L)))
+    await assertFails(set(ref(bo(), `${L}/host`), 'cy'))
+    await assertSucceeds(set(ref(bo(), `${L}/host`), 'bo'))
+  })
+})

@@ -1,0 +1,49 @@
+/* Felles tema for Pokémon-sidene: en samleperm. Marineblå perm, lyse lommer, gult til det viktige.
+   Lastes etter stilen i hver side, så fargene og de felles delene er like overalt. */
+@import url('https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;800&display=swap');
+:root {
+	--bg: #131a38;
+	--panel: #1c2549;
+	--panel-2: #26305a;
+	--border: #3a4679;
+	--text: #f2f4ff;
+	--muted: #a9b3dc;
+	--accent: #ffcb3d;
+	--accent-2: #8aa6ff;
+	--gain: #4ecb84;
+	--loss: #ff7a6b;
+	--caught: #3fae6c;
+	--missing: #46528a;
+	--warn: #ffcb3d;
+	--danger: #ff7a6b;
+	--radius: 14px;
+	color-scheme: dark;
+}
+html,
+body {
+	background-color: var(--bg);
+	font-family: Lexend, system-ui, sans-serif;
+}
+h1,
+h2,
+h3 {
+	font-family: Lexend, system-ui, sans-serif;
+	font-weight: 800;
+	letter-spacing: -0.01em;
+}
+header {
+	background: rgba(19, 26, 56, 0.94);
+	border-bottom: 3px solid var(--accent);
+}
+:focus-visible {
+	outline: 3px solid var(--accent);
+	outline-offset: 2px;
+}
+
+/* Lys blå og gul fyll trenger mørk tekst. */
+.btn:not(.secondary),
+button.secondary:hover,
+.toggle-btn.active,
+.sync-panel button:not(.secondary) {
+	color: #131a38;
+}
