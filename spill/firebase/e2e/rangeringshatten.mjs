@@ -1,13 +1,12 @@
 // Rangeringshatten med TV og to mobiler mot Firebase-emulatoren: npm run e2e:rangeringshatten.
-// Vanlig rom med bokstavkode, og det faste rommet (1210). Bruker Playwright fra ../hollow-bell-src.
-import { createRequire } from 'node:module';
+// Vanlig rom med bokstavkode, og det faste rommet (1210).
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
 
-const { chromium } = createRequire(new URL('../../hollow-bell-src/package.json', import.meta.url))('playwright');
 const root = fileURLToPath(new URL('../../rangeringshatten/', import.meta.url));
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
 const server = createServer(async (req, res) => {
