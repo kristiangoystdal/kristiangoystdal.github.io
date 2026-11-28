@@ -80,9 +80,9 @@ try {
   await tv.getByText(/over 2 runder\./).waitFor();
   step('fast rom: likheten og kategoriene huskes etter lukking');
   // Bo bytter mobil og TV-en byttes, i Spillkveld.
-  await tv.goto(HUB); await tv.locator('.seat-b .link').click(); await tv.locator('.seat-b .link').click();
+  await tv.goto(HUB); await tv.locator('.seats').waitFor(); await p1.goto(HUB); await p1.getByRole('button', { name: 'Meny', exact: true }).click(); await p1.getByRole('button', { name: 'Frigjør plassen til Bo' }).click(); await p1.locator('.drawer').getByRole('button', { name: 'Trykk igjen' }).click(); await tv.locator('.seat-b').filter({ hasText: 'Ledig plass' }).waitFor();
   await hubPhone(p3, 'Bo');
-  await p1.goto(HUB); await p1.getByRole('button', { name: 'Vi har byttet TV' }).click(); await p1.getByRole('button', { name: 'Trykk igjen' }).click();
+  await p1.goto(HUB); await p1.getByRole('button', { name: 'Meny', exact: true }).click(); await p1.getByRole('button', { name: 'Vi har byttet TV' }).click(); await p1.locator('.drawer').getByRole('button', { name: 'Trykk igjen' }).click();
   await hubTv(tv2); await lock(tv2); await skipIntro(tv2); await tv2.getByRole('button', { name: 'Spill videre' }).waitFor();
   await join_(p3, '1210', 'Bo'); await p3.getByText('Kvelden').first().waitFor();
   step('fast rom: følger med når TV og mobil byttes i Spillkveld');
