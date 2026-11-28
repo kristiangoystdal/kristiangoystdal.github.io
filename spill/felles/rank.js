@@ -35,9 +35,12 @@ export function distance(a, b) {
   return d;
 }
 /** Tingen dere er mest uenige om. */
-export function biggestFight(a, b) {
+export function biggestFight(lists) {
   let best = { item: 0, gap: -1 };
-  for (let i = 0; i < SIZE; i++) { const gap = Math.abs(a.indexOf(i) - b.indexOf(i)); if (gap > best.gap) best = { item: i, gap }; }
+  for (let i = 0; i < SIZE; i++) {
+    const at = lists.map((l) => l.indexOf(i)), gap = Math.max(...at) - Math.min(...at);
+    if (gap > best.gap) best = { item: i, gap };
+  }
   return best;
 }
 export function move(list, from, to) {

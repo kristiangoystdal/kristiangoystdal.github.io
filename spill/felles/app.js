@@ -1,4 +1,4 @@
-// Spillene under /spill/ deler én app og ett rom. TV-en er verten, de to mobilene er spillerne på plass a og b.
+// Spillene under /spill/ deler én app og ett rom. TV-en er verten, mobilene er spillerne på plass a–h.
 import * as S from './sync.js';
 import { GAMES, TASKS } from './packs.js';
 import * as R from './rank.js';
@@ -19,14 +19,15 @@ const load = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch 
 const save = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* privat modus */ } };
 const parse = (s) => { try { return JSON.parse(s); } catch (e) { return null; } };
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
-const other = (seat) => (seat === 'a' ? 'b' : 'a');
+const MIN = 2;
 const GAME = Object.fromEntries(GAMES.map((g) => [g.id, g]));
 // Siden spill/<mappe>/ åpner rett i ett spill.
 const PRESET = GAME[document.documentElement.dataset.spill] ? document.documentElement.dataset.spill : null;
 const BASE = new URL('.', document.baseURI);
 const TASK = Object.fromEntries(TASKS.map((t) => [t.id, t]));
 
-// fase: menu | argue (Forsvareren snakker) | ask | reveal | score
+// vote: alle stemmer på neste spill. I menu og etter en runde melder alle seg klare først (svar i runde + 1).
+// fase: menu | vote | argue (Forsvareren snakker) | ask | reveal | score
 // rangering: rank (begge svarer, rank.step sier på hva) | lists (listene på TV-en)
 // fase 3: form (begge svarer) | formreveal (result: { answers, sim, gained })
 // rank: { step: blind | full | swap | again, order, lists: {a, b}, sims: [], fight, end, swaps, moved, done: [] }
@@ -60,10 +61,21 @@ createApp({
     const locked = computed(() => S.isLocked(code.value));
     const seats = computed(() => {
       const p = (data.value && data.value.players) || {};
-      return ['a', 'b'].map((seat) => ({ seat, name: p[seat] ? p[seat].name : '', uid: p[seat] ? p[seat].uid : null }));
+      return S.seatsIn(code.value).map((seat) => ({ seat, name: p[seat] ? p[seat].name : '', uid: p[seat] ? p[seat].uid : null }));
     });
-    const nameOf = (seat) => (seats.value.find((x) => x.seat === seat) || {}).name || (seat === 'a' ? 'Spiller 1' : 'Spiller 2');
-    const full = computed(() => seats.value.every((x) => x.uid));
+    /** De som er med i rommet. */
+    const players = computed(() => seats.value.filter((x) => x.uid));
+    /** De som er med i runden. Kommer noen til underveis, er de med fra neste. */
+    const active = computed(() => players.value.filter((x) => ['menu', 'vote'].includes(st.value.phase) || !st.value.seats || st.value.seats.includes(x.seat)));
+    const ids = computed(() => active.value.map((x) => x.seat));
+    const two = computed(() => ids.value.length === 2);
+    /** Den andre, når dere er to. */
+    const other = (seat) => ids.value.find((x) => x !== seat);
+    const nameOf = (seat) => (seats.value.find((x) => x.seat === seat) || {}).name || 'Spiller';
+    const othersName = (seat) => (two.value && ids.value.includes(seat) ? nameOf(other(seat)) : 'de andre');
+    const full = computed(() => players.value.length >= MIN);
+    const showJoin = ref(false);
+    const lobby = computed(() => !full.value || showJoin.value);
     const mySeat = computed(() => (seats.value.find((x) => x.uid === uid.value) || {}).seat || null);
     const game = computed(() => GAME[st.value.game] || null);
     const task = computed(() => TASK[st.value.task] || null);
@@ -71,7 +83,7 @@ createApp({
       if (!game.value) return [];
       if (game.value.rang || game.value.motor) return [];
       if (game.value.valg === 'oppgave') return task.value ? task.value.items.map((text, i) => ({ id: String(i), text })) : [];
-      if (game.value.valg === 'personer') return ['a', 'b'].map((seat) => ({ id: seat, text: nameOf(seat), seat }));
+      if (game.value.valg === 'personer') return active.value.map((x) => ({ id: x.seat, text: x.name, seat: x.seat }));
       return game.value.valg.map((text, i) => ({ id: String(i), text }));
     });
     const optionText = (id) => (options.value.find((o) => o.id === id) || {}).text || '';
@@ -79,9 +91,9 @@ createApp({
       const raw = ((data.value && data.value.answers) || {})['r' + st.value.round] || {};
       return Object.fromEntries(Object.entries(raw).filter(([, v]) => options.value.some((o) => o.id === v)));
     });
-    /** Plassene som skal svare denne runden. I Forsvareren svarer bare dommeren. */
-    const voters = computed(() => (st.value.duel ? [other(st.value.duel.seat)] : ['a', 'b']));
-    const allIn = computed(() => voters.value.every((s) => answers.value[s] !== undefined));
+    /** Plassene som skal svare denne runden. I Forsvareren svarer bare dommerne. */
+    const voters = computed(() => ids.value.filter((x) => !st.value.duel || x !== st.value.duel.seat));
+    const allIn = computed(() => voters.value.length > 0 && voters.value.every((s) => answers.value[s] !== undefined));
     /* ---------- Rangering ---------- */
     const rank = computed(() => st.value.rank || null);
     const rankRaw = computed(() => ((data.value && data.value.answers) || {})['r' + st.value.round] || {});
@@ -90,50 +102,73 @@ createApp({
       const k = rank.value, raw = rankRaw.value[seat];
       if (!k || raw === undefined) return k && k.step === 'blind' ? [] : null;
       if (k.step === 'blind') return R.readPlaced(raw);
-      if (k.step === 'swap') return R.readSwap(raw, k.lists[other(seat)]);
+      if (k.step === 'swap') return R.readSwap(raw, k.lists[other(seat)] || []);
       return R.readList(raw);
     };
     const rankDone = (seat) => { const x = rankAnswer(seat); return rank.value && rank.value.step === 'blind' ? x.length === R.SIZE : !!x; };
-    const rankAllIn = computed(() => st.value.phase === 'rank' && !!rank.value && rankDone('a') && rankDone('b'));
+    const rankAllIn = computed(() => st.value.phase === 'rank' && !!rank.value && ids.value.length > 1 && ids.value.every(rankDone));
     const rankStatus = (seat) => (rankDone(seat) ? 'Klar' : rank.value.step === 'blind' ? `${rankAnswer(seat).length} av ${R.SIZE}` : 'Tenker …');
     const sim = computed(() => (rank.value && rank.value.sims.length ? rank.value.sims[rank.value.sims.length - 1] : null));
     const simBefore = computed(() => (rank.value && rank.value.sims.length > 1 ? rank.value.sims[rank.value.sims.length - 2] : null));
     const fightLeft = computed(() => (rank.value && rank.value.end ? Math.max(0, Math.min(FIGHT_SECONDS, Math.ceil((rank.value.end - now.value) / 1000))) : FIGHT_SECONDS));
     const did = (twist) => !!rank.value && rank.value.done.includes(twist);
     /** Linjene mellom listene på TV-en (100 × 800). */
-    const links = computed(() => (rank.value && rank.value.lists ? rank.value.lists.a.map((item, i) => ({ item, y1: i * 100 + 50, y2: rank.value.lists.b.indexOf(item) * 100 + 50 })) : []));
+    const links = computed(() => {
+      if (!two.value || !rank.value || !rank.value.lists) return [];
+      const [a, b] = ids.value.map((x) => rank.value.lists[x]);
+      return a && b ? a.map((item, i) => ({ item, y1: i * 100 + 50, y2: b.indexOf(item) * 100 + 50 })) : [];
+    });
     const isHot = (item) => !!rank.value && (rank.value.fight === item || (rank.value.swaps && Object.values(rank.value.swaps).some((x) => x.item === item)));
     const movedText = computed(() => {
       const m = rank.value && rank.value.moved;
       if (!m) return '';
-      if (m.a === m.b) return m.a ? 'Dere flyttet dere like mye.' : 'Ingen flyttet noe som helst.';
-      return `${nameOf(m.a > m.b ? 'a' : 'b')} flyttet seg mest.`;
+      const most = Math.max(...Object.values(m)), who = Object.keys(m).filter((x) => m[x] === most);
+      if (!most) return 'Ingen flyttet noe som helst.';
+      return who.length > 1 ? `${who.map(nameOf).join(' og ')} flyttet like mye.` : `${nameOf(who[0])} flyttet seg mest.`;
     });
 
     /* ---------- Skala, Plukk og Poeng ---------- */
     const motor = computed(() => (game.value && game.value.motor) || null);
     const formAnswer = (seat) => (motor.value && task.value ? F.read(motor.value, (((data.value && data.value.answers) || {})['r' + st.value.round] || {})[seat], task.value) : null);
-    const formAllIn = computed(() => st.value.phase === 'form' && formAnswer('a') !== null && formAnswer('b') !== null);
+    const formAllIn = computed(() => st.value.phase === 'form' && ids.value.length > 1 && ids.value.every((x) => formAnswer(x) !== null));
     const formSaid = (seat) => (st.value.phase === 'formreveal' && st.value.result ? st.value.result.answers[seat] : null);
     /** Tingene en spiller valgte, i Øde øy. Felles ting kommer først. */
-    const picksOf = (seat) => {
-      const mine = formSaid(seat), theirs = formSaid(other(seat));
-      return mine.map((i) => ({ text: task.value.items[i], common: theirs.includes(i) })).sort((x, y) => y.common - x.common);
-    };
+    const said = computed(() => ids.value.map(formSaid).filter((x) => x !== null && x !== undefined));
+    const picksOf = (seat) => formSaid(seat).map((i) => ({ text: task.value.items[i], common: said.value.every((x) => x.includes(i)) })).sort((x, y) => y.common - x.common);
     /** Behold, bytt, kast: tingen for hver skjebne. */
-    const rolesOf = (seat) => F.ROLES.map((role, k) => ({ role, text: task.value.items[formSaid(seat).indexOf(k)], common: formSaid('a').indexOf(k) === formSaid('b').indexOf(k) }));
+    const rolesOf = (seat) => F.ROLES.map((role, k) => ({ role, text: task.value.items[formSaid(seat).indexOf(k)], common: said.value.every((x) => x.indexOf(k) === formSaid(seat).indexOf(k)) }));
     const formVerdict = computed(() => {
       const x = st.value.result;
-      if (st.value.phase !== 'formreveal' || !x) return null;
-      const a = x.answers.a, b = x.answers.b;
+      if (st.value.phase !== 'formreveal' || !x || !motor.value) return null;
+      const v = Object.values(x.answers), pair = v.length === 2, spread = (a) => Math.max(...a) - Math.min(...a);
       const text = {
-        skala: () => (a.own === b.own ? 'Samme tall.' : `${Math.abs(a.own - b.own)} fra hverandre.`),
-        pris: () => (a === b ? 'Samme pris.' : a < 0 || b < 0 ? 'Den ene er ikke til salgs.' : `${F.kroner(Math.abs(a - b))} fra hverandre.`),
-        bytt: () => (x.sim === 100 ? 'Samme skjebne for alle tre.' : x.sim ? 'Enige om én av tre.' : 'Ikke enige om noen.'),
-        oy: () => `${a.filter((i) => b.includes(i)).length} av ${F.PICKS} er felles.`,
-        hundre: () => `${x.sim} av 100 poeng ligger likt.`
+        skala: () => { const d = spread(v.map((y) => y.own)); return !d ? 'Samme tall.' : pair ? `${d} fra hverandre.` : `${d} mellom høyeste og laveste.`; },
+        pris: () => (!spread(v) ? 'Samme pris.' : v.some((y) => y < 0) ? (pair ? 'Den ene er ikke til salgs.' : 'Ikke alle er til salgs.') : pair ? `${F.kroner(spread(v))} fra hverandre.` : `${F.kroner(spread(v))} mellom høyeste og laveste.`),
+        bytt: () => { const n = v[0].filter((y, i) => v.every((z) => z[i] === y)).length; return n === 3 ? 'Samme skjebne for alle tre.' : n ? 'Enige om én av tre.' : 'Ikke enige om noen.'; },
+        oy: () => `${v[0].filter((i) => v.every((z) => z.includes(i))).length} av ${F.PICKS} er felles.`,
+        hundre: () => (pair ? `${x.sim} av 100 poeng ligger likt.` : 'Snittet av alle par.')
       }[motor.value]();
       return { title: `${x.sim} % like`, text, agree: x.sim === 100, apart: x.sim < 50 };
+    });
+
+    /* ---------- Klar og stemming ---------- */
+    const answersIn = (round) => ((data.value && data.value.answers) || {})['r' + round] || {};
+    const canReady = computed(() => ['menu', 'reveal', 'formreveal', 'lists'].includes(st.value.phase));
+    const isReady = (seat) => canReady.value && answersIn(st.value.round + 1)[seat] === 'klar';
+    const readyCount = computed(() => players.value.filter((x) => isReady(x.seat)).length);
+    const allReady = computed(() => canReady.value && full.value && readyCount.value === players.value.length);
+    const voteOf = (seat) => {
+      const v = st.value.phase === 'vote' ? answersIn(st.value.round)[seat] : undefined;
+      return v === 'mix' || menu.value.some((g) => g.id === v && g.left) ? v : undefined;
+    };
+    const votersFor = (id) => players.value.filter((x) => voteOf(x.seat) === id);
+    const voteCount = computed(() => players.value.filter((x) => voteOf(x.seat)).length);
+    const allVoted = computed(() => st.value.phase === 'vote' && full.value && voteCount.value === players.value.length);
+    /** Valgene med flest stemmer. Flere ved uavgjort. */
+    const leaders = computed(() => {
+      const all = ['mix', ...GAMES.map((g) => g.id)].map((id) => ({ id, n: votersFor(id).length }));
+      const most = Math.max(...all.map((x) => x.n));
+      return most ? all.filter((x) => x.n === most).map((x) => x.id) : [];
     });
 
     const duelSide = computed(() => (st.value.duel && st.value.duel.side === 'mot' ? 'mot' : 'for'));
@@ -160,13 +195,13 @@ createApp({
     });
     const likeness = computed(() => GAMES.filter((g) => g.motor && st.value.stats[g.id]).map((g) => ({ id: g.id, navn: g.navn, pct: Math.round(st.value.stats[g.id].sum / st.value.stats[g.id].n) })));
     const hasPoints = computed(() => !!st.value.stats.forsvarer || !!st.value.stats.enig);
-    const pointSum = (seat) => Object.values(st.value.points).reduce((t, p) => t + p[seat], 0);
+    const pointSum = (seat) => Object.values(st.value.points).reduce((t, p) => t + (p[seat] || 0), 0);
     const home = computed(() => menu.value.find((g) => g.id === st.value.home) || null);
     /** Stillingen i spillet dere er inne i, i én setning. */
     const homeScore = computed(() => {
       const g = home.value, s = g && st.value.stats[g.id];
       if (!s) return '';
-      const p = st.value.points[g.id], pts = p ? ` Poeng: ${nameOf('a')} ${p.a}, ${nameOf('b')} ${p.b}.` : '';
+      const p = st.value.points[g.id], pts = p ? ` Poeng: ${players.value.map((x) => `${x.name} ${p[x.seat] || 0}`).join(', ')}.` : '';
       if (g.duell) return `${s.n} ${s.n === 1 ? 'runde' : 'runder'} spilt.${pts}`;
       if (g.rang || g.motor) return `Dere er ${Math.round(s.sum / s.n)} % like over ${s.n} ${s.n === 1 ? 'runde' : 'runder'}.${pts}`;
       return `Enige ${s.agree} av ${s.n} ganger.`;
@@ -182,14 +217,20 @@ createApp({
     const verdict = computed(() => {
       const r = st.value.result;
       if (!r || st.value.phase !== 'reveal') return null;
+      const all = Object.values(r.answers);
+      const tally = options.value.map((o) => ({ text: o.text, n: all.filter((x) => x === o.id).length })).filter((o) => o.n).sort((x, y) => y.n - x.n);
+      const count = tally.map((o) => `${o.text}: ${o.n}`).join(', ');
       if (st.value.duel) {
-        const won = r.answers[other(st.value.duel.seat)] === '0';
-        return { title: won ? `${nameOf(st.value.duel.seat)} overbeviste` : 'Ikke overbevist', text: won ? 'Ett poeng til forsvareren.' : `${nameOf(other(st.value.duel.seat))} lot seg ikke rikke.`, agree: won };
+        const won = r.won !== undefined ? r.won : all[0] === '0', one = all.length === 1;
+        return { title: won ? `${nameOf(st.value.duel.seat)} overbeviste` : 'Ikke overbevist', text: won ? `Ett poeng til forsvareren.${one ? '' : ` ${count}.`}` : one ? `${nameOf(Object.keys(r.answers)[0])} lot seg ikke rikke.` : `${count}.`, agree: won };
       }
-      if (game.value && game.value.id === 'dom') return r.agree
-        ? { title: `Dom: ${optionText(r.answers.a).toLowerCase()}`, text: 'Dommen er enstemmig.', agree: true }
-        : { title: 'Dommerne er uenige', text: 'Saken må opp til muntlig behandling. Nå.', agree: false };
-      return r.agree ? { title: 'Enige', text: 'Er dere helt sikre på hvorfor?', agree: true } : { title: 'Uenige', text: 'Forklar dere.', agree: false };
+      const many = all.length > 2;
+      if (game.value && game.value.id === 'dom') {
+        if (r.agree) return { title: `Dom: ${tally[0].text.toLowerCase()}`, text: 'Dommen er enstemmig.', agree: true };
+        if (many && tally[0].n > tally[1].n) return { title: `Dom: ${tally[0].text.toLowerCase()}`, text: `${tally[0].n} mot ${tally[1].n}. Mindretallet kan anke.`, agree: false };
+        return { title: 'Dommerne er uenige', text: 'Saken må opp til muntlig behandling. Nå.', agree: false };
+      }
+      return r.agree ? { title: 'Enige', text: 'Er dere helt sikre på hvorfor?', agree: true } : { title: 'Uenige', text: many ? `${count}.` : 'Forklar dere.', agree: false };
     });
 
     /* ---------- Tilkobling ---------- */
@@ -207,7 +248,7 @@ createApp({
       let seen = false;
       return new Promise((resolve) => {
         unwatch = S.watchRoom(c, (val) => {
-          const has = val && (role === 'host' ? val.host === uid.value : ['a', 'b'].some((s) => val.players && val.players[s] && val.players[s].uid === uid.value));
+          const has = val && (role === 'host' ? val.host === uid.value : S.seatsIn(c).some((s) => val.players && val.players[s] && val.players[s].uid === uid.value));
           if (!has) {
             leave();
             error.value = !val && !S.isLocked(c) ? 'Rommet er avsluttet.' : 'Denne enheten har ikke lenger en plass i rommet.';
@@ -225,11 +266,13 @@ createApp({
       unwatch = null;
       save(SESSION, null);
       data.value = null;
+      showJoin.value = false;
       code.value = '';
       screen.value = 'start';
     }
     const createRoom = () => busy('Lager rom', async () => {
       uid.value = await S.connect();
+      showJoin.value = true;
       await follow(await S.createRoom(freshState(PRESET)), 'host');
     });
     function openLocked() {
@@ -277,44 +320,56 @@ createApp({
     /** Ny oppgave. mode er et spill, eller 'mix' for et tilfeldig spill hver gang. */
     async function nextTask(mode) {
       const open = menu.value.filter((g) => g.left && (mode === 'mix' || g.id === mode));
-      if (!open.length) { await setState({ phase: 'menu', home: mode === 'mix' ? null : mode, mode: null, game: null, task: null, duel: null, rank: null, result: null }); return; }
+      if (!open.length) { await setState({ phase: 'menu', round: st.value.round + 1, mode: null, game: null, task: null, duel: null, rank: null, result: null }); return; }
       const g = pick(open);
       const t = pick(TASKS.filter((x) => x.spill === g.id && !st.value.used.includes(x.id)));
       const newRank = g.rang ? { step: g.id === 'ranking' ? 'full' : 'blind', order: R.shuffled(), lists: null, sims: [], fight: null, end: null, swaps: null, moved: null, done: [] } : null;
-      const duel = g.duell ? { seat: pick(['a', 'b']), side: pick(['for', 'mot']), end: null } : null;
+      const duel = g.duell ? { seat: pick(players.value).seat, side: pick(['for', 'mot']), end: null } : null;
       await S.clearAnswers(code.value).catch(() => {});
-      await setState({ phase: g.motor ? 'form' : newRank ? 'rank' : duel ? 'argue' : 'ask', mode, game: g.id, task: t.id, duel, rank: newRank, result: null, round: st.value.round + 1, used: [...st.value.used, t.id] });
+      await setState({ phase: g.motor ? 'form' : newRank ? 'rank' : duel ? 'argue' : 'ask', mode, game: g.id, task: t.id, duel, rank: newRank, result: null, seats: players.value.map((x) => x.seat), round: st.value.round + 1, used: [...st.value.used, t.id] });
     }
-    const play = (mode) => { if (full.value) nextTask(mode); };
+    /** Et spill kan ikke velges før alle er klare. */
+    const play = (mode) => { if (full.value && (st.value.phase === 'vote' || allReady.value)) nextTask(mode); };
+    async function toVote() {
+      showJoin.value = false;
+      await S.clearAnswers(code.value).catch(() => {});
+      await setState({ phase: anyLeft.value ? 'vote' : 'menu', home: null, mode: null, game: null, task: null, duel: null, rank: null, result: null, seats: null, round: st.value.round + 2 });
+    }
     const next = () => nextTask(st.value.mode || 'mix');
     const restartGame = (id) => setState({ used: st.value.used.filter((u) => !TASK[u] || TASK[u].spill !== id) });
     const startClock = () => setState({ duel: { ...st.value.duel, end: Date.now() + SECONDS * 1000 } });
     const judge = () => { if (st.value.phase === 'argue') setState({ phase: 'ask' }); };
     /** Poengene ligger per spill. */
     function addPointsTo(s, gained) {
-      const old = s.points[s.game] || { a: 0, b: 0 };
-      return { ...s.points, [s.game]: { a: old.a + (gained.a || 0), b: old.b + (gained.b || 0) } };
+      const next = { ...(s.points[s.game] || {}) };
+      for (const x of ids.value) next[x] = (next[x] || 0) + (gained[x] || 0);
+      return { ...s.points, [s.game]: next };
     }
     function reveal() {
       if (st.value.phase !== 'ask' || !allIn.value) return;
       const s = st.value, a = { ...answers.value };
-      const agree = s.duel ? null : a.a === a.b;
+      for (const k of Object.keys(a)) if (!voters.value.includes(k)) delete a[k];
+      const all = Object.values(a), agree = s.duel ? null : all.every((x) => x === all[0]);
+      const won = s.duel ? all.filter((x) => x === '0').length > all.length / 2 : undefined;
       const old = s.stats[s.game] || { n: 0, agree: 0 };
       const stats = { ...s.stats, [s.game]: { n: old.n + 1, agree: old.agree + (agree ? 1 : 0) } };
-      const points = s.duel && a[other(s.duel.seat)] === '0' ? addPointsTo(s, { [s.duel.seat]: 1 }) : s.points;
-      setState({ phase: 'reveal', result: { answers: a, agree }, stats, points });
+      const points = won ? addPointsTo(s, { [s.duel.seat]: 1 }) : s.points;
+      setState({ phase: 'reveal', result: won === undefined ? { answers: a, agree } : { answers: a, agree, won }, stats, points });
     }
-    const toMenu = () => setState({ phase: 'menu', home: st.value.mode === 'mix' ? null : st.value.game || st.value.home, mode: null, game: null, task: null, duel: null, rank: null, result: null });
+    const toMenu = () => setState({ phase: 'menu', round: st.value.round + 1, mode: null, game: null, task: null, duel: null, rank: null, result: null, seats: null });
     const openGame = (id) => setState({ home: id });
     const toHub = () => setState({ phase: 'menu', home: null });
-    const toScore = () => setState({ phase: 'score', game: null, task: null, duel: null, rank: null, result: null });
+    const toScore = () => setState({ phase: 'score', round: st.value.round + 1, game: null, task: null, duel: null, rank: null, result: null });
     function showForm() {
       if (!formAllIn.value) return;
-      const s = st.value, a = formAnswer('a'), b = formAnswer('b'), sim = F.similarity(motor.value, a, b);
+      const s = st.value, ans = Object.fromEntries(ids.value.map((x) => [x, formAnswer(x)]));
+      const sim = F.pairMean(Object.values(ans), (x, y) => F.similarity(motor.value, x, y));
+      // Med to gjettes den andres tall, med flere snittet av de andre.
+      const meanOfOthers = (seat) => { const o = ids.value.filter((x) => x !== seat).map((x) => ans[x].own); return o.reduce((t, x) => t + x, 0) / o.length; };
       const old = s.stats[s.game] || { n: 0, sum: 0 };
-      const gained = motor.value === 'skala' ? { a: F.guessPoints(a.guess, b.own), b: F.guessPoints(b.guess, a.own) } : null;
+      const gained = motor.value === 'skala' ? Object.fromEntries(ids.value.map((x) => [x, F.guessPoints(ans[x].guess, meanOfOthers(x))])) : null;
       setState({
-        phase: 'formreveal', result: { answers: { a, b }, sim, gained },
+        phase: 'formreveal', result: { answers: ans, sim, gained },
         stats: { ...s.stats, [s.game]: { n: old.n + 1, sum: old.sum + sim } },
         points: gained ? addPointsTo(s, gained) : s.points
       });
@@ -323,26 +378,28 @@ createApp({
     function showLists() {
       if (!rankAllIn.value) return;
       const s = st.value, k = { ...s.rank, swaps: null, moved: null, fight: null, end: null };
-      const a = rankAnswer('a'), b = rankAnswer('b');
-      let stats = s.stats;
-      if (k.step === 'blind') {
-        k.lists = { a: R.toList(k.order, a), b: R.toList(k.order, b) };
-        const old = s.stats[s.game] || { n: 0, sum: 0 };
-        stats = { ...s.stats, [s.game]: { n: old.n + 1, sum: old.sum + R.similarity(k.lists.a, k.lists.b) } };
-      } else if (k.step === 'full') {
-        k.lists = { a, b };
-        const old = s.stats[s.game] || { n: 0, sum: 0 };
-        stats = { ...s.stats, [s.game]: { n: old.n + 1, sum: old.sum + R.similarity(a, b) } };
-      } else if (k.step === 'swap') {
-        const apply = (list, x) => R.move(list, list.indexOf(x.item), x.to);
-        k.lists = { a: apply(k.lists.a, b), b: apply(k.lists.b, a) };
-        k.swaps = { a: b, b: a };
+      const ans = Object.fromEntries(ids.value.map((x) => [x, rankAnswer(x)]));
+      const each = (fn) => Object.fromEntries(ids.value.map((x) => [x, fn(x)]));
+      const likeness = () => F.pairMean(ids.value.map((x) => k.lists[x]), R.similarity);
+      const first = k.step === 'blind' || k.step === 'full';
+      if (k.step === 'blind') k.lists = each((x) => R.toList(k.order, ans[x]));
+      else if (k.step === 'full') k.lists = ans;
+      else if (k.step === 'swap') {
+        const old = k.lists, apply = (list, y) => R.move(list, list.indexOf(y.item), y.to);
+        k.lists = each((x) => apply(old[x], ans[other(x)]));
+        k.swaps = each((x) => ans[other(x)]);
       } else {
-        k.moved = { a: R.distance(k.lists.a, a), b: R.distance(k.lists.b, b) };
-        k.lists = { a, b };
+        k.moved = each((x) => R.distance(k.lists[x], ans[x]));
+        k.lists = ans;
+      }
+      const simNow = likeness();
+      let stats = s.stats;
+      if (first) {
+        const old = s.stats[s.game] || { n: 0, sum: 0 };
+        stats = { ...s.stats, [s.game]: { n: old.n + 1, sum: old.sum + simNow } };
       }
       if (k.step === 'swap' || k.step === 'again') k.done = [...k.done, k.step];
-      k.sims = [...k.sims, R.similarity(k.lists.a, k.lists.b)];
+      k.sims = [...k.sims, simNow];
       setState({ phase: 'lists', rank: k, stats });
     }
     /** Ett bytte eller Ny sjanse: mobilene svarer på nytt, i en ny runde. */
@@ -352,7 +409,7 @@ createApp({
     }
     function fight() {
       const { lists } = st.value.rank;
-      setState({ rank: { ...st.value.rank, fight: R.biggestFight(lists.a, lists.b).item, end: Date.now() + FIGHT_SECONDS * 1000, swaps: null, moved: null } });
+      setState({ rank: { ...st.value.rank, fight: R.biggestFight(ids.value.map((x) => lists[x])).item, end: Date.now() + FIGHT_SECONDS * 1000, swaps: null, moved: null } });
     }
     const endFight = () => setState({ rank: { ...st.value.rank, fight: null, end: null } });
     const cancelTwist = () => setState({ phase: 'lists' });
@@ -362,13 +419,23 @@ createApp({
       confirming.value = '';
       return Promise.resolve(fn()).catch((e) => { error.value = e.message; });
     }
-    const free = (seat) => confirm('seat' + seat, () => S.freeSeat(code.value, seat));
+    const free = (seat) => confirm('seat' + seat, async () => {
+      await S.freeSeat(code.value, seat);
+      // I et vanlig rom er den neste på plassen en ny spiller. I det faste rommet er det samme person på ny mobil.
+      if (!locked.value) await setState({ points: Object.fromEntries(Object.entries(st.value.points).map(([g, p]) => [g, { ...p, [seat]: 0 }])) });
+    });
     const freeTv = () => confirm('tv', () => S.freeHost(code.value));
     const endRoom = () => confirm('end', async () => {
       const c = code.value, keep = locked.value;
       leave();
       if (!keep) await S.deleteRoom(c);
     });
+    /** Gå ut på mobilen. I et vanlig rom blir plassen ledig, i det faste rommet beholdes den. */
+    const goOut = () => (locked.value ? leave() : confirm('out', async () => {
+      const c = code.value, seat = mySeat.value;
+      leave();
+      if (seat) await S.freeSeat(c, seat);
+    }));
     const resetScore = () => confirm('score', () => setState({ stats: {}, points: {} }));
 
     // Når alle har svart, avsløres svarene av seg selv etter et lite øyeblikk.
@@ -376,6 +443,15 @@ createApp({
     watch(() => [screen.value, st.value.phase, st.value.round, allIn.value].join(), () => {
       clearTimeout(revealTimer);
       if (screen.value === 'host' && st.value.phase === 'ask' && allIn.value) revealTimer = setTimeout(reveal, 900);
+    });
+    // Alle klare: avstemning, eller Start-knappen når dere er inne i ett spill. Alle har stemt: vinneren starter.
+    let readyTimer = null;
+    watch(() => [screen.value, st.value.phase, st.value.round, st.value.home, allReady.value, allVoted.value, leaders.value.join()].join('|'), () => {
+      clearTimeout(readyTimer);
+      if (screen.value !== 'host') return;
+      if (allReady.value && st.value.phase === 'menu' && st.value.home) showJoin.value = false;
+      else if (allReady.value) readyTimer = setTimeout(toVote, 1500);
+      else if (allVoted.value) readyTimer = setTimeout(() => nextTask(pick(leaders.value)), 1800);
     });
     let formTimer = null;
     watch(() => [screen.value, st.value.round, formAllIn.value].join(), () => {
@@ -417,6 +493,14 @@ createApp({
       sending.value = false;
     }
 
+    async function write(round, value) {
+      sending.value = true;
+      if (navigator.vibrate) navigator.vibrate(20);
+      try { await S.writeAnswer(code.value, round, mySeat.value, value); } catch (e) { error.value = e.message; }
+      sending.value = false;
+    }
+    const toggleReady = () => write(st.value.round + 1, isReady(mySeat.value) ? 'nei' : 'klar');
+    const castVote = (id) => write(st.value.round, id);
     async function send(value) {
       sending.value = true;
       try { await S.writeAnswer(code.value, st.value.round, mySeat.value, JSON.stringify(value)); } catch (e) { error.value = e.message; }
@@ -468,10 +552,19 @@ createApp({
     watch(() => [screen.value, st.value.round, rank.value && rank.value.step, mySeat.value].join(), () => {
       swapPick.value = null;
       swapTo.value = null;
-      if (screen.value === 'player' && rank.value && rank.value.step === 'full' && mySeat.value) draft.value = rank.value.order.slice();
+      if (screen.value === 'player' && !inRound.value) draft.value = [];
+      else if (screen.value === 'player' && rank.value && rank.value.step === 'full' && mySeat.value) draft.value = rank.value.order.slice();
       else if (screen.value === 'player' && rank.value && rank.value.lists && mySeat.value) draft.value = (rank.value.step === 'again' && rankAnswer(mySeat.value)) || rank.value.lists[mySeat.value].slice();
     }, { immediate: true });
-    const theirs = computed(() => (rank.value && rank.value.lists && mySeat.value ? rank.value.lists[other(mySeat.value)] : []));
+    const theirs = computed(() => (rank.value && rank.value.lists && mySeat.value && rank.value.lists[other(mySeat.value)]) || []);
+    /** Med flere enn to: svarene gruppert etter valg, flest først. */
+    const groups = computed(() => {
+      const r = st.value.result;
+      if (st.value.phase !== 'reveal' || !r) return [];
+      return options.value.map((o) => ({ ...o, who: players.value.filter((x) => r.answers[x.seat] === o.id) })).filter((g) => g.who.length || options.value.length <= 2).sort((x, y) => y.who.length - x.who.length);
+    });
+    const perRow = computed(() => { const n = ids.value.length; return n <= 4 ? n : n <= 6 ? 3 : 4; });
+    const inRound = computed(() => ids.value.includes(mySeat.value));
     const preview = computed(() => (swapTo.value === null ? theirs.value : R.move(theirs.value, theirs.value.indexOf(swapPick.value), swapTo.value)));
     function tapSwap(pos) {
       if (swapPick.value === null) { swapPick.value = theirs.value[pos]; return; }
@@ -489,7 +582,7 @@ createApp({
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); clearInterval(tick); });
 
     return {
-      pageUrl, invited, home, homeScore, preset, openGame, toHub, pointSum, screen, error, busyText, code, name, joinCode, pin, confirming, sending, st, locked, seats, nameOf, full, mySeat, game, task, options, optionText,
+      canReady, isReady, readyCount, allReady, voteOf, votersFor, voteCount, allVoted, leaders, toVote, toggleReady, castVote, groups, perRow, goOut, players, active, two, othersName, showJoin, lobby, inRound, pageUrl, invited, home, homeScore, preset, openGame, toHub, pointSum, screen, error, busyText, code, name, joinCode, pin, confirming, sending, st, locked, seats, nameOf, full, mySeat, game, task, options, optionText,
       answers, voters, allIn, duelSide, secondsLeft, menu, anyLeft, total, perGame, duels, verdict, createRoom, openLocked, join, leave, play, next,
       restartGame, startClock, judge, toMenu, toScore, free, freeTv, endRoom, resetScore, shortUrl, qrSvg, fullscreen, myAnswer, myTurn, answer, other,
       rank, rankDone, rankStatus, sim, simBefore, fightLeft, did, links, isHot, movedText, ranked, twist, fight, endFight, cancelTwist,

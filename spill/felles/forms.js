@@ -35,6 +35,12 @@ export function similarity(motor, a, b) {
     default: return 0;
   }
 }
-/** Poeng for å gjette den andres tall: 3 for blink, 2 for én unna, 1 for to unna. */
-export const guessPoints = (guess, real) => Math.max(0, 3 - Math.abs(guess - real));
+/** Poeng for å gjette tallet (snittet når det er flere): 3 for blink, 2 for én unna, 1 for to unna. */
+export const guessPoints = (guess, real) => Math.max(0, 3 - Math.round(Math.abs(guess - real)));
+/** Snittet av fn for alle par. */
+export function pairMean(list, fn) {
+  let n = 0, sum = 0;
+  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) { sum += fn(list[i], list[j]); n++; }
+  return n ? Math.round(sum / n) : 100;
+}
 export const kroner = (n) => (n < 0 ? 'Ikke for noen pris' : n === 0 ? 'Gratis' : `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} kr`);

@@ -34,10 +34,16 @@ const open = async (w, h, at = '') => {
 const phone = () => open(390, 844);
 const shot = (page, name) => (shots ? page.waitForTimeout(800).then(() => page.screenshot({ path: join(shots, name + '.png') })) : null);
 const join_ = async (page, code, name) => { await page.fill('.code-input', code); await page.fill('.name-input', name); await page.getByRole('button', { name: 'Bli med' }).click(); };
-const enter = async (g, t = tv) => {
+const klar = async (phones) => { for (const p of phones) { const b = p.locator('.choice.ready'); await b.waitFor(); if (await b.getAttribute('aria-pressed') !== 'true') { await b.click(); await p.locator('.choice.ready.on, .ballot').first().waitFor(); } } };
+let duo = [];
+// Inn i et spill: åpne siden til spillet, alle melder seg klare, Start.
+const enter = async (g, t = tv, phones = duo) => {
   if (await t.locator('.game-home').count()) await t.getByRole('button', { name: 'Alle spillene' }).click();
   await t.locator(`[data-game=${g}]`).click();
-  await t.getByRole('button', { name: 'Start', exact: true }).click();
+  const start = t.getByRole('button', { name: 'Start', exact: true });
+  await start.waitFor();
+  await klar(phones);
+  await start.click();
 };
 let tv;
 const step = (t) => console.log('ok  ' + t);
@@ -54,11 +60,16 @@ try {
   assert.match(code, /^[A-HJKMNP-Z]{4}$/);
   await shot(tv, 'lobby');
   const p1 = await phone(), p2 = await phone(), p3 = await phone();
-  await join_(p1, code, 'Ada'); await p1.getByText('Venter på den andre').waitFor();
-  await join_(p2, code, 'Bo'); await p2.getByText('Øde øy starter snart').waitFor();
-  await tv.getByRole('button', { name: 'Alle spillene' }).click(); await p2.getByText('Velg et spill på TV-en').waitFor();
-  await join_(p3, code, 'Cy'); await p3.getByText('Rommet er fullt').waitFor();
-  step('rom med bokstavkode, to spillere, den tredje avvises');
+  await join_(p1, code, 'Ada'); await p1.getByText('Venter på flere').waitFor();
+  await join_(p2, code, 'Bo'); await p2.getByText('Øde øy starter når alle er klare').waitFor();
+  
+  duo = [p1, p2];
+  await klar([p1]); await tv.getByText('1 av 2 er klare').first().waitFor();
+  await klar([p2]);
+  assert(await tv.getByRole('button', { name: 'Start', exact: true }).isEnabled());
+  await tv.getByRole('button', { name: 'Alle spillene' }).click(); await p2.locator('.ballot').waitFor();
+  await tv.getByRole('button', { name: 'Avbryt avstemningen' }).click(); await p2.getByText('Når alle er klare').waitFor();
+  step('rom med bokstavkode, to spillere');
   await tv.goto(URL_); await tv.locator('.games').waitFor();
   await shot(tv, 'menu');
 
@@ -240,7 +251,7 @@ try {
   // TV-en åpner siden til et annet spill: samme rom, rett inn i spillet
   await tv.goto(URL_.replace('?', 'hvem-av-oss/?'));
   await tv.locator('.game-home h1').filter({ hasText: 'Hvem av oss?' }).waitFor();
-  await p1.getByText('Hvem av oss? starter snart').waitFor();
+  await p1.getByText('Hvem av oss? starter når alle er klare').waitFor();
   assert.equal(await tv.title(), 'Hvem av oss?');
   step('egen adresse per spill, i samme rom');
   await tv.getByRole('button', { name: 'Avslutt rommet' }).click();
@@ -257,7 +268,7 @@ try {
   const lock = async (page) => { await page.fill('.pin-input', '1210'); await page.getByRole('button', { name: 'Åpne fast rom' }).click(); };
   await lock(tv); await tv.locator('.code-big').waitFor();
   await join_(p1, '1210', 'Ada'); await p1.getByText('Du er med').waitFor();
-  await join_(p2, '1210', 'Bo'); await p2.getByText('Velg et spill').waitFor();
+  await join_(p2, '1210', 'Bo'); await p2.getByText('Når alle er klare').waitFor();
   await p3.reload(); await join_(p3, '1210', 'Cy'); await p3.getByText('virker ikke på denne mobilen').waitFor();
   const tv2 = await open(1600, 900); await lock(tv2); await tv2.getByText('virker ikke på denne skjermen').waitFor();
   step('fast rom: fremmed mobil og fremmed TV avvises');
@@ -278,11 +289,108 @@ try {
   step('fast rom: plassene fra før oppdelingen gjelder fortsatt');
   await tv.locator('.seat-b .link').click(); await tv.locator('.seat-b .link').click();
   await p2.getByText('ikke lenger en plass').waitFor();
-  await join_(p3, '1210', 'Bo'); await p3.getByText('Velg et spill').waitFor();
+  await join_(p3, '1210', 'Bo'); await p3.getByText('Når alle er klare').waitFor();
   await p1.getByRole('button', { name: 'Vi har byttet TV' }).click(); await p1.getByRole('button', { name: 'Trykk igjen' }).click();
   await tv.getByText('ikke lenger en plass').waitFor();
   await lock(tv2); await tv2.locator('.games').waitFor();
   step('fast rom: ny mobil og ny TV kan overta en frigjort plass');
+  // Flere enn to
+  let bigPhones = [];
+  const big = await open(1600, 900);
+  await big.getByRole('button', { name: 'Lag rom' }).click();
+  const bigCode = (await big.locator('.code-big').innerText()).trim();
+  const ph = [await phone(), await phone(), await phone()];
+  for (const [n, p] of ph.entries()) { await join_(p, bigCode, ['Ada', 'Bo', 'Cy'][n]); await p.getByText(/Venter på flere|Når alle er klare/).waitFor(); }
+  await klar(ph); await ph[0].locator('.ballot').waitFor();
+  await big.locator('.games.voting').waitFor(); await ph[0].locator('[data-vote=men]').click(); await ph[1].locator('[data-vote=flagg]').click();
+  await big.getByText('2 av 3 har stemt').waitFor(); assert.equal(await big.locator('[data-game=men] .pips em').innerText(), 'Ada'); await shot(big, 'avstemning'); await shot(ph[2], 'mobil-stem');
+  await ph[2].locator('[data-vote=flagg]').click();
+  const bigStart = (g) => enter(g, big, bigPhones), bigStop = () => big.getByRole('button', { name: 'Stopp' }).click();
+  await ph[2].locator('.choice').first().waitFor();
+  assert.equal(await big.locator('.side').count(), 3); await shot(big, 'tre-tenker');
+  step('tre spillere melder seg klare og stemmer, flertallet vinner');
+  await ph[0].locator('.choice').nth(0).click(); await ph[1].locator('.choice').nth(0).click();
+  await big.locator('.side-b .says').filter({ hasText: 'Klar' }).waitFor();
+  const late = await phone(); await join_(late, bigCode, 'Di'); await late.getByText('Du er med fra neste').waitFor();
+  assert.equal(await big.locator('.side').count(), 3);
+  await ph[2].locator('.choice').nth(1).click();
+  await big.locator('.verdict').filter({ hasText: 'Rødt flagg: 2, Grønt flagg: 1' }).waitFor();
+  await shot(big, 'fire-uenige');
+  await klar(ph); await big.getByText('3/4 klare').waitFor(); await late.getByText('Du er med fra neste').waitFor();
+  await big.getByRole('button', { name: 'En til' }).click();
+  const all = [...ph, late]; bigPhones = all;
+  for (const p of all) await p.locator('.choice').nth(1).click();
+  await big.locator('.host.agree').waitFor();
+  // Alle klare etter runden: ny avstemning. Uavgjort trekkes.
+  await klar(all); await all[3].locator('.ballot').waitFor();
+  for (const [n, p] of all.entries()) await p.locator(`[data-vote=${n % 2 ? 'dom' : 'teller'}]`).click();
+  await all[0].locator('.choice').first().waitFor(); assert.match(await big.locator('.game-name').innerText(), /Hverdagsdomstolen|Teller det/);
+  await big.getByRole('button', { name: 'Avbryt' }).click();
+  step('tre spillere, opptelling, og en fjerde som er med fra neste runde');
+  await bigStart('dom');
+  for (const [n, p] of all.entries()) await p.locator('.choice').nth(n < 3 ? 0 : 1).click();
+  await big.locator('.verdict').filter({ hasText: '3 mot 1' }).waitFor(); await bigStop();
+  await bigStart('hvem');
+  await late.locator('.choice').nth(3).waitFor(); assert.equal(await late.locator('.choice').count(), 4);
+  for (const p of all) await p.locator('.choice').nth(2).click();
+  await big.locator('.host.agree').waitFor(); await bigStop();
+  await bigStart('forsvarer');
+  await big.getByRole('button', { name: 'Start klokka' }).click(); await big.getByRole('button', { name: 'Ferdig, døm nå' }).click();
+  const judges = [];
+  for (const p of all) { await p.getByText(/Ble du overbevist|Du er (for|mot)/).waitFor(); if (await p.locator('.choice').count()) judges.push(p); }
+  assert.equal(judges.length, 3);
+  for (const [n, p] of judges.entries()) await p.locator('.choice').nth(n ? 0 : 1).click();
+  await big.locator('.verdict').filter({ hasText: 'Overbevist: 2, Ikke overbevist: 1' }).waitFor(); await bigStop();
+  await bigStart('enig');
+  for (const [n, p] of all.entries()) { await p.locator('[data-field=own] button').nth([2, 4, 6, 8][n]).click(); await p.locator('[data-field=guess] button').nth(6).click(); await p.getByRole('button', { name: 'Send svaret' }).click(); }
+  await big.locator('.verdict').filter({ hasText: '6 mellom høyeste og laveste' }).waitFor();
+  // Snittet av de andre: 6, 5,33, 4,67 og 4
+  assert.deepEqual((await big.locator('.side p:last-child').allInnerTexts()).map((t) => Number(t.match(/(\d) poeng/)[1])), [3, 2, 2, 1]);
+  await shot(big, 'fire-enig'); await bigStop();
+  await bigStart('hundre');
+  for (const [n, p] of all.entries()) { for (let k = 0; k < 20; k++) await p.locator('.give').nth(n % 2).getByRole('button').nth(1).click(); await p.getByRole('button', { name: 'Send svaret' }).click(); }
+  await big.locator('.verdict b').filter({ hasText: '33 % like' }).waitFor(); await shot(big, 'fire-hundre'); await bigStop();
+  for (const g of ['oy', 'bytt']) {
+    await bigStart(g);
+    for (const p of all) {
+      if (g === 'oy') for (const k of [0, 1, 2]) await p.locator('.chips button').nth(k).click();
+      else for (const k of [0, 1, 2]) await p.locator('.fate').nth(k).getByRole('button').nth(k).click();
+      await p.getByRole('button', { name: 'Send svaret' }).click();
+    }
+    await big.locator('.verdict b').filter({ hasText: '100 % like' }).waitFor(); await bigStop();
+  }
+  await bigStart('pris');
+  for (const [n, p] of all.entries()) { await p.fill('.price-input', String(1000 * (n + 1))); await p.getByRole('button', { name: 'Send svaret' }).click(); }
+  await big.locator('.verdict').filter({ hasText: '3 000 kr mellom høyeste og laveste' }).waitFor(); await bigStop();
+  step('fire spillere: flertall, dommere, snittgjetting, poeng, plukk og priser');
+  await bigStart('ranking');
+  for (const p of all) { await p.locator('.sort-row').nth(7).waitFor(); await p.getByRole('button', { name: 'Send listen' }).click(); }
+  await big.locator('.ends').filter({ hasText: '100 % like' }).waitFor();
+  assert.equal(await big.locator('.list').count(), 4);
+  assert.equal(await big.getByRole('button', { name: 'Ett bytte' }).count(), 0);
+  await big.getByRole('button', { name: 'Ny sjanse' }).click();
+  await ph[0].locator('.sort-row').nth(0).press('ArrowDown');
+  for (const p of all) await p.getByRole('button', { name: 'Send listen' }).click();
+  await big.getByText('Ada flyttet seg mest.').waitFor();
+  await big.getByRole('button', { name: 'Største krangel' }).click(); await big.locator('.ends').filter({ hasText: 'sekunder' }).waitFor();
+  await shot(big, 'fire-lister'); await bigStop();
+  // En som går midt i en runde, stopper ikke de andre.
+  await bigStart('men');
+  for (const p of ph) await p.locator('.choice').nth(0).click();
+  await big.locator('.side-c .says').filter({ hasText: 'Klar' }).waitFor();
+  assert.equal(await big.locator('.verdict').count(), 0);
+  await late.getByRole('button', { name: 'Gå ut' }).click(); await late.getByRole('button', { name: 'Trykk igjen' }).click();
+  await big.locator('.host.agree').waitFor(); await bigStop();
+  await big.getByRole('button', { name: 'Stillingen' }).click(); assert.equal(await big.locator('.points p').count(), 3);
+  await shot(big, 'fire-stilling');
+  step('fire spillere: rangering med vrier, og en som går midt i en runde');
+  // Åtte plasser, den niende avvises
+  await big.getByRole('button', { name: 'Til spillene' }).click();
+  bigPhones = [...ph];
+  for (let n = 4; n <= 8; n++) { const p = await phone(); await join_(p, bigCode, 'S' + n); await p.getByText('Du er med').waitFor(); bigPhones.push(p); }
+  const ninth = await phone(); await join_(ninth, bigCode, 'Ni'); await ninth.getByText('Rommet er fullt').waitFor();
+  await bigStart('vurdert'); await big.locator('.side').nth(7).waitFor(); await shot(big, 'atte');
+  step('åtte plasser, den niende avvises');
   assert.deepEqual(problems, []);
   console.log('SPILLKVELD OK');
 } catch (e) {
