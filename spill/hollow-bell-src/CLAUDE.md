@@ -1,7 +1,7 @@
 # The Hollow Bell (hollow-bell-src)
 
 Choose-your-own-adventure in the browser. Vite + vanilla TypeScript, no UI framework. Built by GitHub Actions
-into `../hollow-bell/` (not in git) and served at `/hollow-bell/` on github.io. Full plan: `PLAN.md`.
+into `../hollow-bell/` (not in git) and served at `/spill/hollow-bell/` on github.io. Full plan: `PLAN.md`.
 
 ## Session routine and rules
 - Read `PROGRESS.md` at the start of every session and update it at the end.
@@ -17,7 +17,7 @@ into `../hollow-bell/` (not in git) and served at `/hollow-bell/` on github.io. 
 - Engine: `src/engine/duo.ts`. Players take turns: each scene has choices for at most one player (tests enforce it);
   `next` rules pick the way on from the combined state (flags, relations such as `bond` between the players and how each
   side character feels). Big screen: `src/ui/duo.ts`. Phones: `src/remote/phone.ts` (seat, look, house, qualities, own choices)
-  via `src/remote/duoHost.ts`; database paths `hollowbell/<CODE>/players|setup|inputs` (rules in hide-and-seek-src).
+  via `src/remote/duoHost.ts`; database paths `hollowbell/<CODE>/players|setup|inputs` (rules in `../firebase`).
 - Default looks (players can change them in setup): Ingerid long blonde hair, Kristian short auburn hair, same height (`src/visuals/appearance.ts`).
 - Balance targets: each player about 12 choices per game; best ending about 5-6 % of random games.
 
@@ -43,6 +43,6 @@ into `../hollow-bell/` (not in git) and served at `/hollow-bell/` on github.io. 
 - `src/ui/`: screens and overlays (`app.ts`), strings (`i18n.ts`), settings, dev gallery.
 - `src/visuals/`: watercolour painting in Canvas 2D (`paint.ts`), locations (`presets.ts`), characters (`actors.ts`), particles, `stage.ts` (parallax, camera, lights, transitions).
 - `src/audio/audio.ts`: Web Audio ambience/SFX, voice lines (recorded file, else Web Speech).
-- `src/remote/`: phone remote. Uses the Jetlag Hide and Seek Firebase project, only `hollowbell/<CODE>` in the Realtime Database.
-  Rules live in `../../jetlag/hide-and-seek-src/database.rules.json` (tests: `npm run test:rules` there) and are published by hand in the Firebase console.
+- `src/remote/`: phone remote. Uses the `minigames-tv` Firebase project, only `hollowbell/<CODE>` in the Realtime Database.
+  Rules live in `../firebase/database.rules.json` (tests: `npm run test:rules` there) and are published by hand in the Firebase console.
 - localStorage keys all start with `hp-cyoa:v1:` (the github.io origin is shared with other pages).

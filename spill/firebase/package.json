@@ -1,0 +1,13 @@
+{
+  "name": "spill-firebase",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:rules": "npx -y firebase-tools@15.34.2 emulators:exec --only database --project demo-minigames 'vitest run'"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "firebase": "^13.0.0",
+    "vitest": "^5.0.3"
+  }
+}

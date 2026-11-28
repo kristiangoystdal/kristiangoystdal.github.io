@@ -1,5 +1,5 @@
-// The Jetlag Hide and Seek Firebase project, shared with ../jetlag/hide-and-seek-src and ../rangeringshatten.
-// This game only uses hollowbell/<CODE> in the Realtime Database (rules: jetlag/hide-and-seek-src/database.rules.json).
+// The Firebase project for the games (minigames-tv), shared with ../rangeringshatten.
+// This game only uses hollowbell/<CODE> in the Realtime Database (rules: spill/firebase/database.rules.json).
 // The web key and app id come from .env.local locally and from the repo secrets in GitHub Actions.
 // They end up in the published page, as intended: access is controlled by the database rules.
 import { initializeApp, type FirebaseApp } from 'firebase/app';
@@ -7,16 +7,16 @@ import { connectAuthEmulator, getAuth, signInAnonymously } from 'firebase/auth';
 import { connectDatabaseEmulator, getDatabase, type Database } from 'firebase/database';
 
 const CONFIG = {
-  databaseURL: 'https://jetlag-hide-and-seek-norway-default-rtdb.europe-west1.firebasedatabase.app',
-  projectId: 'jetlag-hide-and-seek-norway',
-  authDomain: 'jetlag-hide-and-seek-norway.firebaseapp.com',
+  databaseURL: 'https://minigames-tv-default-rtdb.firebaseio.com',
+  projectId: 'minigames-tv',
+  authDomain: 'minigames-tv.firebaseapp.com',
   apiKey: (import.meta.env.VITE_FIREBASE_API_KEY as string | undefined) ?? '',
   appId: (import.meta.env.VITE_FIREBASE_APP_ID as string | undefined) ?? '',
 };
 
 /** Firebase emulator for tests (`VITE_FIREBASE_EMULATOR=127.0.0.1:9000`): a demo project, never the real database. */
 const EMULATOR = import.meta.env.VITE_FIREBASE_EMULATOR as string | undefined;
-if (EMULATOR) Object.assign(CONFIG, { projectId: 'demo-hide-and-seek', apiKey: 'demo-key', appId: '', databaseURL: `http://${EMULATOR}?ns=demo-hide-and-seek-default-rtdb` });
+if (EMULATOR) Object.assign(CONFIG, { projectId: 'demo-minigames', apiKey: 'demo-key', appId: '', databaseURL: `http://${EMULATOR}?ns=demo-minigames-default-rtdb` });
 
 export const ROOT = 'hollowbell';
 export const CODE_LENGTH = 6;

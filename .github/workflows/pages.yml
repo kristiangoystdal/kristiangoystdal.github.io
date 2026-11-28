@@ -47,7 +47,7 @@ jobs:
         run: |
           if [ "$EVENT" = "pull_request" ]; then FROM="$BASE"; elif [ "$EVENT" = "push" ]; then FROM="$BEFORE"; else FROM=""; fi
           if [ -z "$FROM" ] || ! git cat-file -e "$FROM^{commit}" 2>/dev/null; then
-            echo "Ingenting å sammenligne med: kjører alle testene."; echo "hs=true" >> "$GITHUB_OUTPUT"; echo "hb=true" >> "$GITHUB_OUTPUT"
+            echo "Ingenting å sammenligne med: kjører alle testene."; echo "hs=true" >> "$GITHUB_OUTPUT"; echo "hb=true" >> "$GITHUB_OUTPUT"; echo "regler=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           CHANGED=$(git diff --name-only "$FROM" HEAD)
@@ -56,7 +56,8 @@ jobs:
           else
             echo "Hide and Seek er ikke endret: hopper over testene."; echo "hs=false" >> "$GITHUB_OUTPUT"
           fi
-          if echo "$CHANGED" | grep -q '^spill/hollow-bell-src/'; then
+          if echo "$CHANGED" | grep -q '^spill/firebase/'; then echo "regler=true" >> "$GITHUB_OUTPUT"; else echo "regler=false" >> "$GITHUB_OUTPUT"; fi
+          if echo "$CHANGED" | grep -qE '^spill/(hollow-bell-src|firebase)/'; then
             echo "The Hollow Bell er endret: kjører testene."; echo "hb=true" >> "$GITHUB_OUTPUT"
           else
             echo "The Hollow Bell er ikke endret: hopper over testene."; echo "hb=false" >> "$GITHUB_OUTPUT"
@@ -69,10 +70,11 @@ jobs:
           cache-dependency-path: |
             jetlag/hide-and-seek-src/package-lock.json
             spill/hollow-bell-src/package-lock.json
+            spill/firebase/package-lock.json
 
       # Firebase-emulatoren (for databasereglene, delte oppsett og mobilkontrollen i The Hollow Bell) trenger Java.
       - uses: actions/setup-java@v4
-        if: steps.changes.outputs.hs == 'true' || steps.changes.outputs.hb == 'true'
+        if: steps.changes.outputs.hs == 'true' || steps.changes.outputs.hb == 'true' || steps.changes.outputs.regler == 'true'
         with:
           distribution: temurin
           java-version: 21
@@ -111,6 +113,11 @@ jobs:
         env:
           CI: true
 
+      - name: Databasereglene for spillene, mot Firebase-emulatoren
+        if: steps.changes.outputs.regler == 'true'
+        working-directory: spill/firebase
+        run: npm ci && npm run test:rules
+
       - name: Installer The Hollow Bell
         working-directory: spill/hollow-bell-src
         run: npm ci
@@ -124,9 +131,9 @@ jobs:
         working-directory: spill/hollow-bell-src
         run: npm run build
         env:
-          # Samme Firebase-prosjekt og hemmeligheter som Hide and Seek (mobilkontrollen, mappen hollowbell/).
-          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
-          VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+          # Firebase-prosjektet for spillene, minigames-tv (mobilkontrollen, mappen hollowbell/).
+          VITE_FIREBASE_API_KEY: ${{ secrets.SPILL_FIREBASE_API_KEY }}
+          VITE_FIREBASE_APP_ID: ${{ secrets.SPILL_FIREBASE_APP_ID }}
 
       - name: "The Hollow Bell: nettleser for klikk-testene"
         if: steps.changes.outputs.hb == 'true'
@@ -162,11 +169,11 @@ jobs:
       - name: Firebase-nøkkelen inn i Rangeringshatten
         working-directory: .
         env:
-          # Samme Firebase-prosjekt og hemmeligheter som Hide and Seek, i mappen rangeringshatten/.
-          KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
-          APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+          # Firebase-prosjektet for spillene, minigames-tv, i mappen rangeringshatten/.
+          KEY: ${{ secrets.SPILL_FIREBASE_API_KEY }}
+          APP_ID: ${{ secrets.SPILL_FIREBASE_APP_ID }}
         run: |
-          if [ -z "$KEY" ] || [ -z "$APP_ID" ]; then echo "Mangler Firebase-nøklene"; exit 1; fi
+          if [ -z "$KEY" ] || [ -z "$APP_ID" ]; then echo "Mangler SPILL_FIREBASE_API_KEY eller SPILL_FIREBASE_APP_ID"; exit 1; fi
           sed -i "s|__FIREBASE_API_KEY__|$KEY|; s|__FIREBASE_APP_ID__|$APP_ID|" _site/spill/rangeringshatten/firebase-config.js
           grep -q "__FIREBASE_API_KEY__" _site/spill/rangeringshatten/firebase-config.js && { echo "Mangler Firebase-nøkkelen"; exit 1; } || true
 

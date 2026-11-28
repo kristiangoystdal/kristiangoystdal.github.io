@@ -27,7 +27,7 @@ export async function connect() {
   if (uid) return uid;
   const emu = new URLSearchParams(location.search).has('emu');
   const cfg = emu
-    ? { apiKey: 'demo-key', projectId: 'demo-hide-and-seek', databaseURL: 'http://127.0.0.1:9000?ns=demo-hide-and-seek-default-rtdb' }
+    ? { apiKey: 'demo-key', projectId: 'demo-minigames', databaseURL: 'http://127.0.0.1:9000?ns=demo-minigames-default-rtdb' }
     : Object.fromEntries(Object.entries(RH.FIREBASE).filter(([, v]) => !String(v).startsWith('__')));
   if (!cfg.apiKey) throw new Error('Firebase-nøkkelen mangler. Den settes inn når siden publiseres, så åpne den publiserte siden.');
   const app = initializeApp(cfg);

@@ -3,7 +3,7 @@
 Read this at the start of every session and update it at the end. Milestones, numbers and technical details only.
 Never retell the story (scenes, endings, characters, lines): the user wants to experience it as a surprise.
 
-Last updated: 2026-11-24. Two-player version merged to `main` (branch `two-players`); CI on `main` decides whether it goes live.
+Last updated: 2026-11-28. Phone remote moved to the Firebase project `minigames-tv` (rules published, live after CI). Unit tests, validate, build and `e2e:remote` pass.
 
 ## Now
 
@@ -27,7 +27,7 @@ Default player name: Kringer. Every line is voiced (narrator and characters); se
 | 10b | 3D prototype | Dropped (PLAN 6.3) |
 | 11 | Video pipeline | Not started |
 | 6.4 | Sound and voices | Sound done (46 sounds, from the zip). Voices: narrator + 9 character voices made with Piper (AAC .m4a), 407 segments, about 35 min. Tones from narration cues; loudness per tone (whisper -27, quiet -23, normal -18, shout -13 LUFS, peaks under -1.5 dB). Settings: narrator / characters / turn page when voice ends |
-| 6.6 | Phone as remote | Done against the emulator. Uses the Jetlag Hide and Seek project, folder `hollowbell/`. Rules must be published in the Firebase console |
+| 6.6 | Phone as remote | Done against the emulator. Uses the `minigames-tv` project, folder `hollowbell/`. Rules published 2026-11-28 |
 | 12 | Stories 2 and 3 | Not started |
 | 13 | End screen, endings found | Done (grid, path with "?", credits) |
 | 14 | Launch | Not started |
@@ -46,7 +46,7 @@ Default player name: Kringer. Every line is voiced (narrator and characters); se
 
 ## Next
 
-1. Publish the `hollowbell/` database rules (the user, in the Firebase console, or with Firebase MCP after approval).
+1. After the move to `minigames-tv` is live: play a round with the phone remote.
 2. Push the branch and open a PR when the user asks. CI then runs all tests.
 3. The user plays through and gives feedback on look and flow.
 4. Listen through the voices; tune tones/voices in `tools/voices/voices.json` if needed.
@@ -60,7 +60,7 @@ Default player name: Kringer. Every line is voiced (narrator and characters); se
 | `gh` | Logged in, has `repo` and `workflow` |
 | frontend-design | Already installed (`~/.claude/skills/frontend-design`) |
 | Playwright MCP | Installed (local scope, `@playwright/mcp@0.0.86 --headless --isolated`). Tested: opens a page, takes a screenshot. Files go to `.playwright-mcp/` (git-ignored) |
-| Firebase MCP | Installed (local scope, `firebase-tools@15.34.2 mcp --only core,database`, `--dir hide-and-seek-src`). Tested: logged in, sees `jetlag-hide-and-seek-norway`. No active project alias. Ask before `firebase_deploy` or writing to the database |
+| Firebase MCP | Installed (local scope, `firebase-tools@15.34.2 mcp --only core,database`, `--dir hide-and-seek-src`, a folder that has moved: point it to `spill/firebase`). Logged in, sees `minigames-tv` and `jetlag-hide-and-seek-norway`. Ask before `firebase_deploy` or writing to the database |
 | team-narrative, game-design/game-art, sprite-forge | Dropped (user's choice) |
 | svg-illustration | Not installed (no official source found) |
 
@@ -71,7 +71,7 @@ The story is in `src/stories/hollow-bell.json`, its source in `story-src/SPOILER
 
 ## Site homepage (outside the game)
 
-`../homepage/pages.json` decides which pages the github.io homepage lists (`show`), with tile colour and icon.
+`../../homepage/pages.json` decides which pages the github.io homepage lists (`show`), with tile colour and icon.
 `node homepage/build.mjs` writes the tiles into `../index.html`; CI checks they match. Hidden pages still work by link
 but are not named anywhere on the published site. Shown now: Kortbok, Hide and Seek Oslo, The Hollow Bell,
 Rangeringshatten. Hidden: Pokédex Tracker, Countdown, Pokémon Bulk-pakker. `jeopardy/` is untracked and left alone.
