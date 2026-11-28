@@ -20,7 +20,7 @@ export const GAMES = [
   { id: 'bytt', mappe: 'behold-bytt-kast', navn: 'Behold, bytt, kast', hjelp: 'Tre ting, tre skjebner.', motor: 'bytt' },
   { id: 'oy', mappe: 'ode-oy', navn: 'Øde øy', hjelp: 'Velg tre av åtte.', motor: 'oy' },
   { id: 'hundre', mappe: 'hundre-poeng', navn: 'Hundre poeng', hjelp: 'Fordel hundre poeng på fire ting.', motor: 'hundre' },
-  { id: 'draft', mappe: 'draftduellen', navn: 'Draftduellen', hjelp: 'Velg etter tur, og sammenlign lagene.', tur: 'draft' },
+  { id: 'draft', mappe: 'draftduellen', navn: 'Draftduellen', hjelp: 'Ta tingen eller send den videre. Hva kommer så?', tur: 'draft' },
   { id: 'auksjon', mappe: '20-dollar-draften', navn: '20 $-draften', hjelp: 'By på tingene. Dere har 20 $ hver.', tur: 'auksjon' },
   { id: 'topp', mappe: 'topp-fem', navn: 'Topp fem', hjelp: 'Skriv fem ting. Hvor mange er like?', motor: 'liste' },
   { id: 'kart', mappe: 'kartet', navn: 'Kartet', hjelp: 'Plasser seks ting på to akser.', motor: 'kart' },
