@@ -14,7 +14,7 @@ Keys: 1–9 choose · Space next · H hide text · L log · I status · F fullsc
 ## Phone as remote
 Menu → "Phone remote" shows a QR code and a room code. The phone shows the choices; the story stays on the PC.
 Needs the Firebase keys (`.env.local`, see `.env.example`; GitHub Actions uses the Hide and Seek secrets)
-and the `hollowbell/` rules in `../hide-and-seek-src/database.rules.json` published in the Firebase console.
+and the `hollowbell/` rules in `../../jetlag/hide-and-seek-src/database.rules.json` published in the Firebase console.
 
 ## Voices
 Narrator and characters are voiced with Piper (offline TTS). Credits and licences: `public/voices/CREDITS.md`.

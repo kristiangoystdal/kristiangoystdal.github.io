@@ -14,7 +14,7 @@ finnes ikke. Ikke anta funksjoner som ikke er nevnt.
   fortsatt kan være.
 - Spillerne har en fysisk kortstokk. Nettsiden har verken trekk, kostnad eller
   hånd, men har knapper for de fem kortene som endrer spillet (se 4.13).
-- Adresse: https://kristiangoystdal.github.io/hide-and-seek/
+- Adresse: https://kristiangoystdal.github.io/jetlag/hide-and-seek/
 - Språk i grensesnittet: norsk. Laget mobil først.
 
 ## 2. Tekniske rammer (begrenser hva som kan legges til)

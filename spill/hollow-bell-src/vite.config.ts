@@ -1,6 +1,6 @@
 import { defineConfig } from 'vitest/config'
 
-// Built by GitHub Actions into ../hollow-bell (not in git) and served at /hollow-bell/.
+// Built by GitHub Actions into ../hollow-bell (not in git) and served at /spill/hollow-bell/.
 // base './' keeps every path relative, so the same build works on localhost and on github.io.
 export default defineConfig({
   base: process.env.BASE_PATH ?? './',

@@ -44,5 +44,5 @@ into `../hollow-bell/` (not in git) and served at `/hollow-bell/` on github.io. 
 - `src/visuals/`: watercolour painting in Canvas 2D (`paint.ts`), locations (`presets.ts`), characters (`actors.ts`), particles, `stage.ts` (parallax, camera, lights, transitions).
 - `src/audio/audio.ts`: Web Audio ambience/SFX, voice lines (recorded file, else Web Speech).
 - `src/remote/`: phone remote. Uses the Jetlag Hide and Seek Firebase project, only `hollowbell/<CODE>` in the Realtime Database.
-  Rules live in `../hide-and-seek-src/database.rules.json` (tests: `npm run test:rules` there) and are published by hand in the Firebase console.
+  Rules live in `../../jetlag/hide-and-seek-src/database.rules.json` (tests: `npm run test:rules` there) and are published by hand in the Firebase console.
 - localStorage keys all start with `hp-cyoa:v1:` (the github.io origin is shared with other pages).

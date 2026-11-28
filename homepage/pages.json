@@ -2,7 +2,7 @@
   "_how": "Which pages are listed on the homepage, and how their tile looks. show: false hides a page (it still works by its link, it just isn't listed, and it is not named anywhere on the published site). icon: binder, route, bell, hat, book, train or coins (drawn in homepage/build.mjs). color: the tile, ink: text and lines on it. After editing: node homepage/build.mjs (CI checks that index.html matches). This folder is not published.",
   "pages": [
     {
-      "href": "pokemon-tracker/",
+      "href": "pokemon/pokemon-tracker/",
       "title": "Kortbok",
       "desc": "Spor Pokémon-kortsamlingen din og hvor mye du har tjent på salg, importert fra en Collectr-eksport.",
       "show": true,
@@ -11,7 +11,7 @@
       "ink": "#3b2a08"
     },
     {
-      "href": "hide-and-seek/",
+      "href": "jetlag/hide-and-seek/",
       "title": "Hide and Seek Oslo",
       "desc": "Spørsmålstracker for Jetlag Hide and Seek på Oslo T-bane: kart, spørsmålslogg og mulige stasjoner.",
       "show": true,
@@ -20,7 +20,7 @@
       "ink": "#2e0d06"
     },
     {
-      "href": "hollow-bell/",
+      "href": "spill/hollow-bell/",
       "title": "The Hollow Bell",
       "desc": "A choose-your-own-adventure in watercolour, with choices, dice and many endings. Your phone can be the remote.",
       "show": true,
@@ -29,7 +29,7 @@
       "ink": "#141238"
     },
     {
-      "href": "rangeringshatten/",
+      "href": "spill/rangeringshatten/",
       "title": "Rangeringshatten",
       "desc": "Rangér Harry Potter sammen: hver på sin mobil, og så sammenligner dere på TV-en.",
       "show": true,
@@ -38,7 +38,7 @@
       "ink": "#2a1340"
     },
     {
-      "href": "pokedex/",
+      "href": "pokemon/pokedex/",
       "title": "Pokédex Tracker",
       "desc": "Track which Pokémon you've caught, grouped by generation, with cloud sync.",
       "show": false,
@@ -57,7 +57,7 @@
       "ink": "#0c2c33"
     },
     {
-      "href": "pokemon_sales/",
+      "href": "pokemon/pokemon_sales/",
       "title": "Pokémon Bulk-pakker",
       "desc": "Internal tool for planning and pricing Pokémon bulk sale packs from a Collectr export.",
       "show": false,

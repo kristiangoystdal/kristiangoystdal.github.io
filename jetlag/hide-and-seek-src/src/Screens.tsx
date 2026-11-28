@@ -142,7 +142,7 @@ export function AppSheet({ data, help }: { data: GeoData | null; help?: React.Re
     <Sheet open={open} title={tr('Innstillinger og hjelp', 'Settings and help')} onClose={close}>
       {help}
       <AppInfo data={data} />
-      <a className="link" href="../">
+      <a className="link" href="../../">
         {tr('Til forsiden', 'To the front page')}
       </a>
     </Sheet>

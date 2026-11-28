@@ -1,5 +1,5 @@
-// The Jetlag Hide and Seek Firebase project, shared with ../hide-and-seek-src and ../rangeringshatten.
-// This game only uses hollowbell/<CODE> in the Realtime Database (rules: hide-and-seek-src/database.rules.json).
+// The Jetlag Hide and Seek Firebase project, shared with ../jetlag/hide-and-seek-src and ../rangeringshatten.
+// This game only uses hollowbell/<CODE> in the Realtime Database (rules: jetlag/hide-and-seek-src/database.rules.json).
 // The web key and app id come from .env.local locally and from the repo secrets in GitHub Actions.
 // They end up in the published page, as intended: access is controlled by the database rules.
 import { initializeApp, type FirebaseApp } from 'firebase/app';

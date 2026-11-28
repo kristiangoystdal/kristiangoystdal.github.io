@@ -96,7 +96,7 @@ describe('delte oppsett', () => {
 })
 
 /**
- * Rangeringshatten (../rangeringshatten) deler databasen. Rommene ligger i rangeringshatten/<KODE>.
+ * Rangeringshatten (spill/rangeringshatten) deler databasen. Rommene ligger i rangeringshatten/<KODE>.
  * Mac-en som laget rommet (host) styrer spillet, hver telefon skriver bare sitt eget navn og sin egen liste.
  * Står i samme fil fordi testfilene ellers tømmer databasen for hverandre.
  */
@@ -156,7 +156,7 @@ describe('rangeringshatten', () => {
 })
 
 /**
- * The Hollow Bell (../hollow-bell-src) shares the database. The PC writes the room in hollowbell/<CODE>,
+ * The Hollow Bell (spill/hollow-bell-src) shares the database. The PC writes the room in hollowbell/<CODE>,
  * the phone remote only writes hollowbell/<CODE>/input.
  */
 const HB = 'hollowbell/K7QM2P'

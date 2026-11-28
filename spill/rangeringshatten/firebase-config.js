@@ -1,5 +1,5 @@
 // Firebase-prosjektet til Jetlag Hide and Seek. Spillet bruker bare mappen rangeringshatten/ i databasen
-// (reglene ligger i hide-and-seek-src/database.rules.json).
+// (reglene ligger i jetlag/hide-and-seek-src/database.rules.json).
 // Nøkkelen står ikke i git. GitHub Actions setter den inn ved publisering, fra de samme hemmelighetene som Hide and Seek.
 window.RH = window.RH || {};
 RH.FIREBASE = {

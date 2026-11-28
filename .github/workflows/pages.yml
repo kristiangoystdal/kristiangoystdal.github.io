@@ -1,8 +1,8 @@
 # Bygger, tester og publiserer hele nettsiden til GitHub Pages.
-# Hide and Seek bygges alltid fra hide-and-seek-src (bygget ligger ikke i git). Testene (enhetstester,
-# simulerte runder og klikk-tester som iPhone og Android) kjøres bare når noe i hide-and-seek-src er endret.
-# The Hollow Bell bygges på samme måte fra hollow-bell-src til hollow-bell/, og testene kjøres bare når
-# noe i hollow-bell-src er endret.
+# Hide and Seek bygges alltid fra jetlag/hide-and-seek-src (bygget ligger ikke i git). Testene (enhetstester,
+# simulerte runder og klikk-tester som iPhone og Android) kjøres bare når noe i jetlag/hide-and-seek-src er endret.
+# The Hollow Bell bygges på samme måte fra spill/hollow-bell-src til spill/hollow-bell/, og testene kjøres bare når
+# noe i spill/hollow-bell-src er endret.
 # Resten av nettsiden publiseres som den ligger.
 name: Bygg, test og publiser
 
@@ -29,7 +29,7 @@ jobs:
     timeout-minutes: 30
     defaults:
       run:
-        working-directory: hide-and-seek-src
+        working-directory: jetlag/hide-and-seek-src
     steps:
       - uses: actions/checkout@v4
         with:
@@ -51,12 +51,12 @@ jobs:
             exit 0
           fi
           CHANGED=$(git diff --name-only "$FROM" HEAD)
-          if echo "$CHANGED" | grep -q '^hide-and-seek-src/'; then
+          if echo "$CHANGED" | grep -q '^jetlag/hide-and-seek-src/'; then
             echo "Hide and Seek er endret: kjører testene."; echo "hs=true" >> "$GITHUB_OUTPUT"
           else
             echo "Hide and Seek er ikke endret: hopper over testene."; echo "hs=false" >> "$GITHUB_OUTPUT"
           fi
-          if echo "$CHANGED" | grep -q '^hollow-bell-src/'; then
+          if echo "$CHANGED" | grep -q '^spill/hollow-bell-src/'; then
             echo "The Hollow Bell er endret: kjører testene."; echo "hb=true" >> "$GITHUB_OUTPUT"
           else
             echo "The Hollow Bell er ikke endret: hopper over testene."; echo "hb=false" >> "$GITHUB_OUTPUT"
@@ -67,8 +67,8 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: |
-            hide-and-seek-src/package-lock.json
-            hollow-bell-src/package-lock.json
+            jetlag/hide-and-seek-src/package-lock.json
+            spill/hollow-bell-src/package-lock.json
 
       # Firebase-emulatoren (for databasereglene, delte oppsett og mobilkontrollen i The Hollow Bell) trenger Java.
       - uses: actions/setup-java@v4
@@ -87,7 +87,7 @@ jobs:
       - name: Bygg Hide and Seek
         run: npm run build
         env:
-          # Firebase-nøklene ligger som hemmeligheter i repoet, ikke i koden (se hide-and-seek-src/.env.example).
+          # Firebase-nøklene ligger som hemmeligheter i repoet, ikke i koden (se jetlag/hide-and-seek-src/.env.example).
           VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
           VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
 
@@ -112,16 +112,16 @@ jobs:
           CI: true
 
       - name: Installer The Hollow Bell
-        working-directory: hollow-bell-src
+        working-directory: spill/hollow-bell-src
         run: npm ci
 
       - name: "The Hollow Bell: historiene og enhetstester"
         if: steps.changes.outputs.hb == 'true'
-        working-directory: hollow-bell-src
+        working-directory: spill/hollow-bell-src
         run: npm run validate && npm test
 
       - name: Bygg The Hollow Bell
-        working-directory: hollow-bell-src
+        working-directory: spill/hollow-bell-src
         run: npm run build
         env:
           # Samme Firebase-prosjekt og hemmeligheter som Hide and Seek (mobilkontrollen, mappen hollowbell/).
@@ -130,17 +130,17 @@ jobs:
 
       - name: "The Hollow Bell: nettleser for klikk-testene"
         if: steps.changes.outputs.hb == 'true'
-        working-directory: hollow-bell-src
+        working-directory: spill/hollow-bell-src
         run: npx playwright install --with-deps chromium
 
       - name: "The Hollow Bell: spill gjennom i nettleseren"
         if: steps.changes.outputs.hb == 'true'
-        working-directory: hollow-bell-src
+        working-directory: spill/hollow-bell-src
         run: npm run e2e
 
       - name: "The Hollow Bell: mobilkontrollen, mot Firebase-emulatoren"
         if: steps.changes.outputs.hb == 'true'
-        working-directory: hollow-bell-src
+        working-directory: spill/hollow-bell-src
         run: npm run e2e:remote
 
       - name: Forsiden stemmer med homepage/pages.json
@@ -151,19 +151,24 @@ jobs:
         working-directory: .
         run: |
           mkdir _site
-          rsync -a --exclude '.git' --exclude '.github' --exclude '.claude' --exclude 'hide-and-seek-src' --exclude 'hollow-bell-src' --exclude 'homepage' --exclude '_site' --exclude '.DS_Store' ./ _site/
+          rsync -a --exclude '.git' --exclude '.github' --exclude '.claude' --exclude 'hide-and-seek-src' --exclude 'hollow-bell-src' --exclude 'homepage' --exclude 'spill/firebase' --exclude 'PLAN.md' --exclude '_site' --exclude '.DS_Store' ./ _site/
           # Uten Jekyll: filer som begynner med understrek (f.eks. assets/_gameId_-*.js) publiseres også.
           touch _site/.nojekyll
+
+      - name: Videresendinger fra de gamle adressene
+        working-directory: .
+        run: node homepage/redirects.mjs _site
 
       - name: Firebase-nøkkelen inn i Rangeringshatten
         working-directory: .
         env:
-          # Samme hemmeligheter som Hide and Seek. Rangeringshatten bruker samme database, i mappen rangeringshatten/.
+          # Samme Firebase-prosjekt og hemmeligheter som Hide and Seek, i mappen rangeringshatten/.
           KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
           APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
         run: |
-          sed -i "s|__FIREBASE_API_KEY__|$KEY|; s|__FIREBASE_APP_ID__|$APP_ID|" _site/rangeringshatten/firebase-config.js
-          grep -q "__FIREBASE_API_KEY__" _site/rangeringshatten/firebase-config.js && { echo "Mangler Firebase-nøkkelen"; exit 1; } || true
+          if [ -z "$KEY" ] || [ -z "$APP_ID" ]; then echo "Mangler Firebase-nøklene"; exit 1; fi
+          sed -i "s|__FIREBASE_API_KEY__|$KEY|; s|__FIREBASE_APP_ID__|$APP_ID|" _site/spill/rangeringshatten/firebase-config.js
+          grep -q "__FIREBASE_API_KEY__" _site/spill/rangeringshatten/firebase-config.js && { echo "Mangler Firebase-nøkkelen"; exit 1; } || true
 
       - uses: actions/upload-pages-artifact@v3
         with:
