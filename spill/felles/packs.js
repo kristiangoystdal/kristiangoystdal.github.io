@@ -24,7 +24,8 @@ export const GAMES = [
   { id: 'auksjon', mappe: '20-dollar-draften', navn: '20 $-draften', hjelp: 'By på tingene. Dere har 20 $ hver.', tur: 'auksjon' },
   { id: 'topp', mappe: 'topp-fem', navn: 'Topp fem', hjelp: 'Skriv fem ting. Hvor mange er like?', motor: 'liste' },
   { id: 'kart', mappe: 'kartet', navn: 'Kartet', hjelp: 'Plasser seks ting på to akser.', motor: 'kart' },
-  { id: 'forsvarer', mappe: 'forsvareren', navn: 'Forsvareren', hjelp: 'Forsvar en tilfeldig side i 30 sekunder.', valg: ['Overbevist', 'Ikke overbevist'], duell: true }
+  { id: 'forsvarer', mappe: 'forsvareren', navn: 'Forsvareren', hjelp: 'Forsvar en tilfeldig side i 30 sekunder.', valg: ['Overbevist', 'Ikke overbevist'], duell: true },
+  { id: 'egen', mappe: 'egen', navn: 'Egen modus', hjelp: 'Dere skriver oppgavene selv, i hemmelighet.', egen: true }
 ];
 
 // Rangeringer: tekst, øverst, nederst og nøyaktig åtte ting. I Skjult tema er teksten det hemmelige temaet.

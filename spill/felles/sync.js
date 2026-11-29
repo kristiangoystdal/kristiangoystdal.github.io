@@ -97,3 +97,21 @@ export const clearAnswers = (code) => withTimeout(remove(room(code, 'answers')))
 export const freeSeat = (code, seat) => withTimeout(remove(room(code, 'players', seat)));
 export const freeHost = (code) => withTimeout(set(room(code, 'host'), ''));
 export const deleteRoom = (code) => withTimeout(remove(room(code)));
+
+/* ---------- Brukte oppgaver, 👍/👎, egen modus og pakker ---------- */
+export const writeUsed = (code, spill, list) => withTimeout(set(room(code, 'brukt', spill), JSON.stringify(list)));
+export const writeBlocked = (code, spill, list) => withTimeout(set(room(code, 'sperret', spill), JSON.stringify(list)));
+export const clearUsed = (code) => withTimeout(remove(room(code, 'brukt')));
+export const vote = (code, id, seat, v) => withTimeout(set(room(code, 'vurdert', id, seat), v));
+// Egne oppgaver ligger utenfor rommet, så bare forfatteren og TV-en kan lese dem.
+const own = (code, ...path) => ref(db, ['egne', code, ...path].join('/'));
+export const writeOwn = (code, seat, text) => withTimeout(set(own(code, seat), text));
+export const readOwn = async (code, seat) => (await withTimeout(get(own(code, seat)))).val();
+export const watchOwn = (code, cb) => onValue(own(code), (s) => cb(s.val() || {}), () => cb({}));
+export const writePot = (code, pott) => withTimeout(set(own(code, 'pott'), JSON.stringify(pott)));
+export const clearOwn = (code) => withTimeout(remove(own(code)));
+export const freeOwn = (code, seat) => withTimeout(remove(own(code, seat)));
+const pack = (kode) => ref(db, 'pakker/' + kode);
+export const readPack = async (kode) => (await withTimeout(get(pack(kode)))).val();
+/** Lagrer en ny pakke. En pakke kan ikke endres. false om koden er tatt. */
+export const createPack = (kode, navn, innhold) => tryWrite(set(pack(kode), { navn, laget: serverTimestamp(), innhold: JSON.stringify(innhold) }));
