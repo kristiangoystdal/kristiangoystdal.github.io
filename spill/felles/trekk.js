@@ -8,20 +8,21 @@ import { TASKS } from './packs.js';
 import { MALER } from './maler.js';
 
 /** Spillene som har en pakkefil i pakker/<spill>.json. */
-export const PAKKER = ['flagg', 'vurdert', 'dom', 'teller', 'men', 'hvem', 'enig', 'pris', 'topp', 'forsvarer'];
+export const PAKKER = ['flagg', 'vurdert', 'dom', 'teller', 'men', 'hvem', 'enig', 'pris', 'topp', 'forsvarer', 'kjenner', 'tegning', 'midt'];
 /** Spillene som trekker ting fra de store listene i pakker/lister.json, og hvor mange ting en runde har. */
 export const LISTER = { ranking: 8, blind: 8, skjult: 8, bort: 4, bytt: 3, oy: 8, hundre: 4, auksjon: 16, kart: 6 };
 /** Filen innholdet ligger i, eller null. */
 export const pakkeNavn = (spill) => (LISTER[spill] ? 'lister' : PAKKER.includes(spill) ? spill : null);
 const innebygd = (id, spill, type, innhold) => ({ id, spill, type, innhold, kilde: 'innebygd' });
 export const fraTask = ({ id, spill, ...innhold }) => innebygd(id, spill, 'tekst', innhold);
-/** En rad er en tekst, eller { par: tekst } når den er laget for et par. Id-en følger plassen i filen. */
-export const fraPakke = (spill, rader) => rader.map((r, i) => ({ ...innebygd(`${spill}~p${i + 1}`, spill, spill === 'vurdert' ? 'liste' : 'tekst', { tekst: r.par || r }), ...(r.par ? { par: true } : {}) }));
+/** En rad er en tekst, en liste med teksten og valgene, eller { par: raden } når den er laget for et par. Id-en følger plassen i filen. */
+const innhold = (r) => (Array.isArray(r) ? { tekst: r[0], items: r.slice(1) } : { tekst: r });
+export const fraPakke = (spill, rader) => rader.map((r, i) => ({ ...innebygd(`${spill}~p${i + 1}`, spill, spill === 'vurdert' ? 'liste' : 'tekst', innhold(r.par || r)), ...(r.par ? { par: true } : {}) }));
 /** Alle kombinasjoner av deler som har et felles merke. */
 export function fraMal(spill) {
   const out = [];
   for (const m of MALER[spill] || []) m.a.forEach(([a, ...ma], i) => m.b.forEach(([b, ...mb], j) => {
-    if (ma.some((x) => mb.includes(x))) out.push(innebygd(`${spill}~${m.id}~${i + 1}~${j + 1}`, spill, 'mal', { tekst: m.tekst(a, b) }));
+    if (ma.some((x) => mb.includes(x))) out.push(innebygd(`${spill}~${m.id}~${i + 1}~${j + 1}`, spill, 'mal', m.items ? { tekst: m.tekst(a, b), items: [a, b] } : { tekst: m.tekst(a, b) }));
   }));
   return out;
 }

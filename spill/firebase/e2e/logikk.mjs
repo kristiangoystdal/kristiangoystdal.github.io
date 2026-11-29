@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from '../../felles/turn.js';
+import * as H from '../../felles/hjerne.js';
+import * as M from '../../felles/midt.js';
+import * as D from '../../felles/tegn.js';
 import { GAMES, TASKS } from '../../felles/packs.js';
 import * as F from '../../felles/forms.js';
 import * as P from '../../felles/pakker.mjs';
@@ -60,12 +63,13 @@ test('en som går, stopper ikke de andre', () => {
 });
 test('innholdet: unike id-er og riktig antall ting', () => {
   assert.equal(new Set(TASKS.map((t) => t.id)).size, TASKS.length);
-  const need = { bort: 4, bytt: 3, oy: 8, hundre: 4, blind: 8, skjult: 8, ranking: 8, auksjon: 16, kart: 6 };
+  const need = { bort: 4, bytt: 3, oy: 8, hundre: 4, blind: 8, skjult: 8, ranking: 8, auksjon: 16, kart: 6, kjenner: 4, midt: 2 };
   for (const t of TASKS) {
     assert(GAMES.some((g) => g.id === t.spill), t.spill);
     if (need[t.spill]) { assert.equal(t.items.length, need[t.spill], t.tekst); assert.equal(new Set(t.items).size, t.items.length, t.tekst); }
   }
-  for (const g of GAMES.filter((x) => !x.egen)) assert(TASKS.some((t) => t.spill === g.id), g.id);
+  // Samme hjerne har bare maler.
+  for (const g of GAMES.filter((x) => !x.egen && !x.hjerne)) assert(TASKS.some((t) => t.spill === g.id), g.id);
 });
 test('topp fem: like svar uansett store bokstaver, og sammenslåtte svar teller', () => {
   const r = F.matchLists({ a: ['Pizza', 'Taco', 'Is', 'Sushi', 'Ost'], b: ['pizza!', 'Iskrem', 'Suppe', 'Grøt', 'Fisk'] }, []);
@@ -78,4 +82,40 @@ test('ekstrapakkene følger formatet, og samme pakke legges ikke til to ganger',
   const a = P.merge(EKSTRA, { flagg: ['Helt ny og unik oppgave 123', 'Helt ny og unik oppgave 123', 'x'], bort: [['T', 'a', 'a', 'b', 'c']], tull: ['x'] });
   assert.equal(a.log.nye, 1); assert.equal(a.log.finnes, 1); assert.equal(a.log.feil.length, 3);
   assert.equal(P.merge(EKSTRA, EKSTRA).log.nye, 0);
+});
+
+test('kjenner du meg: alle gjetter på den neste, og den som har gått, teller ikke', () => {
+  assert.equal(F.gjetterPa(['a', 'b'], 'a'), 'b'); assert.equal(F.gjetterPa(['a', 'b'], 'b'), 'a'); assert.equal(F.gjetterPa(['a', 'b', 'c'], 'c'), 'a');
+  assert.deepEqual(F.treff({ a: { own: 1, guess: 2, om: 'b' }, b: { own: 2, guess: 0, om: 'a' }, c: { own: 0, guess: 0, om: 'd' } }), { a: true, b: false, c: null });
+  const t = { items: ['1', '2', '3', '4'] };
+  assert(F.read('kjenner', '{"own":0,"guess":3,"om":"b"}', t)); assert.equal(F.read('kjenner', '{"own":0,"guess":4,"om":"b"}', t), null); assert.equal(F.read('kjenner', '{"own":0,"guess":1,"om":"x"}', t), null); assert.equal(F.read('kjenner', '{"own":null,"guess":1,"om":"b"}', t), null);
+});
+test('samme hjerne: likt ord vinner, ordene blir de neste, og brukte ord avvises', () => {
+  let h = H.ny(['Fjell', 'Kaffe']);
+  assert.equal(H.les('{"s":1,"t":"Hytte"}', h), 'Hytte'); assert.equal(H.les('{"s":2,"t":"Hytte"}', h), null); assert.equal(H.les('{"s":1,"t":" kaffe! "}', h), null); assert.equal(H.les('tull', h), null); assert.equal(H.les('null', h), null);
+  h = H.neste(h, { a: 'Hytte', b: 'Termos' }); assert.deepEqual(h.ord, ['Hytte', 'Termos']); assert.equal(h.steg, 2); assert(!h.ferdig); assert.equal(H.feil('hytte', h), 'brukt'); assert.equal(H.feil('x'.repeat(21), h), 'lang');
+  const v = H.neste(h, { a: 'Tur', b: 'tur!' }); assert(v.klart && v.ferdig); assert.equal(v.fasit, 'Tur');
+  assert(H.godkjenn(h).klart); assert(!H.godkjenn(H.ny(['A1', 'B1'])).klart);
+  let g = H.ny(['Is', 'Tog']); for (let i = 0; i < H.MAKS; i++) g = H.neste(g, { a: 'a' + i, b: 'b' + i }); assert(g.ferdig && !g.klart); assert.equal(g.historie.length, H.MAKS); assert(H.godkjenn(g).klart);
+  assert(H.neste(H.ny(['Is', 'Tog']), { a: 'x', b: 'x', c: 'y' }).klart); assert(!H.neste(H.ny(['Is', 'Tog']), { a: 'x', b: 'x', c: 'y', d: 'z' }).klart);
+  assert.deepEqual(H.neste(H.ny(['Is', 'Tog']), { a: 'z', b: 'x', c: 'y', d: 'x' }).ord, ['x', 'z']);
+});
+test('halv tegning: grupper på to og tre, og bare gyldige streker', () => {
+  for (let n = 2; n <= 8; n++) { const p = 'abcdefgh'.slice(0, n).split(''), g = D.grupper(p); assert.deepEqual(g.flat().sort(), p); assert(g.every((x) => x.length === 2 || x.length === 3)); for (const s of p) assert(D.del(g, s).navn); }
+  assert.equal(D.del([['a', 'b']], 'c'), null);
+  const ok = D.skriv(4, [[0, 10, 10, 20, 20]], true); assert.deepEqual(D.les(ok, 4), { ferdig: true, streker: [[0, 10, 10, 20, 20]] }); assert.equal(D.les(ok, 5), null);
+  for (const s of [[[0, 10]], [[9, 1, 1]], [[0, 1, 999]], [[0, '1', 1]], [[0, 1.5, 1]], ['x'], [[0, 1, 2, 3]]]) assert.equal(D.les(D.skriv(4, s, true), 4), null, JSON.stringify(s));
+  assert.match(D.bane([0, 1, 2, 3, 4]), /^M1 2L3 4$/); assert.match(D.bane([0, 1, 2]), /^M1 2h/);
+});
+test('midt imellom: én gir hint uten tall, de andre gjetter, og rollen går på omgang', () => {
+  for (let i = 0; i < 300; i++) { const v = M.ny('a').mal.a; assert(v >= 5 && v <= 95); }
+  assert.equal(M.nesteGiver(['a', 'b'], null), 'a'); assert.equal(M.nesteGiver(['a', 'b'], 'a'), 'b'); assert.equal(M.nesteGiver(['a', 'b'], 'b'), 'a'); assert.equal(M.nesteGiver(['a', 'd'], 'c'), 'd');
+  for (const [t, f] of [['', 'tom'], ['!!', 'tom'], ['Rundt 20', 'tall'], ['x'.repeat(31), 'lang'], ['Kakao', null]]) assert.equal(M.feil(t), f);
+  let m = { ...M.ny('b'), mal: { b: 80 } };
+  assert.deepEqual(M.svarer(m, ['a', 'b', 'c']), ['b']); assert.equal(M.les('{"s":"hint","t":"Kakao"}', m, 'b'), 'Kakao'); assert.equal(M.les('{"s":"hint","t":"Kakao"}', m, 'a'), null); assert.equal(M.les('tull', m, 'b'), null);
+  m = M.neste(m, { b: 'Sol' });
+  assert.deepEqual(M.svarer(m, ['a', 'b', 'c']), ['a', 'c']); assert.deepEqual(M.les('{"s":"gjett","v":{"b":70,"a":1}}', m, 'a'), { b: 70 });
+  for (const v of ['{}', '{"b":101}', '{"b":"5"}', 'null']) assert.equal(M.les(`{"s":"gjett","v":${v}}`, m, 'a'), null);
+  assert.equal(M.les('{"s":"gjett","v":{"b":80}}', m, 'b'), null);
+  m = M.neste(m, { a: { b: 70 }, c: { b: 80 } }); const f = M.fasit(m); assert.equal(f.rader.length, 1); assert.equal(f.pct, 90); assert.equal(M.fasit({ ...m, gjett: {} }).pct, 0);
 });

@@ -58,7 +58,7 @@ test('store lister: alle kategoriene er innom før en kommer igjen, og 👎 sper
   assert.equal(T.trekk(pool.slice(0, 1), [], [`${pool[0].id}~abc~0`], rand), null);
 });
 test('oppgavene for par er bare med når de skal', () => {
-  for (const g of GAMES.filter((x) => !x.egen)) {
+  for (const g of GAMES.filter((x) => !x.egen && !x.hjerne)) {
     const alle = T.utvalg(g.id, pakke(g.id)), uten = T.utvalg(g.id, pakke(g.id), false);
     assert(alle.filter((t) => t.par).length >= 4, g.id); assert(!uten.some((t) => t.par)); assert.equal(uten.length, alle.filter((t) => !t.par).length);
   }

@@ -318,6 +318,17 @@ describe('uendelige runder og egen modus', () => {
       await assertFails(set(ref(mac(), `${U}/${k}/men`), 'x'.repeat(40000)))
     }
   })
+  it('tegninger skrives bare fra egen plass, og TV-en rydder', async () => {
+    await seed()
+    await assertSucceeds(set(ref(ada(), `${U}/tegninger/a`), '{"r":1,"f":0,"s":[]}'))
+    await assertFails(set(ref(ada(), `${U}/tegninger/b`), '{}'))
+    await assertFails(set(ref(cy(), `${U}/tegninger/a`), '{}'))
+    await assertFails(set(ref(cy(), `${U}/tegninger/c`), '{}'))
+    await assertFails(set(ref(ada(), `${U}/tegninger/a`), 'x'.repeat(8000)))
+    await assertFails(set(ref(ada(), `${U}/tegninger/a`), { x: 1 }))
+    await assertFails(remove(ref(bo(), `${U}/tegninger`)))
+    await assertSucceeds(remove(ref(mac(), `${U}/tegninger`)))
+  })
   it('👍 og 👎 skrives bare fra egen plass', async () => {
     await seed()
     await assertSucceeds(set(ref(ada(), `${U}/vurdert/men~m1~2~3/a`), '-1'))

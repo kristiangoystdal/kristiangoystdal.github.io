@@ -94,6 +94,9 @@ export const watchRoom = (code, cb) => onValue(room(code), (snap) => cb(snap.val
 export const writeState = (code, state) => withTimeout(set(room(code, 'state'), JSON.stringify(state)));
 export const writeAnswer = (code, round, seat, value) => withTimeout(set(room(code, 'answers', 'r' + round, seat), String(value)));
 export const clearAnswers = (code) => withTimeout(remove(room(code, 'answers')));
+// Halv tegning: tegningene er større enn et svar, og ligger for seg selv.
+export const writeDrawing = (code, seat, text) => withTimeout(set(room(code, 'tegninger', seat), text));
+export const clearDrawings = (code) => withTimeout(remove(room(code, 'tegninger')));
 export const freeSeat = (code, seat) => withTimeout(remove(room(code, 'players', seat)));
 export const freeHost = (code) => withTimeout(set(room(code, 'host'), ''));
 export const deleteRoom = (code) => withTimeout(remove(room(code)));

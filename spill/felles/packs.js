@@ -25,6 +25,10 @@ export const GAMES = [
   { id: 'topp', mappe: 'topp-fem', navn: 'Topp fem', hjelp: 'Skriv fem ting. Hvor mange er like?', motor: 'liste' },
   { id: 'kart', mappe: 'kartet', navn: 'Kartet', hjelp: 'Plasser seks ting på to akser.', motor: 'kart' },
   { id: 'forsvarer', mappe: 'forsvareren', navn: 'Forsvareren', hjelp: 'Forsvar en tilfeldig side i 30 sekunder.', valg: ['Overbevist', 'Ikke overbevist'], duell: true },
+  { id: 'kjenner', mappe: 'kjenner-du-meg', navn: 'Kjenner du meg?', hjelp: 'Svar for deg selv, og gjett hva den andre svarer.', motor: 'kjenner' },
+  { id: 'hjerne', mappe: 'samme-hjerne', navn: 'Samme hjerne', hjelp: 'Skriv ordet som binder to ord sammen, til dere skriver det samme.', hjerne: true },
+  { id: 'tegning', mappe: 'halv-tegning', navn: 'Halv tegning', hjelp: 'Tegn hver deres del av samme figur uten å se den andres.', motor: 'tegn' },
+  { id: 'midt', mappe: 'midt-imellom', navn: 'Midt imellom', hjelp: 'Én ser et hemmelig punkt og skriver et hint. De andre gjetter.', midt: true },
   { id: 'egen', mappe: 'egen', navn: 'Egen modus', hjelp: 'Dere skriver oppgavene selv, i hemmelighet.', egen: true }
 ];
 
@@ -37,7 +41,8 @@ const list = (spill, tekster) => tekster.map((tekst, i) => ({ id: `${spill}${i +
 
 /** Formatet i ekstra.js: 1 er én tekst, ellers antall tekster først (tittel, øverst/nederst, akser) og antall ting. */
 export const FORMAT = {
-  ...Object.fromEntries(['flagg', 'vurdert', 'dom', 'teller', 'men', 'hvem', 'enig', 'pris', 'topp', 'forsvarer'].map((g) => [g, 1])),
+  ...Object.fromEntries(['flagg', 'vurdert', 'dom', 'teller', 'men', 'hvem', 'enig', 'pris', 'topp', 'forsvarer', 'tegning'].map((g) => [g, 1])),
+  kjenner: { head: 1, items: 4 }, midt: { head: 1, items: 2 },
   bort: { head: 1, items: 4 }, bytt: { head: 1, items: 3 }, oy: { head: 1, items: 8 }, hundre: { head: 1, items: 4 }, auksjon: { head: 1, items: 16 },
   ranking: { head: 3, items: 8 }, blind: { head: 3, items: 8 }, skjult: { head: 3, items: 8 }, kart: { head: 5, items: 6 }
 };
@@ -54,6 +59,32 @@ function extra() {
 }
 
 export const TASKS = [
+  ...sets('kjenner', [
+    ['Hva gjør du helst på en regnværsdag?', 'Ser film', 'Baker', 'Går tur likevel', 'Sover'],
+    ['Hva irriterer deg mest?', 'Kø', 'Smatting', 'Folk som er sene', 'Rot'],
+    ['Hva ville du brukt en uventet tusenlapp på?', 'Mat', 'Klær', 'Opplevelse', 'Sparekonto'],
+    ['Hvilken årstid er din?', 'Vår', 'Sommer', 'Høst', 'Vinter'],
+    ['Hva er du mest redd for?', 'Høyder', 'Edderkopper', 'Mørket', 'Å tale foran folk'],
+    ['Hva slags ferie vil du helst ha?', 'Strand', 'Storby', 'Fjell', 'Hjemme'],
+    ['Hva ville du tatt med på en øde øy?', 'Bok', 'Kniv', 'Gitar', 'Hengekøye'],
+    ['Når på dagen er du best?', 'Tidlig morgen', 'Formiddag', 'Kveld', 'Midt på natta'],
+    ['Hva gjør du når du er sur?', 'Blir stille', 'Sier fra', 'Går tur', 'Spiser'],
+    ['Hva ville du helst vært kjent for?', 'Humor', 'Klokskap', 'Mot', 'Snillhet']
+  ]),
+  ...sets('midt', [
+    ['Fra iskaldt til glovarmt', 'Iskaldt', 'Glovarmt'],
+    ['Fra kjedelig jobb til drømmejobb', 'Kjedelig jobb', 'Drømmejobb'],
+    ['Fra dårlig date til perfekt date', 'Dårlig date', 'Perfekt date'],
+    ['Fra skikkelig skummelt til skikkelig koselig', 'Skikkelig skummelt', 'Skikkelig koselig'],
+    ['Fra ubrukelig oppfinnelse til genial oppfinnelse', 'Ubrukelig oppfinnelse', 'Genial oppfinnelse'],
+    ['Fra overvurdert til undervurdert', 'Overvurdert', 'Undervurdert'],
+    ['Fra umulig å like til umulig å mislike', 'Umulig å like', 'Umulig å mislike'],
+    ['Fra billig moro til dyr moro', 'Billig moro', 'Dyr moro']
+  ]),
+  ...list('tegning', [
+    'En pirat hos tannlegen', 'En drage på ferie', 'En robot i bryllup', 'En ku på månen', 'En superhelt i pysjamas',
+    'Et troll på kontoret', 'En pingvin på stranda', 'En sjørøverkatt', 'En konge på sparkesykkel', 'Et spøkelse på trening'
+  ]),
   ...list('flagg', [
     'Svarer alltid på meldinger innen ett minutt',
     'Har aldri sett en eneste sesong av en serie ferdig',

@@ -20,6 +20,8 @@ export function read(motor, raw, task) {
     case 'oy': return Array.isArray(v) && v.length === PICKS && v.every((x) => int(x, 0, task.items.length - 1)) && distinct(v) ? v : null;
     case 'hundre': return Array.isArray(v) && v.length === task.items.length && v.every((x) => int(x, 0, 100) && x % STEP === 0) && v.reduce((t, x) => t + x, 0) === 100 ? v : null;
     case 'liste': return Array.isArray(v) && v.length === LIST && v.every((x) => typeof x === 'string' && x.trim() && x.length <= 30) ? v.map((x) => x.trim()) : null;
+    // Eget svar, og gjetningen på svaret til plassen om.
+    case 'kjenner': return int(v.own, 0, task.items.length - 1) && int(v.guess, 0, task.items.length - 1) && /^[a-h]$/.test(v.om) ? { own: v.own, guess: v.guess, om: v.om } : null;
     // [x, y] for hver ting, 0–100
     case 'kart': return Array.isArray(v) && v.length === task.items.length && v.every((p) => Array.isArray(p) && p.length === 2 && int(p[0], 0, 100) && int(p[1], 0, 100)) ? v : null;
     default: return null;
@@ -41,6 +43,10 @@ export function similarity(motor, a, b) {
     default: return 0;
   }
 }
+/** Kjenner du meg?: hvem du gjetter på. Alle gjetter på den neste i rekken, så med to gjetter dere på hverandre. */
+export const gjetterPa = (plasser, plass) => plasser[(plasser.indexOf(plass) + 1) % plasser.length];
+/** Hvem som gjettet riktig: { plass: true, false eller null når den det gjaldt, har gått }. */
+export const treff = (svar) => Object.fromEntries(Object.entries(svar).map(([s, v]) => [s, svar[v.om] ? svar[v.om].own === v.guess : null]));
 /** Poeng for å gjette tallet (snittet når det er flere): 3 for blink, 2 for én unna, 1 for to unna. */
 export const guessPoints = (guess, real) => Math.max(0, 3 - Math.round(Math.abs(guess - real)));
 /** Snittet av fn for alle par. */

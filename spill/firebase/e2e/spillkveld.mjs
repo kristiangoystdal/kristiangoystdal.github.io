@@ -316,6 +316,61 @@ try {
   assert(JSON.parse((await admin(`spillkveld/${code}/sperret`)).ranking).includes(t.id));
   await stopAll(p1);
   step('store lister: trekk, omlasting og 👎');
+  // Kjenner du meg?
+  const svar = async (p, own, guess) => { for (const [f, n] of [['own', own], ['guess', guess]]) await p.locator(`[data-field=${f}] button`).nth(n).click(); await p.getByRole('button', { name: 'Send svaret' }).click(); };
+  await enter('kjenner');
+  await p1.getByText('Hva svarer Bo?').waitFor(); await p2.getByText('Hva svarer Ada?').waitFor();
+  await shot(p1, 'mobil-kjenner');
+  await svar(p1, 0, 2); await p1.reload(); await p1.getByText('Venter på Bo').waitFor(); await tv.reload(); await tv.locator('.side-a .says').filter({ hasText: 'Klar' }).waitFor();
+  await svar(p2, 2, 3);
+  await tv.locator('.verdict b').filter({ hasText: '50 % treff' }).waitFor(); await tv.getByText('Ada gjettet riktig.').waitFor();
+  assert.equal(await tv.getByText('Riktig!').count(), 1); await shot(tv, 'kjenner'); await stopAll(p1);
+  step('Kjenner du meg?: treff, poeng og omlasting');
+  // Samme hjerne
+  const ord = async (p, t) => { await p.locator('.word input').fill(t); await p.getByRole('button', { name: 'Send ordet' }).click(); };
+  await enter('hjerne');
+  const start2 = await tv.locator('.pair span').allInnerTexts();
+  await p1.locator('.word input').fill(start2[0].toUpperCase()); await p1.getByText('Ordet er brukt').waitFor(); assert(await p1.getByRole('button', { name: 'Send ordet' }).isDisabled());
+  await ord(p1, '<b>hei</b>'); await p1.getByText('Venter på Bo').waitFor(); assert(!(await tv.locator('body').innerText()).includes('hei'));
+  await p1.reload(); await p1.getByText('Venter på Bo').waitFor(); await ord(p2, 'Testord');
+  await tv.locator('.pair span').filter({ hasText: 'Testord' }).waitFor(); assert.deepEqual(await tv.locator('.pair span').allInnerTexts(), ['<b>hei</b>', 'Testord']);
+  await shot(tv, 'hjerne'); await shot(p1, 'mobil-hjerne'); await tv.reload(); await tv.getByText('Forsøk 2 av 8').waitFor();
+  await ord(p1, 'Bølge'); await ord(p2, 'bølge'); await tv.locator('.verdict').filter({ hasText: '«Bølge» på 2 forsøk' }).waitFor(); await tv.locator('.host.agree').waitFor(); await shot(tv, 'hjerne-ferdig');
+  await stopAll(p1); await enter('hjerne');
+  for (let i = 1; i <= 8; i++) { await tv.getByText(`Forsøk ${i} av 8`).waitFor(); await ord(p1, 'en' + i); await ord(p2, 'to' + i); }
+  await tv.getByText('Ikke samme hjerne i dag').waitFor(); await p2.getByRole('button', { name: 'Vi mente det samme sist' }).click(); await tv.getByText('Samme hjerne!').waitFor();
+  assert.equal(JSON.parse((await admin(`spillkveld/${code}`)).state).stats.hjerne.n, 2); assert.equal(JSON.parse((await admin(`spillkveld/${code}`)).state).stats.hjerne.sum, 200);
+  await stopAll(p1);
+  step('Samme hjerne: brukte ord, omlasting, klart, åtte forsøk og godkjenning');
+  // Halv tegning
+  const tegn = async (p, linjer) => { const b = await p.locator('.pad').boundingBox(); for (const l of linjer) { await p.mouse.move(b.x + l[0][0] * b.width, b.y + l[0][1] * b.height); await p.mouse.down(); for (const q of l.slice(1)) await p.mouse.move(b.x + q[0] * b.width, b.y + q[1] * b.height, { steps: 6 }); await p.mouse.up(); } };
+  await enter('tegning');
+  for (const p of [p1, p2]) await p.locator('.pad').waitFor();
+  await tegn(p1, [[[.4, .95], [.3, .3], [.7, .3], [.6, .95]], [[.45, .5], [.5, .55]]]); await p1.getByRole('button', { name: 'Angre' }).click();
+  await p1.locator('[aria-label="Farge 2"]').click(); await tegn(p1, [[[.5, .5], [.55, .6]]]);
+  await shot(p1, 'mobil-tegning'); assert.equal(await p1.locator('.pad path:not(.mark)').count(), 2);
+  for (let j = 0; j < 50 && JSON.parse((await admin(`spillkveld/${code}/tegninger/a`)) || '{"s":[]}').s.length < 2; j++) await tv.waitForTimeout(100);
+  await p1.reload(); await p1.locator('.pad path:not(.mark)').nth(1).waitFor({ state: 'attached' }); assert.equal(await tv.locator('.figures').count(), 0);
+  await p1.getByRole('button', { name: 'Ferdig', exact: true }).click(); await p1.getByText('Venter på Bo').waitFor();
+  await tegn(p2, [[[.4, .05], [.4, .9]], [[.6, .05], [.6, .9]], [[.2, .5], [.8, .5]]]); await p2.getByRole('button', { name: 'Ferdig', exact: true }).click();
+  await tv.locator('.figures').waitFor(); assert.equal(await tv.locator('.figures path').count(), 5); await shot(tv, 'tegning');
+  await tv.reload(); await tv.locator('.figures path').nth(4).waitFor({ state: 'attached' });
+  await stopAll(p1); await enter('tegning'); await p1.locator('.pad').waitFor(); assert.equal(await p1.locator('.pad path:not(.mark)').count(), 0);
+  await tegn(p1, [[[.2, .2], [.8, .8]]]); // ingen trykker Ferdig: tiden går ut
+  await tv.locator('.figures').waitFor({ timeout: 25000 }); assert.equal(await tv.locator('.figures path').count(), 1); await stopAll(p1);
+  step('Halv tegning: angre, farge, omlasting, figur på TV-en, og tiden ute');
+  // Midt imellom: Ada gir hint først, Bo neste gang
+  await enter('midt');
+  const mal = JSON.parse((await admin(`spillkveld/${code}`)).state).midt.mal.a;
+  await p2.getByText('Ada skriver et hint').waitFor(); assert.equal(await p2.locator('.flag').count(), 0);
+  await p1.locator('.word input').fill('Rundt 20'); await p1.getByText('Tall er ikke lov').waitFor(); assert(await p1.getByRole('button', { name: 'Send hintet' }).isDisabled());
+  await p1.reload(); await p1.locator('.word input').fill('<i>Kakao</i>'); await shot(p1, 'mobil-midt'); await p1.getByRole('button', { name: 'Send hintet' }).click();
+  await tv.getByText('<i>Kakao</i>').waitFor(); assert.equal(await tv.locator('.flag').count(), 0); await tv.reload(); await tv.getByText('Gjett på mobilen').waitFor();
+  await p1.getByText('Nå gjetter Bo').waitFor(); assert.equal(await p1.locator('input[type=range]').count(), 0);
+  await p2.locator('input[type=range]').fill(String(mal > 50 ? mal - 10 : mal + 10)); await shot(p2, 'mobil-midt-gjett'); await p2.getByRole('button', { name: 'Send gjetningen' }).click();
+  await tv.locator('.verdict b').filter({ hasText: '80 % treff' }).waitFor(); assert.equal(await tv.locator('.flag').count(), 1); await shot(tv, 'midt'); await stopAll(p1);
+  await enter('midt'); await p1.getByText('Bo skriver et hint').waitFor(); await p2.locator('.word input').waitFor(); await stopAll(p1);
+  step('Midt imellom: hint uten tall, skjult punkt, omlasting, treff, og rollen går på omgang');
   // TV-en åpner siden til et annet spill: samme rom, rett inn i spillet
   await tv.goto(URL_.replace('?', 'hvem-av-oss/?'));
   await tv.locator('.game-home h1').filter({ hasText: 'Hvem av oss?' }).waitFor();
@@ -435,6 +490,20 @@ try {
   for (const [n, p] of all.entries()) { await p.fill('.price-input', String(1000 * (n + 1))); await p.getByRole('button', { name: 'Send svaret' }).click(); }
   await big.locator('.verdict').filter({ hasText: '3 000 kr mellom høyeste og laveste' }).waitFor(); await bigStop();
   step('fire spillere: flertall, dommere, snittgjetting, poeng, plukk og priser');
+  await bigStart('kjenner');
+  for (const [n, p] of all.entries()) { for (const [f, k] of [['own', n], ['guess', (n + 1) % 4]]) await p.locator(`[data-field=${f}] button`).nth(k).click(); await p.getByRole('button', { name: 'Send svaret' }).click(); }
+  await big.locator('.verdict b').filter({ hasText: '100 % treff' }).waitFor(); await shot(big, 'fire-kjenner'); await bigStop();
+  await bigStart('hjerne');
+  for (const [n, p] of all.entries()) { await p.locator('.word input').fill(n < 3 ? 'Flertall' : 'Alene'); await p.getByRole('button', { name: 'Send ordet' }).click(); }
+  await big.getByText('«Flertall» på 1 forsøk').waitFor(); await shot(big, 'fire-hjerne'); await bigStop();
+  await bigStart('tegning');
+  for (const p of all) { await p.locator('.pad').waitFor(); const b = await p.locator('.pad').boundingBox(); await p.mouse.move(b.x + 80, b.y + 20); await p.mouse.down(); await p.mouse.move(b.x + 200, b.y + 150, { steps: 5 }); await p.mouse.up(); await p.getByRole('button', { name: 'Ferdig', exact: true }).click(); }
+  await big.locator('.figures figure').nth(1).waitFor(); assert.equal(await big.locator('.figures path').count(), 4); await shot(big, 'fire-tegning'); await bigStop();
+  await bigStart('midt');
+  await all[0].locator('.word input').fill('Et hint'); await all[0].getByRole('button', { name: 'Send hintet' }).click();
+  for (const p of all.slice(1)) { await p.locator('input[type=range]').waitFor(); await p.getByRole('button', { name: 'Send gjetningen' }).click(); }
+  await big.locator('.line .guess').nth(2).waitFor(); await shot(big, 'fire-midt'); await bigStop();
+  step('fire spillere: Kjenner du meg?, Samme hjerne, Halv tegning og Midt imellom');
   await bigStart('ranking');
   for (const p of all) { await p.locator('.sort-row').nth(7).waitFor(); await p.getByRole('button', { name: 'Send listen' }).click(); }
   await big.locator('.ends').filter({ hasText: '100 % like' }).waitFor();
