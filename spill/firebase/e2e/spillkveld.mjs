@@ -21,7 +21,8 @@ const server = createServer(async (req, res) => {
 await new Promise((r) => server.once('listening', r));
 const URL_ = `http://127.0.0.1:${server.address().port}/spill/?emu`;
 const shots = process.env.SHOTS;
-const FLAGS = TASKS.filter((x) => x.spill === 'flagg').length;
+/** Leser databasen i emulatoren utenom reglene. */
+const admin = async (path) => (await (await fetch(`http://127.0.0.1:9000/${path}.json?ns=demo-minigames-default-rtdb`, { headers: { Authorization: 'Bearer owner' } })).json());
 
 const browser = await chromium.launch();
 const problems = [];
@@ -47,9 +48,6 @@ const menuTap = async (p, label, sure) => {
   await p.locator('.drawer').waitFor({ state: 'detached' });
 };
 const stopAll = async (p) => { await menuTap(p, 'Til oversikten'); await p.getByText('Du er med', { exact: true }).waitFor(); };
-/** Ut av en avstemning: en gyldig stemme fra alle, og stopp. */
-const stopAllVote = async () => { for (const p of duo) await p.locator('[data-vote=men]').click(); await p0(duo).locator('.choice').first().waitFor(); await stopAll(duo[0]); };
-const p0 = (l) => l[0];
 const score = async (p, t = tv) => { await menuTap(p, 'Vis stillingen'); await t.locator('.score').waitFor(); };
 /** Alle melder seg klare, og stemmer på spillet. */
 const enter = async (g, t = tv, phones = duo) => {
@@ -126,16 +124,14 @@ try {
   await stopAll(p1);
   const seen = new Set();
   await enter('flagg');
-  for (let n = 0; n < FLAGS - 1; n++) {
+  for (let n = 0; n < 12; n++) {
     const t = await tv.locator('.question h1').innerText();
     assert(!seen.has(t), 'gjentatt oppgave'); seen.add(t);
     await menuTap(p1, 'Bytt oppgave');
-    if (n < FLAGS - 2) await tv.waitForFunction((old) => document.querySelector('.question h1')?.innerText !== old, t);
+    await tv.waitForFunction((old) => document.querySelector('.question h1')?.innerText !== old, t);
   }
-  await tv.locator('[data-game=flagg].spent').waitFor();
-  await klar(duo); await p1.locator('[data-vote=men]').waitFor(); assert.equal(await p1.locator('[data-vote=flagg]').count(), 0);
-  await stopAllVote(p1);
-  step('oppgaver gjentas ikke, og spillet sier fra når alle er brukt');
+  await stopAll(p1);
+  step('oppgaver gjentas ikke');
   // Rangering: Blindranking med de tre vriene, og Skjult tema
   const blind = async (p, slots) => {
     for (const n of slots) {
@@ -332,7 +328,7 @@ try {
   await lock(tv); await score(p1);
   await tv.getByText('Dere er enige 1 av 1 ganger').waitFor();
   await stopAll(p1);
-  assert.equal(await tv.locator('[data-game=men]').getAttribute('data-left'), String(TASKS.filter((x) => x.spill === 'men').length - 1));
+  assert.equal(JSON.parse(await admin('spillkveld/1210/brukt/men')).length, 1);
   step('fast rom: stilling og brukte oppgaver huskes etter lukking');
   // Plassene fra før spillene ble delt opp gjelder fortsatt: samme rom, gammel øktnøkkel.
   for (const p of [tv, p1]) { await p.evaluate(() => { const k = 'spill-session-v1'; localStorage.setItem('uenig-session-v1', localStorage.getItem(k)); localStorage.removeItem(k); }); await p.reload(); }

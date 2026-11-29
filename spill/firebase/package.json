@@ -5,7 +5,8 @@
   "scripts": {
     "test:rules": "npx -y firebase-tools@15.34.2 emulators:exec --only database --project demo-minigames 'vitest run'",
     "e2e:rangeringshatten": "npx -y firebase-tools@15.34.2 emulators:exec --only database,auth --project demo-minigames 'node e2e/rangeringshatten.mjs'",
-    "e2e:spillkveld": "node --test e2e/logikk.mjs && npx -y firebase-tools@15.34.2 emulators:exec --only database,auth --project demo-minigames 'node e2e/spillkveld.mjs'"
+    "e2e:egen": "npx -y firebase-tools@15.34.2 emulators:exec --only database,auth --project demo-minigames 'node e2e/egen.mjs'",
+    "e2e:spillkveld": "node --test e2e/logikk.mjs e2e/trekk.mjs && node ../felles/valider.mjs && npx -y firebase-tools@15.34.2 emulators:exec --only database,auth --project demo-minigames 'node e2e/spillkveld.mjs'"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^6.0.0",

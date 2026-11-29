@@ -65,7 +65,7 @@ test('innholdet: unike id-er og riktig antall ting', () => {
     assert(GAMES.some((g) => g.id === t.spill), t.spill);
     if (need[t.spill]) { assert.equal(t.items.length, need[t.spill], t.tekst); assert.equal(new Set(t.items).size, t.items.length, t.tekst); }
   }
-  for (const g of GAMES) assert(TASKS.some((t) => t.spill === g.id), g.id);
+  for (const g of GAMES.filter((x) => !x.egen)) assert(TASKS.some((t) => t.spill === g.id), g.id);
 });
 test('topp fem: like svar uansett store bokstaver, og sammenslåtte svar teller', () => {
   const r = F.matchLists({ a: ['Pizza', 'Taco', 'Is', 'Sushi', 'Ost'], b: ['pizza!', 'Iskrem', 'Suppe', 'Grøt', 'Fisk'] }, []);
