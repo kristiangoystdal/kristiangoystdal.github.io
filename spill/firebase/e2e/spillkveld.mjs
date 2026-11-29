@@ -27,6 +27,7 @@ const problems = [];
 const open = async (w, h, at = '') => {
   const page = await (await browser.newContext({ viewport: { width: w, height: h } })).newPage();
   page.setDefaultTimeout(15000);
+  await page.addInitScript(() => { window.__sfx = []; });
   page.on('pageerror', (e) => problems.push(e.message));
   await page.goto(URL_.replace('?', at + '?'));
   return page;
@@ -80,6 +81,7 @@ try {
   await p1.locator('.ask.tall').waitFor(); await tv.locator('.question .game-name').filter({ hasText: 'Øde øy' }).waitFor();
   await noButtons(tv);
   await stopAll(p1); await p2.getByText('Når alle er klare').waitFor();
+  await menuTap(p1, 'Slå av lyden på TV-en'); await p2.getByRole('button', { name: 'Meny', exact: true }).click(); await p2.getByRole('button', { name: 'Slå på lyden på TV-en' }).waitFor(); await p2.getByRole('button', { name: 'Slå på lyden på TV-en' }).click(); await p2.locator('.drawer').waitFor({ state: 'detached' });
   step('rom med bokstavkode, to spillere');
   await tv.goto(URL_); await tv.locator('.games').waitFor();
   await shot(tv, 'menu');
@@ -101,6 +103,8 @@ try {
     if (i < 2) await shot(tv, same ? 'enige' : 'uenige');
     await stopAll(p1);
   }
+  const heard = new Set(await tv.evaluate(() => window.__sfx.map((x) => x.name)));
+  for (const n of ['start', 'lock', 'agree', 'apart', 'ready', 'vote']) assert(heard.has(n), 'mangler lyden ' + n);
   step('alle seks valgspill, omlasting av TV og mobil midt i en runde');
 
   await enter('forsvarer');

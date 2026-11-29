@@ -59,6 +59,8 @@
     <template v-if="active.length > 1"><div v-for="(p, i) in active" :key="p.seat" class="half" :class="['c-' + p.seat, two ? (i ? 'half-b' : 'half-a') : '']" :style="{ '--i': i }" aria-hidden="true"></div></template>
     <template v-else><div class="half half-a c-a" style="--i: 0" aria-hidden="true"></div><div class="half half-b c-b" style="--i: 1" aria-hidden="true"></div></template>
 
+    <div v-if="(verdict && verdict.agree) || (formVerdict && formVerdict.agree) || st.phase === 'turndone'" class="confetti" :key="'konfetti' + st.round" aria-hidden="true"><i v-for="(k, i) in CONFETTI" :key="i" :class="'c-' + k.c" :style="{ left: k.left + '%', '--d': k.delay + 's', '--r': k.turn + 'deg' }"></i></div>
+
     <!-- Rom og meny -->
     <section v-if="st.phase === 'menu' || st.phase === 'vote'" class="sheet menu">
       <header class="menu-head">
@@ -219,7 +221,7 @@
         <p v-if="st.duel" class="duel-line"><b :class="['ink', 'c-' + st.duel.seat]">{{ nameOf(st.duel.seat) }}</b> er {{ duelSide }}. {{ two ? nameOf(other(st.duel.seat)) + ' dømmer' : 'De andre dømmer' }}.</p>
       </div>
 
-      <div v-if="st.phase === 'argue'" class="clock" role="timer"><small v-if="prepLeft">Gjør deg klar</small><span>{{ prepLeft || secondsLeft }}</span></div>
+      <div v-if="st.phase === 'argue'" class="clock" :class="{ low: !prepLeft && secondsLeft <= 5 }" role="timer"><small v-if="prepLeft">Gjør deg klar</small><span>{{ prepLeft || secondsLeft }}</span></div>
 
       <div v-else-if="!two && st.phase === 'reveal'" class="groups">
         <div v-for="(g, i) in groups" :key="g.id" class="group" :class="{ top: i === 0 && g.who.length > ((groups[1] || { who: [] }).who.length) }">
@@ -250,6 +252,7 @@
       <button v-if="playing" type="button" @click="menuCommand('hopp')">Bytt oppgave</button>
       <button v-if="!['menu', 'vote'].includes(st.phase)" type="button" @click="menuCommand('stopp')">Til oversikten</button>
       <button v-if="!playing && st.phase !== 'score'" type="button" @click="menuCommand('stilling')">Vis stillingen</button>
+      <button type="button" @click="menuCommand('lyd')">{{ st.muted ? 'Slå på lyden på TV-en' : 'Slå av lyden på TV-en' }}</button>
       <button type="button" @click="menuCommand('igjen', true)">{{ confirming === 'igjen' ? 'Trykk igjen' : 'Bruk alle oppgavene på nytt' }}</button>
       <button type="button" @click="menuCommand('nullstill', true)">{{ confirming === 'nullstill' ? 'Trykk igjen' : 'Nullstill stillingen' }}</button>
       <button v-for="p in players.filter((x) => x.seat !== mySeat)" :key="p.seat" type="button" @click="menuCommand('fjern ' + p.seat, true)">{{ confirming === 'fjern ' + p.seat ? 'Trykk igjen' : (locked ? 'Frigjør plassen til ' : 'Fjern ') + p.name }}</button>

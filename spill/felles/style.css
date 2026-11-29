@@ -114,7 +114,7 @@ a.game span { font-size: .92em; }
 
 .score h1 { font-size: clamp(2rem, 4.4vw, 5rem); }
 .score-cols { display: grid; grid-template-columns: 2fr 1fr; gap: 48px; }
-.bars { display: grid; gap: 9px; align-content: start; }
+.bars { display: grid; gap: 5px; align-content: start; }
 .bars li { display: grid; grid-template-columns: 14em 1fr 3.4em; align-items: center; gap: 16px; }
 .bars i { height: 1.1em; border-radius: 4px; background: linear-gradient(90deg, var(--agree) var(--w), #d5d3ee var(--w)); }
 .points { display: grid; gap: 10px; align-content: start; }
@@ -253,6 +253,7 @@ p.slot.taken { justify-content: space-between; }
 p.slot { margin: 0; }
 
 /* TV-en styres ikke: bare status nederst. Menyen ligger på mobilen. */
+.score { gap: 12px; }
 .foot { display: flex; align-items: center; justify-content: center; gap: 24px; min-height: 2.4em; }
 .sheet .foot { margin-top: auto; justify-content: space-between; }
 .round .foot { grid-row: 4; align-self: end; }
@@ -323,5 +324,39 @@ p.slot { margin: 0; }
 .sort-row i { margin-left: auto; width: 20px; height: 10px; border-block: 3px solid currentColor; opacity: .5; }
 @media (min-width: 1101px) { .games { grid-template-columns: repeat(6, 1fr); font-size: .78em; } }
 @media (max-width: 1100px) { .games { grid-template-columns: repeat(2, 1fr); } .score-cols { grid-template-columns: 1fr; } .bars li { grid-template-columns: 9em 1fr 3.4em; } }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+/* ---------- Animasjoner ---------- */
+@keyframes pop { from { transform: scale(.6); opacity: 0; } 70% { transform: scale(1.05); opacity: 1; } }
+@keyframes drop { from { transform: translateY(-40px); opacity: 0; } 70% { transform: translateY(5px); opacity: 1; } }
+@keyframes rise { from { transform: translateY(26px); opacity: 0; } }
+@keyframes flip { from { transform: perspective(700px) rotateX(-90deg); opacity: 0; } }
+@keyframes grow { from { transform: scaleX(0); } }
+@keyframes beat { 50% { transform: scale(1.08); } }
+@keyframes fall { from { transform: translateY(-12vh) rotate(var(--r)); } to { transform: translateY(112vh) rotate(calc(var(--r) + 540deg)); } }
+.seats li, .pips em { animation: pop .35s cubic-bezier(.3, 1.5, .5, 1); }
+.host .question { animation: drop .45s cubic-bezier(.3, 1.4, .5, 1); }
+.host .says:not(.muted), .lot { animation: flip .4s .1s cubic-bezier(.3, 1.4, .5, 1) backwards; }
+.group, .many .side { animation: rise .4s cubic-bezier(.3, 1.3, .5, 1) backwards; }
+.group:nth-child(2), .many .side:nth-child(2) { animation-delay: .08s; }
+.many .side:nth-child(3) { animation-delay: .16s; }
+.many .side:nth-child(n+4) { animation-delay: .24s; }
+.verdict { animation: pop .4s .45s cubic-bezier(.3, 1.5, .5, 1) backwards; }
+.badge { animation: pop .5s .6s cubic-bezier(.3, 1.5, .5, 1) backwards; }
+.picks li, .list li { animation: rise .35s backwards; }
+.picks li:nth-child(2), .list li:nth-child(2) { animation-delay: .06s; }
+.picks li:nth-child(3), .list li:nth-child(3) { animation-delay: .12s; }
+.picks li:nth-child(4), .list li:nth-child(4) { animation-delay: .18s; }
+.picks li:nth-child(n+5), .list li:nth-child(n+5) { animation-delay: .24s; }
+.teams .empty { animation: none; }
+.map .dot { animation: rise .35s backwards; }
+.bars i { transform-origin: left; animation: grow .7s cubic-bezier(.2, .8, .3, 1); }
+.sb i { animation: grow .7s cubic-bezier(.2, .8, .3, 1); }
+.sb-a i { transform-origin: right; }
+.sb-b i { transform-origin: left; }
+.clock.low span, .game.lead, .teams .now .who { animation: beat .8s ease-in-out infinite; }
+.ask > * { animation: rise .3s backwards; }
+.choice, .ballot button, .slot, .chips button { transition: transform .12s, background-color .2s; }
+.ballot button:active, .chips button:active { transform: scale(.96); }
+.confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 3; }
+.confetti i { position: absolute; top: 0; width: 1vw; height: 1.8vw; background: var(--c); border: 2px solid var(--ink); animation: fall 2.4s var(--d) cubic-bezier(.3, .2, .7, 1) both; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } .confetti { display: none; } }
 .voting .game > span { display: none; }
