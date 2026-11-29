@@ -378,16 +378,17 @@ createApp({
     /* ---------- Trekk ---------- */
     const liste = (gren, spill) => { const v = parse(((data.value && data.value[gren]) || {})[spill]); return Array.isArray(v) ? v : []; };
     const pakkeFiler = {};
-    /** Pakkefilen til et spill, lastet første gang den trengs. Uten nett brukes resten av innholdet. */
+    /** Innholdsfilen til et spill, lastet første gang den trengs. Uten nett brukes resten av innholdet. */
     async function pakkeFil(spill) {
-      if (!K.PAKKER.includes(spill)) return [];
-      if (!pakkeFiler[spill]) { try { const r = await fetch(new URL(`felles/pakker/${spill}.json`, BASE)); if (!r.ok) throw new Error(); pakkeFiler[spill] = await r.json(); } catch (e) { return []; } }
-      return pakkeFiler[spill];
+      const navn = K.pakkeNavn(spill);
+      if (!navn) return [];
+      if (!pakkeFiler[navn]) { try { const r = await fetch(new URL(`felles/pakker/${navn}.json`, BASE)); if (!r.ok) throw new Error(); pakkeFiler[navn] = await r.json(); } catch (e) { return []; } }
+      return pakkeFiler[navn];
     }
-    /** Trekker en oppgave og lagrer hva som er brukt. Gamle rom hadde brukte id-er i state. */
+    /** Trekker en oppgave og lagrer hva som er brukt. Oppgavene for par kommer bare når det er to i rommet. Gamle rom hadde brukte id-er i state. */
     async function trekkOppgave(spill) {
       const gamle = st.value.used.filter((u) => TASK[u] && TASK[u].spill === spill), brukt = [...new Set([...gamle, ...liste('brukt', spill)])];
-      const r = K.trekk(K.utvalg(spill, await pakkeFil(spill)), brukt, liste('sperret', spill));
+      const r = K.trekk(K.utvalg(spill, await pakkeFil(spill), players.value.length === 2), brukt, liste('sperret', spill));
       if (!r) return null;
       await S.writeUsed(code.value, spill, r.brukt.slice(-1500));
       return { oppgave: r.oppgave, used: st.value.used.filter((u) => !gamle.includes(u)) };
