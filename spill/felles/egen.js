@@ -1,8 +1,8 @@
 // Egen modus: spillerne skriver oppgavene. Ren logikk, uten Vue og Firebase.
 export const LENGDER = [{ id: 'kort', navn: 'Kort', runder: 6, men: 2 }, { id: 'middels', navn: 'Middels', runder: 12, men: 3 }, { id: 'lang', navn: 'Lang', runder: 18, men: 4 }];
 export const LENGDE = Object.fromEntries(LENGDER.map((l) => [l.id, l]));
-/** Spillene som deles ut (Men... har egne lister). Hvor enig? og Hva må du ha? kommer i fase 3b. */
-export const SPILL = ['flagg', 'vurdert', 'dom', 'teller', 'hvem', 'forsvarer'];
+/** Spillene som deles ut (Men... har egne lister). */
+export const SPILL = ['flagg', 'vurdert', 'dom', 'teller', 'hvem', 'forsvarer', 'enig', 'pris'];
 export const MAKS = { oppgave: 110, del: 60, navn: 40, pakke: 400 };
 export const HINT = {
   flagg: ['Skriv en vane eller egenskap hos en person', 'Klapper når flyet lander'],
@@ -10,7 +10,9 @@ export const HINT = {
   dom: ['Skriv noe folk gjør, som er greit eller ikke greit', 'Å ta den siste biten'],
   teller: ['Skriv et spørsmål som begynner med «Teller»', 'Teller suppe som middag?'],
   hvem: ['Skriv et spørsmål som begynner med «Hvem av oss»', 'Hvem av oss ville glemt passet?'],
-  forsvarer: ['Skriv en påstand det går an å forsvare', 'Alle burde ha siesta']
+  forsvarer: ['Skriv en påstand det går an å forsvare', 'Alle burde ha siesta'],
+  enig: ['Skriv en påstand man kan være mer eller mindre enig i', 'Sokker i senga er greit'],
+  pris: ['Skriv noe man kan få betalt for å gjøre', 'Gå med badehette i en uke']
 };
 export const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9æøåäöéü]/g, '');
 export const rens = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
