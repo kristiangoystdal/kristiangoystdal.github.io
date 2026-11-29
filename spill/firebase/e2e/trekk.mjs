@@ -7,11 +7,11 @@ import * as E from '../../felles/egen.js';
 import { GAMES, TASKS } from '../../felles/packs.js';
 
 const seeded = (n) => () => { n = (n * 1103515245 + 12345) % 2147483648; return n / 2147483648; };
-const pakke = (s) => { try { return JSON.parse(readFileSync(new URL(`../../felles/pakker/${s}.json`, import.meta.url))); } catch { return []; } };
+const pakke = (s) => { try { return JSON.parse(readFileSync(new URL(`../../felles/pakker/${T.pakkeNavn(s)}.json`, import.meta.url))); } catch { return []; } };
 
 test('alle spill har innhold i felles format, med stabile og gyldige id-er', () => {
   for (const g of GAMES.filter((x) => !x.egen)) {
-    const u = T.utvalg(g.id, T.PAKKER.includes(g.id) ? pakke(g.id) : []);
+    const u = T.utvalg(g.id, pakke(g.id));
     assert(u.length > 5, g.id);
     assert.equal(new Set(u.map((t) => t.id)).size, u.length);
     for (const t of u) { assert.match(t.id, /^[a-zA-Z0-9~]{1,80}$/); assert.equal(t.spill, g.id); assert(t.innhold.tekst); assert(['tekst', 'liste', 'mal'].includes(t.type)); assert.equal(t.kilde, 'innebygd'); }
@@ -29,6 +29,39 @@ test('ingen gjentakelser før utvalget er brukt opp, og sperrede trekkes aldri',
   assert.equal(T.trekk([], [], []), null);
   const one = T.utvalg('men').slice(0, 1);
   assert.equal(T.trekk(one, [], [one[0].id]), null);
+});
+test('store lister: åtte ulike ting, ingen gjentas før spillet begynner på nytt, og samme id gir samme runde', () => {
+  for (const spill of Object.keys(T.LISTER)) for (let seed = 1; seed <= 10; seed++) {
+    const rand = seeded(seed), pool = T.utvalg(spill, pakke(spill)), kat = pool.filter((t) => t.ting), total = pool.length - kat.length + kat.reduce((m, k) => m + k.runder, 0);
+    let brukt = []; const ting = new Map(), vinkler = new Set(), ids = new Set();
+    for (let i = 0; i < total; i++) {
+      const r = T.trekk(pool, brukt, [], rand), t = r.oppgave; brukt = r.brukt;
+      assert(!r.nytt); assert(!ids.has(t.id)); ids.add(t.id); assert.match(t.id, /^[a-zA-Z0-9~]{1,80}$/);
+      assert.equal(t.innhold.items.length, T.LISTER[spill]); assert.equal(new Set(t.innhold.items).size, T.LISTER[spill]);
+      assert(t.innhold.tekst); assert.equal(Boolean(t.innhold.top && t.innhold.bottom), ['ranking', 'blind', 'skjult', 'kart'].includes(spill)); assert.equal(Boolean(t.innhold.left && t.innhold.right), spill === 'kart'); assert(!t.ting && !t.vinkler);
+      if (t.type !== 'liste') continue;
+      const [, id, fro, n] = t.id.split('~'), k = kat.find((x) => x.id === `${spill}~${id}`), set = ting.get(id) || new Set();
+      assert.deepEqual(T.rundeFra(k, parseInt(fro, 36), Number(n)), t);
+      assert(!vinkler.has(t.innhold.tekst)); vinkler.add(t.innhold.tekst);
+      for (const x of t.innhold.items) { assert(!set.has(x)); set.add(x); }
+      ting.set(id, set);
+    }
+    for (const k of kat) assert.equal(ting.get(k.id.split('~')[1]).size, k.runder * T.LISTER[spill]);
+    const ny = T.trekk(pool, brukt, [], rand); assert(ny.nytt); assert.equal(ny.brukt.length, 1);
+  }
+});
+test('store lister: alle kategoriene er innom før en kommer igjen, og 👎 sperrer kategorien', () => {
+  const rand = seeded(5), pool = T.utvalg('blind', pakke('blind')).filter((t) => t.ting); let brukt = [];
+  for (let i = 0; i < pool.length; i++) brukt = T.trekk(pool, brukt, [], rand).brukt;
+  assert.equal(new Set(brukt.map((x) => x.split('~')[1])).size, pool.length);
+  for (let i = 0; i < 300; i++) { const r = T.trekk(pool, brukt, [brukt[0]], rand); assert(!r.oppgave.id.startsWith(brukt[0].split('~').slice(0, 2).join('~') + '~')); }
+  assert.equal(T.trekk(pool.slice(0, 1), [], [`${pool[0].id}~abc~0`], rand), null);
+});
+test('oppgavene for par er bare med når de skal', () => {
+  for (const g of GAMES.filter((x) => !x.egen)) {
+    const alle = T.utvalg(g.id, pakke(g.id)), uten = T.utvalg(g.id, pakke(g.id), false);
+    assert(alle.filter((t) => t.par).length >= 4, g.id); assert(!uten.some((t) => t.par)); assert.equal(uten.length, alle.filter((t) => !t.par).length);
+  }
 });
 test('👎 fra minst halvparten sperrer', () => {
   assert(T.sperres({ a: '-1' }, ['a', 'b'])); assert(!T.sperres({ a: '-1' }, ['a', 'b', 'c'])); assert(T.sperres({ a: '-1', b: '-1' }, ['a', 'b', 'c'])); assert(!T.sperres({ a: '1' }, ['a', 'b'])); assert(!T.sperres({}, []));

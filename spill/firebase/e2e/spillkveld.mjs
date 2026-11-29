@@ -294,6 +294,28 @@ try {
   await tv.locator('.badge b').filter({ hasText: '100 %' }).waitFor();
   await stopAll(p1);
   step('Ranking');
+  // Store lister: bytt til en oppgave fra en liste, last TV-en på nytt, og stem den ned
+  await enter('ranking');
+  const oppgave = async () => JSON.parse((await admin(`spillkveld/${code}`)).state).task;
+  let t = await oppgave();
+  for (let i = 0; i < 25 && t.type !== 'liste'; i++) {
+    const gammel = t.id;
+    await menuTap(p1, 'Bytt oppgave');
+    for (let j = 0; j < 50 && (t = await oppgave())?.id === gammel; j++) await tv.waitForTimeout(100);
+  }
+  assert.equal(t.type, 'liste');
+  for (const p of [p1, p2]) await p.locator('.sort-row span').filter({ hasText: t.innhold.items[7] }).first().waitFor();
+  await tv.reload(); await tv.getByText(t.innhold.tekst).first().waitFor();
+  assert.equal((await oppgave()).id, t.id);
+  assert(JSON.parse((await admin(`spillkveld/${code}/brukt`)).ranking).includes(t.id));
+  for (const p of [p1, p2]) await p.getByRole('button', { name: 'Send listen' }).click();
+  await tv.locator('.badge b').filter({ hasText: '100 %' }).waitFor();
+  await shot(tv, 'liste-ranking'); await shot(p1, 'mobil-liste');
+  await p1.locator('.thumbs button').last().click();
+  for (let j = 0; j < 50 && !JSON.parse((await admin(`spillkveld/${code}/sperret`))?.ranking || '[]').includes(t.id); j++) await tv.waitForTimeout(100);
+  assert(JSON.parse((await admin(`spillkveld/${code}/sperret`)).ranking).includes(t.id));
+  await stopAll(p1);
+  step('store lister: trekk, omlasting og 👎');
   // TV-en åpner siden til et annet spill: samme rom, rett inn i spillet
   await tv.goto(URL_.replace('?', 'hvem-av-oss/?'));
   await tv.locator('.game-home h1').filter({ hasText: 'Hvem av oss?' }).waitFor();
