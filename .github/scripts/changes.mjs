@@ -30,7 +30,7 @@ export function needed(files, rules = []) {
     else if (f.startsWith('spill/felles/') || f === 'spill/index.html') add('spillkveld');
     else if (f.startsWith(FB)) {
       const p = f.slice(FB.length);
-      if (p === 'e2e/spillkveld.mjs' || p === 'e2e/logikk.mjs') add('spillkveld');
+      if (p === 'e2e/spillkveld.mjs' || ['e2e/logikk.mjs', 'e2e/trekk.mjs', 'e2e/egen.mjs'].includes(p)) add('spillkveld');
       else if (p === 'e2e/rangeringshatten.mjs') add('rangeringshatten');
       else if (p === 'rules.emu.test.ts' || p === 'database.rules.json') add('regler');
       else if (p === 'firebase.json' || /^package(-lock)?\.json$/.test(p)) add('regler', 'rangeringshatten', 'spillkveld');

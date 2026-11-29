@@ -186,7 +186,7 @@ jobs:
 
       - name: Spillkveld med TV og mobiler
         if: needs.endret.outputs.spillkveld == 'true'
-        run: npm run e2e:spillkveld
+        run: npm run e2e:spillkveld && npm run e2e:egen
 
   bygg:
     needs: [endret, hide-and-seek, hollow-bell, spill]
