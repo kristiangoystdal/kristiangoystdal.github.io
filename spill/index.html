@@ -163,17 +163,17 @@
       <footer v-if="canReady" class="foot"><span class="pips"><em v-for="p in players" :key="p.seat" :class="['c-' + p.seat, { wait: !isReady(p.seat) }]">{{ p.name }}{{ isReady(p.seat) ? ' er klar' : '' }}</em></span></footer>
     </section>
 
-    <!-- Draft og auksjon -->
+    <!-- 20 $-draften -->
     <section v-else-if="game && task && turn" class="round turns compact">
       <div class="question" :key="'tur' + st.round">
         <p class="game-name">{{ game.navn }}</p>
         <h1>{{ task.tekst }}</h1>
         <p v-if="st.phase === 'turndone'" class="duel-line">Hvem vant? Diskuter.</p>
-        <p v-else class="duel-line"><template v-if="isFree">Førstemann til å by. Siste bud får tingen når de andre har passet.</template><template v-else><b class="ink" :class="'c-' + turnSeat">{{ nameOf(turnSeat) }}</b> {{ isDraft ? 'tar den eller sender den videre.' : turn.high ? 'kan by over eller passe.' : 'åpner budrunden.' }}</template></p>
+        <p v-else class="duel-line"><template v-if="isFree">Førstemann til å by. Siste bud får tingen når de andre har passet.</template><template v-else><b class="ink" :class="'c-' + turnSeat">{{ nameOf(turnSeat) }}</b> {{ turn.high ? 'kan by over eller passe.' : 'åpner budrunden.' }}</template></p>
       </div>
       <div v-if="st.phase !== 'turndone'" class="lot" :key="'ting' + turn.item">
         <p class="says">{{ task.items[turn.item] }}</p>
-        <p v-if="!isDraft" class="high"><template v-if="turn.high">{{ turn.high.amount }} $ fra <b class="ink" :class="'c-' + turn.high.seat">{{ nameOf(turn.high.seat) }}</b></template><template v-else>Ingen bud ennå</template></p>
+        <p class="high"><template v-if="turn.high">{{ turn.high.amount }} $ fra <b class="ink" :class="'c-' + turn.high.seat">{{ nameOf(turn.high.seat) }}</b></template><template v-else>Ingen bud ennå</template></p>
         <p v-if="soldLeft !== null" class="hint">Solgt om {{ soldLeft }}</p>
         <p v-if="turn.last" class="hint">Sist: {{ nameOf(turn.last.seat) }} fikk {{ task.items[turn.last.item] }}{{ turn.last.price ? ' for ' + turn.last.price + ' $' : '' }}.</p>
       </div>
@@ -342,16 +342,6 @@
         <h1>Laget ditt</h1>
         <div class="slots"><p v-for="x in teamOf(mySeat)" :key="x.text" class="slot taken"><span>{{ x.text }}</span><b v-if="x.price">{{ x.price }} $</b></p></div>
         <button class="choice ready" type="button" :class="{ on: isReady(mySeat) }" :aria-pressed="isReady(mySeat)" :disabled="sending" @click="toggleReady">{{ isReady(mySeat) ? 'Du er klar' : 'Klar for neste' }}</button>
-      </template>
-      <template v-else-if="isDraft">
-        <h1>{{ task.items[turn.item] }}</h1>
-        <template v-if="canAct">
-          <button class="choice" type="button" :disabled="sending" @click="sendTurn('ta')">Ta den</button>
-          <button class="choice pass" type="button" :disabled="sending" @click="sendTurn('pass')">Send videre</button>
-          <p class="hint">Du vet ikke hva som kommer etterpå. Sender alle andre den videre, får den siste den.</p>
-        </template>
-        <p v-else class="lede">{{ isOut(mySeat) ? (slotsLeft(mySeat).length ? 'Du sendte den videre.' : 'Laget ditt er fullt.') : nameOf(turnSeat) + ' velger.' }}</p>
-        <p class="hint">Laget ditt: {{ teamOf(mySeat).map((x) => x.text).join(', ') || 'ingen ennå' }}</p>
       </template>
       <template v-else>
         <h1>{{ task.items[turn.item] }}</h1>

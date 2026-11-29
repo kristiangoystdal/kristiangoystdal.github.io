@@ -6,7 +6,7 @@ import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
-import { GAMES } from '../../felles/packs.js';
+import { GAMES, TASKS } from '../../felles/packs.js';
 import { pageFor } from '../../felles/sider.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -21,6 +21,7 @@ const server = createServer(async (req, res) => {
 await new Promise((r) => server.once('listening', r));
 const URL_ = `http://127.0.0.1:${server.address().port}/spill/?emu`;
 const shots = process.env.SHOTS;
+const FLAGS = TASKS.filter((x) => x.spill === 'flagg').length;
 
 const browser = await chromium.launch();
 const problems = [];
@@ -45,7 +46,7 @@ const menuTap = async (p, label, sure) => {
   if (sure) await p.locator('.drawer').getByRole('button', { name: 'Trykk igjen' }).click();
   await p.locator('.drawer').waitFor({ state: 'detached' });
 };
-const stopAll = (p) => menuTap(p, 'Til oversikten');
+const stopAll = async (p) => { await menuTap(p, 'Til oversikten'); await p.getByText('Du er med', { exact: true }).waitFor(); };
 /** Ut av en avstemning: en gyldig stemme fra alle, og stopp. */
 const stopAllVote = async () => { for (const p of duo) await p.locator('[data-vote=men]').click(); await p0(duo).locator('.choice').first().waitFor(); await stopAll(duo[0]); };
 const p0 = (l) => l[0];
@@ -125,11 +126,11 @@ try {
   await stopAll(p1);
   const seen = new Set();
   await enter('flagg');
-  for (let n = 0; n < 13; n++) {
+  for (let n = 0; n < FLAGS - 1; n++) {
     const t = await tv.locator('.question h1').innerText();
     assert(!seen.has(t), 'gjentatt oppgave'); seen.add(t);
     await menuTap(p1, 'Bytt oppgave');
-    if (n < 12) await tv.waitForFunction((old) => document.querySelector('.question h1')?.innerText !== old, t);
+    if (n < FLAGS - 2) await tv.waitForFunction((old) => document.querySelector('.question h1')?.innerText !== old, t);
   }
   await tv.locator('[data-game=flagg].spent').waitFor();
   await klar(duo); await p1.locator('[data-vote=men]').waitFor(); assert.equal(await p1.locator('[data-vote=flagg]').count(), 0);
@@ -277,21 +278,6 @@ try {
   await tv.locator('.map .dot').nth(11).waitFor();
   assert.equal(await tv.locator('.verdict b').innerText(), '87 % like'); await shot(tv, 'kartet'); await stop();
 
-  await enter('draft');
-  const actor = async () => { for (let n = 0; n < 100; n++) { for (const p of [p1, p2]) if (await p.locator('.choice.pass').count()) return p; await tv.waitForTimeout(50); } throw new Error('ingen har tur'); };
-  const first = await actor(), second = first === p1 ? p2 : p1;
-  // Bare én ting er synlig, på TV-en og mobilen.
-  const thing = await tv.locator('.lot .says').innerText();
-  const { TASKS } = await import('../../felles/packs.js'), set = TASKS.find((t) => t.spill === 'draft' && t.items.includes(thing) && t.tekst).items;
-  for (const p of [tv, p1, p2]) { const body = await p.locator('body').innerText(); assert.deepEqual(set.filter((x) => new RegExp(`(^|\\n)${x.replace(/[-.]/g, '\\$&')}(\\n|$)`).test(body)), [thing]); }
-  await first.reload(); await first.getByRole('button', { name: 'Ta den' }).waitFor(); await tv.reload(); await tv.locator('.lot').waitFor();
-  await first.getByRole('button', { name: 'Send videre' }).click();
-  await second.getByText(`Laget ditt: ${thing}`).waitFor();
-  await shot(tv, 'draft');
-  for (let n = 0; n < 60 && !(await tv.getByText('Hvem vant? Diskuter.').count()); n++) { for (const p of [p1, p2]) if (await p.locator('.choice.pass').count()) await p.getByRole('button', { name: 'Ta den' }).click({ timeout: 1500 }).catch(() => {}); await tv.waitForTimeout(80); }
-  await tv.getByText('Hvem vant? Diskuter.').waitFor(); await p1.getByText('Laget ditt').waitFor();
-  assert.equal(await tv.locator('.teams .picks li:not(.empty)').count(), 8); await stop();
-
   await enter('auksjon');
   const bidder = async () => { for (let n = 0; n < 100; n++) { for (const p of [p1, p2]) if (await p.locator('.choice.pass').count()) return p; await tv.waitForTimeout(50); } throw new Error('ingen kan by'); };
   const b1 = await bidder(), b2 = b1 === p1 ? p2 : p1;
@@ -305,7 +291,7 @@ try {
   for (let n = 0; n < 60 && !(await tv.getByText('Hvem vant? Diskuter.').count()); n++) { for (const p of [p1, p2]) if (await p.locator('.choice.pass').count()) await p.locator('.choice.pass').click({ timeout: 1500 }).catch(() => {}); await tv.waitForTimeout(80); }
   await tv.getByText('Hvem vant? Diskuter.').waitFor();
   assert.equal(await tv.locator('.teams .picks li:not(.empty)').count(), 8); await shot(tv, 'auksjon-ferdig'); await stop();
-  step('fase 4 for to: Topp fem, Kartet, Draftduellen og 20 $-draften');
+  step('fase 4 for to: Topp fem, Kartet og 20 $-draften');
   await enter('ranking');
   for (const p of [p1, p2]) await p.locator('.sort-row').nth(7).waitFor();
   for (const p of [p1, p2]) await p.getByRole('button', { name: 'Send listen' }).click();
@@ -346,7 +332,7 @@ try {
   await lock(tv); await score(p1);
   await tv.getByText('Dere er enige 1 av 1 ganger').waitFor();
   await stopAll(p1);
-  assert.equal(await tv.locator('[data-game=men]').getAttribute('data-left'), '13');
+  assert.equal(await tv.locator('[data-game=men]').getAttribute('data-left'), String(TASKS.filter((x) => x.spill === 'men').length - 1));
   step('fast rom: stilling og brukte oppgaver huskes etter lukking');
   // Plassene fra før spillene ble delt opp gjelder fortsatt: samme rom, gammel øktnøkkel.
   for (const p of [tv, p1]) { await p.evaluate(() => { const k = 'spill-session-v1'; localStorage.setItem('uenig-session-v1', localStorage.getItem(k)); localStorage.removeItem(k); }); await p.reload(); }
@@ -442,14 +428,7 @@ try {
   await big.getByText('Ada flyttet seg mest.').waitFor();
   await ph[0].getByRole('button', { name: 'Største krangel' }).click(); await big.locator('.ends').filter({ hasText: 'sekunder' }).waitFor();
   await shot(big, 'fire-lister'); await bigStop();
-  // Draft og auksjon med fire
-  await bigStart('draft');
-  for (let n = 0; n < 200 && !(await big.getByText('Hvem vant? Diskuter.').count()); n++) {
-    for (const [k, p] of all.entries()) if (await p.locator('.choice.pass').count()) await p.getByRole('button', { name: (n + k) % 3 ? 'Ta den' : 'Send videre' }).click({ timeout: 1500 }).catch(() => {});
-    if (n === 3) await shot(big, 'fire-draft');
-    await big.waitForTimeout(60);
-  }
-  await big.getByText('Hvem vant? Diskuter.').waitFor(); await bigStop();
+  // Auksjon med fire
   await bigStart('auksjon');
   // Førstemann til å by: alle kan by samtidig, og tingen selges av seg selv.
   for (const p of all) await p.locator('.choice.pass').waitFor();
@@ -463,7 +442,7 @@ try {
   }
   await big.getByText('Hvem vant? Diskuter.').waitFor();
   assert.equal(await big.locator('.teams .picks li:not(.empty)').count(), 16); await bigStop();
-  step('fire spillere: Draftduellen og 20 $-draften');
+  step('fire spillere: 20 $-draften');
   // En som går midt i en runde, stopper ikke de andre.
   await bigStart('men');
   for (const p of ph) await p.locator('.choice').nth(0).click();
