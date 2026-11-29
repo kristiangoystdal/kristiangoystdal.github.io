@@ -4,6 +4,7 @@
 //   state     JSON: fase, runde, kategorier, felles liste og ferdige lister
 //   players   <uid>: JSON { name, at }      (hver telefon skriver bare sin egen)
 //   rankings  r<runde>/<uid>: JSON [rekkefølge]  (hver telefon skriver bare sin egen)
+//             r998: hvem som er klare, r999: beskjeder til TV-en
 // Koden er fire bokstaver. Fire tall er det faste rommet: det slettes aldri, og bare TV-en og mobilene som har plass i
 // det faste rommet i Spillkveld (spill/), kommer inn (se databasereglene).
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-app.js';
@@ -99,6 +100,7 @@ export const writeState = (code, state) => withTimeout(set(room(code, 'state'), 
 export const writePlayer = (code, player) => withTimeout(set(room(code, 'players', uid), JSON.stringify(player)));
 export const kickPlayer = (code, who) => withTimeout(remove(room(code, 'players', who)));
 export const writeRanking = (code, round, order) => withTimeout(set(room(code, 'rankings', 'r' + round, uid), order ? JSON.stringify(order) : null));
+export const writeNote = (code, round, text) => withTimeout(set(room(code, 'rankings', 'r' + round, uid), text));
 /** Verten fjerner listene for en runde (når kategorien byttes eller spillet starter på nytt). */
 export const clearRankings = (code, rounds) => withTimeout(update(room(code, 'rankings'), Object.fromEntries(rounds.map((r) => ['r' + r, null]))));
 export const clearAllRankings = (code) => withTimeout(remove(room(code, 'rankings')));
