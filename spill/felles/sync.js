@@ -1,5 +1,4 @@
-// Alt som snakker med Firebase. Rommet er felles for spillene under /spill/ og ligger i uenig/<KODE>
-// (navnet er fra den første utgaven, og beholdes så det faste rommet ikke går tapt):
+// Alt som snakker med Firebase. Rommet er felles for spillene under /spill/ og ligger i spillkveld/<KODE>:
 //   host      uid-en til TV-en (bare den kan endre state)
 //   created   når rommet ble laget
 //   state     JSON: fase, oppgave, brukte oppgaver og stilling
@@ -12,7 +11,7 @@ import { getDatabase, connectDatabaseEmulator, ref, get, set, remove, onValue, s
 import { getAuth, connectAuthEmulator, signInAnonymously } from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js';
 import { FIREBASE } from './firebase-config.js';
 
-const ROOT = 'uenig';
+const ROOT = 'spillkveld';
 // Uten I, L og O, som er lette å forveksle.
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 export const CODE_LENGTH = 4;

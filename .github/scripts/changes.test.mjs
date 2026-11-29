@@ -20,8 +20,8 @@ test('Hide and Seek deles opp', () => {
   assert.deepEqual(on(['jetlag/hide-and-seek-src/src/App.tsx']), ['hs_unit', 'hs_e2e', 'hs_firebase']);
 });
 test('endrede regler tester bare spillet de gjelder', () => {
-  const a = '{"rules":{"uenig":{"x":1},"hollowbell":{"y":1}}}', b = '{"rules":{"uenig":{"x":2},"hollowbell":{"y":1}}}';
-  assert.deepEqual(changedRules(a, b), ['uenig']);
+  const a = '{"rules":{"spillkveld":{"x":1},"hollowbell":{"y":1}}}', b = '{"rules":{"spillkveld":{"x":2},"hollowbell":{"y":1}}}';
+  assert.deepEqual(changedRules(a, b), ['spillkveld']);
   assert.deepEqual(on(['spill/firebase/database.rules.json'], changedRules(a, b)), ['regler', 'spillkveld']);
-  assert.deepEqual(changedRules(null, b), ['uenig', 'hollowbell']);
+  assert.deepEqual(changedRules(null, b), ['spillkveld', 'hollowbell']);
 });

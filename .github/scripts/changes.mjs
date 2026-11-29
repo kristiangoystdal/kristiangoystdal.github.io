@@ -37,7 +37,7 @@ export function needed(files, rules = []) {
       if (p === 'firebase.json') add('hb_remote');
     }
   }
-  const byRules = { rangeringshatten: 'rangeringshatten', uenig: 'spillkveld', hollowbell: 'hb_remote' };
+  const byRules = { rangeringshatten: 'rangeringshatten', spillkveld: 'spillkveld', hollowbell: 'hb_remote' };
   for (const r of rules) if (byRules[r]) add(byRules[r]);
   return Object.fromEntries(GROUPS.map((g) => [g, on.has(g)]));
 }
