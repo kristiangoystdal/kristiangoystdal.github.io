@@ -178,7 +178,7 @@
           <ul v-else-if="motor === 'bytt'" class="picks"><li v-for="x in rolesOf(s.seat)" :key="x.role" :class="{ common: x.common }"><small>{{ x.role }}</small>{{ x.text }}</li></ul>
         </div>
       </div>
-      <div v-if="formVerdict" class="verdict" aria-live="polite"><b>{{ formVerdict.title }}</b><span>{{ formVerdict.text }}</span></div>
+      <div v-if="formVerdict" class="verdict" aria-live="polite"><b>{{ formVerdict.title }}</b><span>{{ formVerdict.text }}</span><span v-if="avTekst" class="by">{{ avTekst }}</span></div>
       <footer v-if="canReady" class="foot"><span class="pips"><em v-for="p in players" :key="p.seat" :class="['c-' + p.seat, { wait: !isReady(p.seat) }]">{{ p.name }}{{ isReady(p.seat) ? ' er klar' : '' }}</em></span></footer>
     </section>
 
@@ -390,6 +390,7 @@
     <section v-else-if="(st.phase === 'form' || st.phase === 'formreveal') && motor" class="ask">
       <h1>{{ formVerdict ? formVerdict.title : 'Sendt' }}</h1>
       <p class="lede">{{ formVerdict ? formVerdict.text : 'Venter på ' + othersName(mySeat) + '.' }}</p>
+      <p v-if="formVerdict && avTekst" class="lede">{{ avTekst }}</p>
       <template v-if="formVerdict && motor === 'liste'">
         <div v-for="s in active" :key="s.seat" class="merge"><b>{{ s.name }}</b><button v-for="(x, i) in formSaid(s.seat)" :key="i" type="button" :class="{ common: match.hit.has(s.seat + i), on: mergePick === s.seat + i }" :disabled="sending" @click="mergeTap(s.seat + i)">{{ x }}</button></div>
       </template>
