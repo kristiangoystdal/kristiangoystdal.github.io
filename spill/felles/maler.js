@@ -74,5 +74,11 @@ export const MALER = {
       ['på jobbmøter i en uke', 'lek', 'tale'], ['i et bryllup', 'lek', 'tale', 'mat'], ['i en begravelse', 'lek', 'tale'], ['på første date', 'lek', 'tale', 'mat'], ['på direktesendt TV', 'lek', 'tale'], ['hver mandag i et år', 'lek', 'tale', 'avhold', 'mat'],
       ['på 17. mai', 'lek', 'tale', 'yrke'], ['på en fin restaurant', 'lek', 'tale', 'mat'], ['på en fjelltopp', 'ute'], ['gjennom hele flyplassen', 'ute'], ['i to uker i januar', 'bo', 'avhold', 'mat'], ['hele sommeren', 'bo', 'yrke', 'avhold'], ['uten å fortelle noen hvorfor', 'lek', 'tale', 'bo']
     ]
+  }],
+  // Samme hjerne: to ord som ikke har noe med hverandre å gjøre.
+  hjerne: [{
+    id: 'o', items: true, tekst: (a, b) => `${a} og ${b.toLowerCase()}`,
+    a: [['Fjell', 'ord'], ['Kaffe', 'ord'], ['Bestemor', 'ord'], ['Robot', 'ord'], ['Sykkel', 'ord'], ['Fotball', 'ord'], ['Måne', 'ord'], ['Torsk', 'ord'], ['Konge', 'ord'], ['Gitar', 'ord'], ['Sand', 'ord'], ['Torden', 'ord'], ['Bibliotek', 'ord'], ['Sjokolade', 'ord'], ['Ninja', 'ord'], ['Tog', 'ord'], ['Katt', 'ord'], ['Vulkan', 'ord'], ['Bryllup', 'ord'], ['Tannlege', 'ord'], ['Hage', 'ord'], ['Fly', 'ord'], ['Ost', 'ord'], ['Drage', 'ord'], ['Skole', 'ord'], ['Hav', 'ord'], ['Klovn', 'ord'], ['Paraply', 'ord'], ['Pizza', 'ord'], ['Skog', 'ord'], ['Fyr', 'ord'], ['Kamera', 'ord'], ['Slott', 'ord'], ['Bille', 'ord'], ['Jul', 'ord'], ['Elg', 'ord'], ['Motor', 'ord'], ['Pute', 'ord'], ['Sirkus', 'ord'], ['Is', 'ord']],
+    b: [['Havfrue', 'ord'], ['Biff', 'ord'], ['Brev', 'ord'], ['Snø', 'ord'], ['Vampyr', 'ord'], ['Stige', 'ord'], ['Lampe', 'ord'], ['Regnbue', 'ord'], ['Hammer', 'ord'], ['Opera', 'ord'], ['Banan', 'ord'], ['Spion', 'ord'], ['Kjøleskap', 'ord'], ['Ballong', 'ord'], ['Dinosaur', 'ord'], ['Trapp', 'ord'], ['Hatt', 'ord'], ['Kompass', 'ord'], ['Bie', 'ord'], ['Dans', 'ord'], ['Marked', 'ord'], ['Saks', 'ord'], ['Tiger', 'ord'], ['Kake', 'ord'], ['Radio', 'ord'], ['Elv', 'ord'], ['Sokk', 'ord'], ['Pirat', 'ord'], ['Klokke', 'ord'], ['Nøkkel', 'ord'], ['Suppe', 'ord'], ['Strand', 'ord'], ['Trompet', 'ord'], ['Vindu', 'ord'], ['Tåke', 'ord'], ['Skilpadde', 'ord'], ['Brannbil', 'ord'], ['Speil', 'ord'], ['Gull', 'ord'], ['Telt', 'ord']]
   }]
 };

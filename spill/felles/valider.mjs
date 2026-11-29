@@ -6,7 +6,7 @@ import { PAKKER, LISTER, pakkeNavn, utvalg, fraPakke, fraMal, fraTask, fraLister
 import { TASKS } from './packs.js';
 import { MALER } from './maler.js';
 
-const START = { enig: /\.$/, pris: /[^.?]$/, topp: /[^.?]$/, teller: /^Teller .+\?$/, men: /^Du .+, men .+[^.]$/, flagg: /[^.?]$/,  hvem: /^Hvem av oss .+\?$/, dom: /^Å .+[^.]$/, forsvarer: /[^.?]$/, vurdert: /[^.?]$/ };
+const START = { kjenner: /\?$/, tegning: /[^.?]$/,  enig: /\.$/, pris: /[^.?]$/, topp: /[^.?]$/, teller: /^Teller .+\?$/, men: /^Du .+, men .+[^.]$/, flagg: /[^.?]$/,  hvem: /^Hvem av oss .+\?$/, dom: /^Å .+[^.]$/, forsvarer: /[^.?]$/, vurdert: /[^.?]$/ };
 const words = (s) => s.toLowerCase().replace(/[^a-z0-9æøå ]/g, ' ').split(/\s+/).filter(Boolean);
 const norm = (s) => words(s).join('');
 /** Redigeringsavstand med tak, for små skrivefeil. */
@@ -57,7 +57,8 @@ export function problemer() {
       const s = t.innhold.tekst;
       if (typeof s !== 'string' || s !== s.trim() || s.length < 2 || s.length > 110 || /[<>\n]/.test(s)) { feil.push(`${t.id}: format`); continue; }
       if (START[g.id] && t.id.includes('~p') && !START[g.id].test(s)) feil.push(`${t.id}: form`);
-      if (t.innhold.items) continue;
+      if (g.id === 'kjenner' || g.id === 'midt') { const it = t.innhold.items, n = g.id === 'midt' ? 2 : 4; if (it.length !== n || new Set(it.map(norm)).size !== n || it.some((x) => typeof x !== 'string' || x !== x.trim() || !x || x.length > 30)) feil.push(`${t.id}: valg`); }
+      else if (t.innhold.items) continue;
       const k = norm(s), bag = words(s).sort().join(' ');
       if (seen.has(k)) feil.push(`${t.id}: lik ${seen.get(k)}`);
       else if (bags.has(bag)) feil.push(`${t.id}: samme ord som ${bags.get(bag)}`);
