@@ -87,19 +87,38 @@
         <p class="lede">{{ home.hjelp }}</p>
         <p v-if="homeScore">{{ homeScore }}</p>
         <p class="status-line">{{ allReady ? 'Starter …' : readyCount + ' av ' + players.length + ' er klare. Trykk «Klar» på mobilen.' }}</p>
-        <p v-if="home.left" class="hint">{{ home.left }} {{ home.left === 1 ? 'oppgave' : 'oppgaver' }} igjen</p>
       </div>
       <template v-else>
         <p class="status-line"><template v-if="st.phase === 'vote'"><b>Stem på neste spill.</b> {{ voteCount }} av {{ players.length }} har stemt.</template><template v-else>{{ readyCount }} av {{ players.length }} er klare. Når alle er klare, stemmer dere på spill.</template></p>
         <div class="games" :class="{ voting: st.phase === 'vote' }">
           <div class="game mix" data-game="mix" :class="{ lead: allVoted && leaders.includes('mix') }"><b>Overrask oss</b><span>Et tilfeldig spill.</span><i class="pips"><em v-for="p in votersFor('mix')" :key="p.seat" :class="'c-' + p.seat">{{ p.name }}</em></i></div>
           <div v-for="g in menu" :key="g.id" class="game-wrap">
-            <div class="game" :data-game="g.id" :data-left="g.left" :class="{ lead: allVoted && leaders.includes(g.id), spent: !g.left }"><b>{{ g.navn }}</b><span>{{ g.hjelp }}</span><i class="pips"><em v-for="p in votersFor(g.id)" :key="p.seat" :class="'c-' + p.seat">{{ p.name }}</em></i></div>
-            <span v-if="g.left <= 3" class="left">{{ g.left ? g.left + ' igjen' : 'Alle brukt' }}</span>
+            <div class="game" :data-game="g.id" :class="{ lead: allVoted && leaders.includes(g.id) }"><b>{{ g.navn }}</b><span>{{ g.hjelp }}</span><i class="pips"><em v-for="p in votersFor(g.id)" :key="p.seat" :class="'c-' + p.seat">{{ p.name }}</em></i></div>
           </div>
         </div>
       </template>
       <footer class="foot"><span v-if="!lobby && !locked">Bli med: <b>{{ shortUrl }}</b> med koden <b>{{ code }}</b></span><button class="btn quiet" type="button" @click="fullscreen">Fullskjerm</button></footer>
+    </section>
+
+    <!-- Egen modus -->
+    <section v-else-if="['egenlengde', 'egenskriv', 'egenferdig'].includes(st.phase) && egen" class="sheet own">
+      <template v-if="st.phase === 'egenlengde'">
+        <h1 class="game-hero">Egen modus</h1>
+        <p class="lede">Dere skriver oppgavene selv, i hemmelighet. Velg lengde på mobilen.</p>
+        <div class="lengths"><div v-for="l in LENGDER" :key="l.id" class="game"><b>{{ l.navn }}</b><span>{{ l.runder }} runder</span><i class="pips"><em v-for="p in players.filter((x) => lengdeStemme(x.seat) === l.id)" :key="p.seat" :class="'c-' + p.seat">{{ p.name }}</em></i></div></div>
+        <p v-if="egen.fra.length" class="status-line">Med fra pakker: <b v-for="p in egen.fra" :key="p.kode">{{ p.navn }} ({{ p.antall }}) </b></p>
+        <p v-if="egen.feil" class="error">{{ egen.feil }}</p>
+      </template>
+      <template v-else-if="st.phase === 'egenskriv'">
+        <h1 class="game-hero">Skriv på mobilen</h1>
+        <p class="lede">{{ LENGDER.find((l) => l.id === egen.lengde).runder }} runder. Ingen ser hva de andre skriver.</p>
+        <ul class="bars writing"><li v-for="p in active" :key="p.seat"><span>{{ p.name }}</span><i :style="{ '--w': (erFerdig(p.seat) ? 100 : 100 * framdrift(p.seat) / (kravSum || 1)) + '%' }"></i><b>{{ erFerdig(p.seat) ? 'Ferdig' : framdrift(p.seat) + ' av ' + kravSum }}</b></li></ul>
+      </template>
+      <template v-else>
+        <h1 class="game-hero">Alle rundene er spilt</h1>
+        <p class="lede">{{ egen.ubrukt ? egen.ubrukt + ' ubrukte igjen. Spill flere runder eller avslutt fra mobilen.' : 'Alt er brukt. Avslutt fra mobilen.' }}</p>
+        <p v-if="egen.lagret" class="status-line">Lagret som <b>{{ egen.lagret.navn }}</b> med pakkekoden <b class="pack-code">{{ egen.lagret.kode }}</b></p>
+      </template>
     </section>
 
     <!-- Stillingen -->
@@ -124,7 +143,7 @@
     <!-- Skala, Plukk og Poeng -->
     <section v-else-if="game && task && motor" class="round" :class="{ compact: ['liste', 'kart'].includes(motor) }">
       <div class="question" :key="'form' + st.round">
-        <p class="game-name">{{ game.navn }}</p>
+        <p class="game-name">{{ game.navn }}<template v-if="st.mode === 'egen' && egen">, runde {{ egen.pos }} av {{ egen.rekke.length }}</template></p>
         <h1>{{ task.tekst }}</h1>
         <p v-if="task.items && st.phase === 'form'" class="duel-line">{{ task.items.join(', ') }}</p>
       </div>
@@ -166,7 +185,7 @@
     <!-- 20 $-draften -->
     <section v-else-if="game && task && turn" class="round turns compact">
       <div class="question" :key="'tur' + st.round">
-        <p class="game-name">{{ game.navn }}</p>
+        <p class="game-name">{{ game.navn }}<template v-if="st.mode === 'egen' && egen">, runde {{ egen.pos }} av {{ egen.rekke.length }}</template></p>
         <h1>{{ task.tekst }}</h1>
         <p v-if="st.phase === 'turndone'" class="duel-line">Hvem vant? Diskuter.</p>
         <p v-else class="duel-line"><template v-if="isFree">Førstemann til å by. Siste bud får tingen når de andre har passet.</template><template v-else><b class="ink" :class="'c-' + turnSeat">{{ nameOf(turnSeat) }}</b> {{ turn.high ? 'kan by over eller passe.' : 'åpner budrunden.' }}</template></p>
@@ -189,7 +208,7 @@
     <!-- Rangering: begge svarer, eller listene side om side -->
     <section v-else-if="game && task && rank" class="ranking">
       <div class="question">
-        <p class="game-name">{{ game.navn }}</p>
+        <p class="game-name">{{ game.navn }}<template v-if="st.mode === 'egen' && egen">, runde {{ egen.pos }} av {{ egen.rekke.length }}</template></p>
         <h1 v-if="game.id === 'skjult' && !rank.lists">Temaet er hemmelig. Stol på magefølelsen.</h1>
         <h1 v-else>{{ task.tekst }}</h1>
       </div>
@@ -216,7 +235,7 @@
     <!-- En runde -->
     <section v-else-if="game && task" class="round">
       <div class="question" :key="'runde' + st.round">
-        <p class="game-name">{{ game.navn }}</p>
+        <p class="game-name">{{ game.navn }}<template v-if="st.mode === 'egen' && egen">, runde {{ egen.pos }} av {{ egen.rekke.length }}</template></p>
         <h1>{{ task.tekst }}</h1>
         <p v-if="st.duel" class="duel-line"><b :class="['ink', 'c-' + st.duel.seat]">{{ nameOf(st.duel.seat) }}</b> er {{ duelSide }}. {{ two ? nameOf(other(st.duel.seat)) + ' dømmer' : 'De andre dømmer' }}.</p>
       </div>
@@ -238,7 +257,7 @@
         </div>
       </div>
 
-      <div v-if="verdict" class="verdict" aria-live="polite"><b>{{ verdict.title }}</b><span>{{ verdict.text }}</span></div>
+      <div v-if="verdict" class="verdict" aria-live="polite"><b>{{ verdict.title }}</b><span>{{ verdict.text }}</span><span v-if="avTekst" class="by">{{ avTekst }}</span></div>
 
       <footer v-if="canReady" class="foot"><span class="pips"><em v-for="p in players" :key="p.seat" :class="['c-' + p.seat, { wait: !isReady(p.seat) }]">{{ p.name }}{{ isReady(p.seat) ? ' er klar' : '' }}</em></span></footer>
     </section>
@@ -252,8 +271,9 @@
       <button v-if="playing" type="button" @click="menuCommand('hopp')">Bytt oppgave</button>
       <button v-if="!['menu', 'vote'].includes(st.phase)" type="button" @click="menuCommand('stopp')">Til oversikten</button>
       <button v-if="!playing && st.phase !== 'score'" type="button" @click="menuCommand('stilling')">Vis stillingen</button>
+      <button v-if="egen" type="button" @click="menuCommand('slutt', true)">{{ confirming === 'slutt' ? 'Trykk igjen' : 'Avslutt egen modus' }}</button>
       <button type="button" @click="menuCommand('lyd')">{{ st.muted ? 'Slå på lyden på TV-en' : 'Slå av lyden på TV-en' }}</button>
-      <button type="button" @click="menuCommand('igjen', true)">{{ confirming === 'igjen' ? 'Trykk igjen' : 'Bruk alle oppgavene på nytt' }}</button>
+      <button type="button" @click="menuCommand('igjen', true)">{{ confirming === 'igjen' ? 'Trykk igjen' : 'Glem hvilke oppgaver som er brukt' }}</button>
       <button type="button" @click="menuCommand('nullstill', true)">{{ confirming === 'nullstill' ? 'Trykk igjen' : 'Nullstill stillingen' }}</button>
       <button v-for="p in players.filter((x) => x.seat !== mySeat)" :key="p.seat" type="button" @click="menuCommand('fjern ' + p.seat, true)">{{ confirming === 'fjern ' + p.seat ? 'Trykk igjen' : (locked ? 'Frigjør plassen til ' : 'Fjern ') + p.name }}</button>
       <button v-if="locked" type="button" @click="freeTv">{{ confirming === 'tv' ? 'Trykk igjen' : 'Vi har byttet TV' }}</button>
@@ -265,16 +285,55 @@
       <h1>Hva skal dere spille?</h1>
       <div class="ballot">
         <button type="button" data-vote="mix" :class="{ on: voteOf(mySeat) === 'mix' }" :aria-pressed="voteOf(mySeat) === 'mix'" :disabled="sending" @click="castVote('mix')">Overrask oss</button>
-        <button v-for="g in menu.filter((x) => x.left)" :key="g.id" type="button" :data-vote="g.id" :class="{ on: voteOf(mySeat) === g.id }" :aria-pressed="voteOf(mySeat) === g.id" :disabled="sending" @click="castVote(g.id)">{{ g.navn }}</button>
+        <button v-for="g in menu" :key="g.id" type="button" :data-vote="g.id" :class="{ on: voteOf(mySeat) === g.id }" :aria-pressed="voteOf(mySeat) === g.id" :disabled="sending" @click="castVote(g.id)">{{ g.egen && egen ? 'Fortsett egen modus' : g.navn }}</button>
       </div>
       <p class="hint">{{ voteOf(mySeat) ? 'Du kan ombestemme deg til alle har stemt.' : 'Ved likt antall stemmer trekkes det.' }}</p>
+    </section>
+    <section v-else-if="st.phase === 'egenlengde' && egen" class="ask tall">
+      <h1>Hvor lenge?</h1>
+      <div class="choices"><button v-for="l in LENGDER" :key="l.id" class="choice" type="button" :class="{ on: lengdeStemme(mySeat) === l.id }" :aria-pressed="lengdeStemme(mySeat) === l.id" :disabled="sending" :data-length="l.id" @click="stemLengde(l.id)">{{ l.navn }}, {{ l.runder }} runder{{ l.id === 'middels' ? ' (vanlig)' : '' }}</button></div>
+      <p class="lede">Har dere en lagret pakke?</p>
+      <div v-if="st.pakker.length" class="chips"><button v-for="p in st.pakker" :key="p.kode" type="button" :class="{ on: egen.fra.some((x) => x.kode === p.kode) }" :disabled="sending || egen.fra.some((x) => x.kode === p.kode)" @click="sendPakke(p.kode)">{{ p.navn }}</button></div>
+      <form class="pack-form" @submit.prevent="sendPakke(pakkeKode)"><input v-model="pakkeKode" class="pack-input" maxlength="14" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Pakkekode" aria-label="Pakkekode"><button class="btn" type="submit" :disabled="sending">Bruk</button></form>
+      <p v-if="egen.feil" class="hint">{{ egen.feil }}</p>
+      <p v-if="egen.fra.length" class="hint">Med: {{ egen.fra.map((x) => x.navn).join(', ') }}. <button class="link" type="button" @click="command('utenpakke')">Fjern</button></p>
+    </section>
+    <section v-else-if="st.phase === 'egenskriv' && egen && ark" class="ask tall write" :key="'skriv' + egen.id">
+      <template v-if="ark.sendt">
+        <h1>{{ erFerdig(mySeat) ? 'Sendt' : 'Sjekker …' }}</h1>
+        <p class="lede">Venter på de andre.</p>
+        <button class="link" type="button" @click="endreArk">Endre det jeg skrev</button>
+      </template>
+      <form v-else @submit.prevent="sendArk">
+        <p v-if="Object.keys(ark.retur).length" class="error">Noe må endres. Se feltene som er merket.</p>
+        <div v-for="(x, i) in ark.o" :key="'o' + i" class="field">
+          <p class="field-head"><b>{{ GAME[x.s].navn }}</b><button class="link" type="button" @click="byttSpill(i)">Bytt</button></p>
+          <label :for="'o' + i">{{ HINT[x.s][0] }}, for eksempel «{{ HINT[x.s][1] }}»</label>
+          <input :id="'o' + i" v-model="x.t" :maxlength="MAKS.oppgave" autocomplete="off" @input="rettet('o' + i)">
+          <p v-if="feltFeil('o' + i)" class="field-error" role="alert">{{ feltFeil('o' + i) }}</p>
+        </div>
+        <template v-if="ark.f.length || ark.u.length">
+          <p class="lede">Men ... Fordelene og ulempene kobles tilfeldig.</p>
+          <div v-for="(t, i) in ark.f" :key="'f' + i" class="field"><label :for="'f' + i">Fordel {{ i + 1 }}, for eksempel «Du kan fly»</label><input :id="'f' + i" v-model="ark.f[i]" :maxlength="MAKS.del" autocomplete="off" @input="rettet('f' + i)"><p v-if="feltFeil('f' + i)" class="field-error" role="alert">{{ feltFeil('f' + i) }}</p></div>
+          <div v-for="(t, i) in ark.u" :key="'u' + i" class="field"><label :for="'u' + i">Ulempe {{ i + 1 }}, for eksempel «du må synge hele tiden»</label><input :id="'u' + i" v-model="ark.u[i]" :maxlength="MAKS.del" autocomplete="off" @input="rettet('u' + i)"><p v-if="feltFeil('u' + i)" class="field-error" role="alert">{{ feltFeil('u' + i) }}</p></div>
+        </template>
+        <button class="choice" type="submit" :disabled="sending || Object.keys(arkFeil).length > 0 || Object.keys(ark.retur).length > 0">Send inn ({{ skrevet }} av {{ kravSum }})</button>
+      </form>
+    </section>
+    <section v-else-if="st.phase === 'egenskriv'" class="ask"><h1>Du er med</h1><p class="lede">De andre skriver oppgaver. Du er med når rundene starter.</p></section>
+    <section v-else-if="st.phase === 'egenferdig' && egen" class="ask">
+      <h1>Alle rundene er spilt</h1>
+      <button v-if="egen.ubrukt" class="choice" type="button" :disabled="sending" @click="command('flere')">Spill flere runder ({{ egen.ubrukt }} ubrukte)</button>
+      <button class="choice" type="button" :disabled="sending" @click="menuCommand('slutt', true)">{{ confirming === 'slutt' ? 'Trykk igjen' : 'Avslutt egen modus' }}</button>
+      <p v-if="egen.lagret" class="lede">Lagret som «{{ egen.lagret.navn }}». Pakkekode: <b class="pack-code">{{ egen.lagret.kode }}</b></p>
+      <form v-else class="pack-form" @submit.prevent="sendLagre"><input v-model="pakkeNavn" :maxlength="MAKS.navn" autocomplete="off" placeholder="Navn på pakken" aria-label="Navn på pakken"><button class="btn" type="submit" :disabled="sending">Lagre pakke</button></form>
     </section>
     <section v-else-if="playing && !inRound"  class="ask">
       <h1>Du er med</h1>
       <p class="lede">En runde er i gang. Du er med fra neste.</p>
     </section>
     <section v-else-if="st.phase === 'ask' && game && task && myTurn" class="ask" :key="'runde' + st.round">
-      <p class="game-name">{{ game.navn }}</p>
+      <p class="game-name">{{ game.navn }}<template v-if="st.mode === 'egen' && egen">, runde {{ egen.pos }} av {{ egen.rekke.length }}</template></p>
       <h1>{{ st.duel ? 'Ble du overbevist?' : task.tekst }}</h1>
       <div class="choices">
         <button v-for="o in options" :key="o.id" class="choice" type="button" :class="{ on: myAnswer === o.id, off: myAnswer !== undefined && myAnswer !== o.id }"
@@ -283,7 +342,7 @@
       <p class="hint">{{ myAnswer === undefined ? 'Svaret er hemmelig til alle har svart.' : allIn ? 'Se på TV-en.' : 'Sendt. Du kan ombestemme deg til alle har svart.' }}</p>
     </section>
     <section v-else-if="st.phase === 'form' && motor && task && mySeat && !mineSent" class="ask tall" :key="'form' + st.round">
-      <p class="game-name">{{ game.navn }}</p>
+      <p class="game-name">{{ game.navn }}<template v-if="st.mode === 'egen' && egen">, runde {{ egen.pos }} av {{ egen.rekke.length }}</template></p>
       <h1>{{ task.tekst }}</h1>
       <template v-if="motor === 'skala'">
         <template v-for="f in ['own', 'guess']" :key="f">
@@ -334,6 +393,7 @@
       <template v-if="formVerdict && motor === 'liste'">
         <div v-for="s in active" :key="s.seat" class="merge"><b>{{ s.name }}</b><button v-for="(x, i) in formSaid(s.seat)" :key="i" type="button" :class="{ common: match.hit.has(s.seat + i), on: mergePick === s.seat + i }" :disabled="sending" @click="mergeTap(s.seat + i)">{{ x }}</button></div>
       </template>
+      <div v-if="kanVurdere && inRound" class="thumbs"><button type="button" aria-label="Bra oppgave" :class="{ on: minVurdering === '1' }" :aria-pressed="minVurdering === '1'" @click="vurder('1')">👍</button><button type="button" aria-label="Dårlig oppgave" :class="{ on: minVurdering === '-1' }" :aria-pressed="minVurdering === '-1'" @click="vurder('-1')">👎</button></div>
       <button v-if="formVerdict" class="choice ready" type="button" :class="{ on: isReady(mySeat) }" :aria-pressed="isReady(mySeat)" :disabled="sending" @click="toggleReady">{{ isReady(mySeat) ? 'Du er klar' : 'Klar for neste' }}</button>
     </section>
     <section v-else-if="turn && task" class="ask tall">
@@ -341,7 +401,8 @@
       <template v-if="st.phase === 'turndone'">
         <h1>Laget ditt</h1>
         <div class="slots"><p v-for="x in teamOf(mySeat)" :key="x.text" class="slot taken"><span>{{ x.text }}</span><b v-if="x.price">{{ x.price }} $</b></p></div>
-        <button class="choice ready" type="button" :class="{ on: isReady(mySeat) }" :aria-pressed="isReady(mySeat)" :disabled="sending" @click="toggleReady">{{ isReady(mySeat) ? 'Du er klar' : 'Klar for neste' }}</button>
+        <div v-if="kanVurdere && inRound" class="thumbs"><button type="button" aria-label="Bra oppgave" :class="{ on: minVurdering === '1' }" :aria-pressed="minVurdering === '1'" @click="vurder('1')">👍</button><button type="button" aria-label="Dårlig oppgave" :class="{ on: minVurdering === '-1' }" :aria-pressed="minVurdering === '-1'" @click="vurder('-1')">👎</button></div>
+      <button class="choice ready" type="button" :class="{ on: isReady(mySeat) }" :aria-pressed="isReady(mySeat)" :disabled="sending" @click="toggleReady">{{ isReady(mySeat) ? 'Du er klar' : 'Klar for neste' }}</button>
       </template>
       <template v-else>
         <h1>{{ task.items[turn.item] }}</h1>
@@ -393,6 +454,7 @@
         <button v-if="!did('again')" type="button" :disabled="sending" @click="command('sjanse')">Ny sjanse</button>
       </div>
       <button v-if="st.phase === 'rank' && rank.lists" class="link" type="button" :disabled="sending" @click="command('tilbake')">Tilbake til listene</button>
+      <div v-if="kanVurdere && inRound" class="thumbs"><button type="button" aria-label="Bra oppgave" :class="{ on: minVurdering === '1' }" :aria-pressed="minVurdering === '1'" @click="vurder('1')">👍</button><button type="button" aria-label="Dårlig oppgave" :class="{ on: minVurdering === '-1' }" :aria-pressed="minVurdering === '-1'" @click="vurder('-1')">👎</button></div>
       <button v-if="st.phase === 'lists'" class="choice ready" type="button" :class="{ on: isReady(mySeat) }" :aria-pressed="isReady(mySeat)" :disabled="sending" @click="toggleReady">{{ isReady(mySeat) ? 'Du er klar' : 'Klar for neste' }}</button>
     </section>
     <section v-else-if="(st.phase === 'argue' || st.phase === 'ask') && st.duel && task" class="ask">
@@ -411,6 +473,8 @@
     <section v-else-if="st.phase === 'reveal' && verdict" class="ask">
       <h1>{{ verdict.title }}</h1>
       <p class="lede">{{ verdict.text }}</p>
+      <p v-if="avTekst" class="lede">{{ avTekst }}</p>
+      <div v-if="kanVurdere && inRound" class="thumbs"><button type="button" aria-label="Bra oppgave" :class="{ on: minVurdering === '1' }" :aria-pressed="minVurdering === '1'" @click="vurder('1')">👍</button><button type="button" aria-label="Dårlig oppgave" :class="{ on: minVurdering === '-1' }" :aria-pressed="minVurdering === '-1'" @click="vurder('-1')">👎</button></div>
       <button class="choice ready" type="button" :class="{ on: isReady(mySeat) }" :aria-pressed="isReady(mySeat)" :disabled="sending" @click="toggleReady">{{ isReady(mySeat) ? 'Du er klar' : 'Klar for neste' }}</button>
     </section>
     <section v-else class="ask">

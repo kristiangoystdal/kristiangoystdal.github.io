@@ -270,6 +270,26 @@ p.slot { margin: 0; }
 .merge .common { background: var(--agree); color: #fff; }
 .merge .on { background: var(--ink); color: #fff; }
 
+/* Egen modus, pakker og 👍/👎 */
+.own { justify-content: center; }
+.lengths { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.lengths .game { min-height: 7em; font-size: 1.1em; }
+.writing li { font-size: 1.2em; }
+.pack-code { letter-spacing: .12em; }
+.by { opacity: .85; }
+.write form { display: grid; gap: 16px; width: 100%; }
+.field { display: grid; gap: 4px; }
+.field-head { display: flex; justify-content: space-between; align-items: center; }
+.field input, .pack-form input { color: var(--ink); font-weight: 700; }
+.field label { font-size: .9rem; }
+.field-error { background: #fff; color: #a3163f; border-radius: 8px; padding: .25em .6em; font-weight: 700; }
+.pack-form { display: grid; grid-template-columns: 1fr auto; gap: 8px; width: 100%; }
+.pack-input { text-transform: uppercase; }
+.ask .error { color: var(--ink); }
+.thumbs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
+.thumbs button { border: 0; border-radius: 14px; min-height: 54px; background: rgba(255, 255, 255, .35); font-size: 1.5rem; }
+.thumbs .on { background: var(--ink); }
+
 /* Klar og stemming */
 .status-line { font-size: 1.15em; }
 .tick { display: inline-block; min-width: 1em; }

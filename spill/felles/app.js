@@ -4,6 +4,8 @@ import { GAMES, TASKS } from './packs.js';
 import * as R from './rank.js';
 import * as F from './forms.js';
 import * as T from './turn.js';
+import * as K from './trekk.js';
+import * as E from './egen.js';
 import { sfx, setMuted, unlock } from './sound.js';
 import { Sorter } from './sorter.js';
 
@@ -20,6 +22,8 @@ const params = new URLSearchParams(location.search);
 const EMU = params.has('emu');
 // Pausene før noe skjer av seg selv. Korte i testene.
 const WAIT = EMU ? { ready: 250, vote: 350, reveal: 350, prep: 1 } : { ready: 1500, vote: 1800, reveal: 900, prep: PREP_SECONDS };
+// Antall Men-runder i testene.
+const MEN = EMU && params.has('men') ? Number(params.get('men')) : null;
 
 const OLD_SESSION = 'uenig-session-v1', OLD_NAME = 'uenig-name-v1'; // før spillene ble delt opp
 const load = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
@@ -37,11 +41,13 @@ const TASK = Object.fromEntries(TASKS.map((t) => [t.id, t]));
 // fase: menu | vote | argue (Forsvareren snakker) | ask | reveal | score
 // rangering: rank (begge svarer, rank.step sier på hva) | lists (listene på TV-en)
 // fase 3: form (begge svarer) | formreveal (result: { answers, sim, gained })
+// egen modus: egenlengde | egenskriv | egenferdig, og ellers vanlige runder. state.egen følger med (se egen.js). Selve tekstene ligger
+// utenfor rommet til de trekkes. task er hele oppgaven (se trekk.js), så mobilene trenger ikke innholdet.
 // fase 4: auction (se turn.js) | turndone. Auksjonen ligger i state.turn
 // rank: { step: blind | full | swap | again, order, lists: {a, b}, sims: [], fight, end, swaps, moved, done: [] }
 // TV-en styres ikke. Verten går videre av seg selv, og mobilene sender beskjeder (cmd teller dem).
 // home: spillet dere er inne i, eller null for oversikten
-const freshState = (home = null) => ({ phase: 'menu', cmd: 0, muted: false, home, round: 0, mode: null, game: null, task: null, duel: null, rank: null, turn: null, result: null, used: [], stats: {}, points: {} });
+const freshState = (home = null) => ({ phase: 'menu', cmd: 0, muted: false, home, round: 0, mode: null, game: null, task: null, duel: null, rank: null, turn: null, result: null, used: [], egen: null, av: null, pakker: [], stats: {}, points: {} });
 
 createApp({
   components: { Sorter },
@@ -66,7 +72,8 @@ createApp({
       // Før oppdelingen lå poengene samlet. De kom fra Forsvareren og Hvor enig?, og beholdes samlet.
       if (typeof s.points.a === 'number') s.points = s.points.a || s.points.b ? { forsvarer: s.points } : {};
       // Spillet dere var i, kan være fjernet siden sist.
-      if ((s.game && !GAME[s.game]) || (s.task && !TASK[s.task])) Object.assign(s, { phase: 'menu', mode: null, game: null, task: null, duel: null, rank: null, turn: null, result: null });
+      if ((s.game && !GAME[s.game]) || (typeof s.task === 'string' && !TASK[s.task])) Object.assign(s, { phase: 'menu', mode: null, game: null, task: null, duel: null, rank: null, turn: null, result: null });
+      if (typeof s.task === 'string') s.task = K.fraTask(TASK[s.task]);
       if (s.home && !GAME[s.home]) s.home = null;
       return s;
     });
@@ -90,7 +97,8 @@ createApp({
     const lobby = computed(() => !full.value || (st.value.phase === 'menu' && !st.value.round && !locked.value));
     const mySeat = computed(() => (seats.value.find((x) => x.uid === uid.value) || {}).seat || null);
     const game = computed(() => GAME[st.value.game] || null);
-    const task = computed(() => TASK[st.value.task] || null);
+    /** Oppgaven slik spillmotorene bruker den. */
+    const task = computed(() => (st.value.task ? { id: st.value.task.id, spill: st.value.task.spill, kilde: st.value.task.kilde, ...st.value.task.innhold } : null));
     const options = computed(() => {
       if (!game.value) return [];
       if (game.value.rang || game.value.motor || game.value.tur) return [];
@@ -212,7 +220,7 @@ createApp({
     const allReady = computed(() => canReady.value && full.value && readyCount.value === players.value.length);
     const voteOf = (seat) => {
       const v = st.value.phase === 'vote' ? answersIn(st.value.round)[seat] : undefined;
-      return v === 'mix' || menu.value.some((g) => g.id === v && g.left) ? v : undefined;
+      return v === 'mix' || GAME[v] ? v : undefined;
     };
     const votersFor = (id) => players.value.filter((x) => voteOf(x.seat) === id);
     const voteCount = computed(() => players.value.filter((x) => voteOf(x.seat)).length);
@@ -227,17 +235,13 @@ createApp({
     const duelSide = computed(() => (st.value.duel && st.value.duel.side === 'mot' ? 'mot' : 'for'));
     const secondsLeft = computed(() => (st.value.duel && st.value.duel.end ? Math.max(0, Math.min(SECONDS, Math.ceil((st.value.duel.end - now.value) / 1000))) : SECONDS));
 
-    const menu = computed(() => GAMES.map((g) => {
-      const mine = TASKS.filter((t) => t.spill === g.id);
-      return { ...g, total: mine.length, left: mine.filter((t) => !st.value.used.includes(t.id)).length };
-    }));
-    const anyLeft = computed(() => menu.value.some((g) => g.left));
+    const menu = computed(() => GAMES);
     const total = computed(() => {
       let n = 0, agree = 0;
-      for (const g of GAMES) if (!g.duell && !g.rang && !g.motor && !g.tur && st.value.stats[g.id]) { n += st.value.stats[g.id].n; agree += st.value.stats[g.id].agree; }
+      for (const g of GAMES) if (!g.duell && !g.rang && !g.motor && !g.tur && !g.egen && st.value.stats[g.id]) { n += st.value.stats[g.id].n; agree += st.value.stats[g.id].agree; }
       return { n, agree, pct: n ? Math.round(100 * agree / n) : null };
     });
-    const perGame = computed(() => GAMES.filter((g) => !g.duell && !g.rang && !g.motor && !g.tur && st.value.stats[g.id]).map((g) => {
+    const perGame = computed(() => GAMES.filter((g) => !g.duell && !g.rang && !g.motor && !g.tur && !g.egen && st.value.stats[g.id]).map((g) => {
       const s = st.value.stats[g.id];
       return { id: g.id, navn: g.navn, n: s.n, agree: s.agree, pct: Math.round(100 * s.agree / s.n) };
     }));
@@ -371,26 +375,52 @@ createApp({
       data.value = { ...data.value, state: JSON.stringify(next) };
       return S.writeState(code.value, next).catch((e) => { error.value = e.message; });
     }
-    /** Ny oppgave. mode er et spill, eller 'mix' for et tilfeldig spill hver gang. */
-    async function nextTask(mode) {
-      const open = menu.value.filter((g) => g.left && (mode === 'mix' || g.id === mode));
-      if (!open.length) { await setState({ phase: 'menu', round: st.value.round + 1, mode: null, game: null, task: null, duel: null, rank: null, turn: null, result: null }); return; }
-      const g = pick(open);
-      const t = pick(TASKS.filter((x) => x.spill === g.id && !st.value.used.includes(x.id)));
+    /* ---------- Trekk ---------- */
+    const liste = (gren, spill) => { const v = parse(((data.value && data.value[gren]) || {})[spill]); return Array.isArray(v) ? v : []; };
+    const pakkeFiler = {};
+    /** Pakkefilen til et spill, lastet første gang den trengs. Uten nett brukes resten av innholdet. */
+    async function pakkeFil(spill) {
+      if (!K.PAKKER.includes(spill)) return [];
+      if (!pakkeFiler[spill]) { try { const r = await fetch(new URL(`felles/pakker/${spill}.json`, BASE)); if (!r.ok) throw new Error(); pakkeFiler[spill] = await r.json(); } catch (e) { return []; } }
+      return pakkeFiler[spill];
+    }
+    /** Trekker en oppgave og lagrer hva som er brukt. Gamle rom hadde brukte id-er i state. */
+    async function trekkOppgave(spill) {
+      const gamle = st.value.used.filter((u) => TASK[u] && TASK[u].spill === spill), brukt = [...new Set([...gamle, ...liste('brukt', spill)])];
+      const r = K.trekk(K.utvalg(spill, await pakkeFil(spill)), brukt, liste('sperret', spill));
+      if (!r) return null;
+      await S.writeUsed(code.value, spill, r.brukt.slice(-1500));
+      return { oppgave: r.oppgave, used: st.value.used.filter((u) => !gamle.includes(u)) };
+    }
+    /** Starter en runde med en oppgave. Samme for innebygde og egne. */
+    async function startRunde(oppgave, mode, more = {}) {
+      const g = GAME[oppgave.spill];
       const newRank = g.rang ? { step: g.id === 'ranking' ? 'full' : 'blind', order: R.shuffled(), lists: null, sims: [], fight: null, end: null, swaps: null, moved: null, done: [] } : null;
       const newTurn = g.tur ? T.newGame(players.value.map((x) => x.seat)) : null;
       const duel = g.duell ? { seat: pick(players.value).seat, side: pick(['for', 'mot']), end: Date.now() + (WAIT.prep + SECONDS) * 1000 } : null;
       await S.clearAnswers(code.value).catch(() => {});
-      await setState({ phase: newTurn ? 'auction' : g.motor ? 'form' : newRank ? 'rank' : duel ? 'argue' : 'ask', mode, game: g.id, task: t.id, duel, rank: newRank, turn: newTurn, result: null, seats: players.value.map((x) => x.seat), round: st.value.round + 1, used: [...st.value.used, t.id] });
+      await setState({ phase: newTurn ? 'auction' : g.motor ? 'form' : newRank ? 'rank' : duel ? 'argue' : 'ask', mode, game: g.id, task: oppgave, duel, rank: newRank, turn: newTurn, result: null, av: null, seats: players.value.map((x) => x.seat), round: st.value.round + 1, ...more });
+    }
+    let trekker = false;
+    /** Ny oppgave. mode er et spill, 'mix' for et tilfeldig spill, eller 'egen'. */
+    async function nextTask(mode) {
+      if (trekker) return;
+      trekker = true;
+      try {
+        if (mode === 'egen') return await egenVidere();
+        const spill = mode === 'mix' ? pick(GAMES.filter((g) => !g.egen)).id : mode;
+        const r = await trekkOppgave(spill);
+        if (r) await startRunde(r.oppgave, mode, { used: r.used });
+        else { error.value = 'Alle oppgavene i dette spillet er stemt ned.'; await toMenu(); }
+      } finally { trekker = false; }
     }
     /** Et spill kan ikke velges før alle er klare. */
     const play = (mode) => { if (full.value && (st.value.phase === 'vote' || allReady.value)) nextTask(mode); };
     async function toVote() {
       await S.clearAnswers(code.value).catch(() => {});
-      await setState({ phase: anyLeft.value ? 'vote' : 'menu', home: null, mode: null, game: null, task: null, duel: null, rank: null, turn: null, result: null, seats: null, round: st.value.round + 2 });
+      await setState({ phase: 'vote', home: null, mode: null, game: null, task: null, duel: null, rank: null, turn: null, result: null, seats: null, round: st.value.round + 2 });
     }
-    const next = () => nextTask(st.value.mode || 'mix');
-    const restartGame = (id) => setState({ used: st.value.used.filter((u) => !TASK[u] || TASK[u].spill !== id) });
+    const next = () => (st.value.mode === 'egen' ? egenNeste(true) : nextTask(st.value.mode || 'mix'));
     const judge = () => { if (st.value.phase === 'argue') setState({ phase: 'ask' }); };
     /** Poengene ligger per spill. */
     function addPointsTo(s, gained) {
@@ -407,9 +437,14 @@ createApp({
       const old = s.stats[s.game] || { n: 0, agree: 0 };
       const stats = { ...s.stats, [s.game]: { n: old.n + 1, agree: old.agree + (agree ? 1 : 0) } };
       const points = won ? addPointsTo(s, { [s.duel.seat]: 1 }) : s.points;
-      setState({ phase: 'reveal', result: won === undefined ? { answers: a, agree } : { answers: a, agree, won }, stats, points });
+      setState({ phase: 'reveal', av: avNaa(), result: won === undefined ? { answers: a, agree } : { answers: a, agree, won }, stats, points });
     }
-    const toMenu = () => setState({ phase: 'menu', round: st.value.round + 1, mode: null, game: null, task: null, duel: null, rank: null, turn: null, result: null, seats: null });
+    const toMenu = () => {
+      const e = st.value.egen;
+      // En runde i egen modus som ikke ble ferdig, kommer igjen når dere fortsetter.
+      const tilbake = st.value.mode === 'egen' && playing.value && e && e.pos ? { egen: { ...e, pos: e.pos - 1, brukt: e.rekke[e.pos - 1] === 'm' ? { ...e.brukt, m: e.brukt.m - 1 } : { ...e.brukt, o: e.brukt.o - 1 }, ubrukt: e.ubrukt + 1 } } : {};
+      return setState({ ...tilbake, av: null, phase: 'menu', round: st.value.round + 1, mode: null, game: null, task: null, duel: null, rank: null, turn: null, result: null, seats: null });
+    };
     const openGame = (id) => setState({ home: id });
     const toHub = () => setState({ phase: 'menu', home: null });
     const toScore = () => setState({ phase: 'score', round: st.value.round + 1, game: null, task: null, duel: null, rank: null, turn: null, result: null });
@@ -422,7 +457,7 @@ createApp({
       const old = s.stats[s.game] || { n: 0, sum: 0 };
       const gained = motor.value === 'skala' ? Object.fromEntries(ids.value.map((x) => [x, F.guessPoints(ans[x].guess, meanOfOthers(x))])) : null;
       setState({
-        phase: 'formreveal', result: { answers: ans, sim, gained },
+        phase: 'formreveal', av: avNaa(), result: { answers: ans, sim, gained },
         stats: { ...s.stats, [s.game]: { n: old.n + 1, sum: old.sum + sim } },
         points: gained ? addPointsTo(s, gained) : s.points
       });
@@ -480,6 +515,7 @@ createApp({
     const freeTv = () => confirm('tv', () => { menuOpen.value = false; return S.freeHost(code.value); });
     async function endRoom() {
       const c = code.value, keep = locked.value;
+      if (!keep) await S.clearOwn(c).catch(() => {});
       leave();
       if (!keep) await S.deleteRoom(c);
     }
@@ -490,6 +526,195 @@ createApp({
       if (seat) await S.freeSeat(c, seat);
     }));
     const resetScore = () => setState({ stats: {}, points: {} });
+
+    /* ---------- Egen modus ---------- */
+    const egen = computed(() => st.value.egen || null);
+    const egne = ref({}); // det som er skrevet (bare TV-en kan lese alt)
+    let stoppEgne = null, pakkeInnhold = {};
+    watch(() => (screen.value === 'host' && egen.value ? code.value : ''), (c) => {
+      if (stoppEgne) stoppEgne();
+      stoppEgne = c ? S.watchOwn(c, (v) => { egne.value = v; }) : null;
+      if (!c) egne.value = {};
+    }, { immediate: true });
+    const pott = computed(() => parse(egne.value.pott));
+    /** Start, eller fortsett der dere slapp. */
+    async function egenVidere() {
+      const e = egen.value, base = { mode: 'egen', game: null, task: null, duel: null, rank: null, turn: null, result: null, av: null, home: null, round: st.value.round + 1 };
+      await S.clearAnswers(code.value).catch(() => {});
+      if (e && e.steg === 'spill') return egenNeste(false);
+      if (e && e.steg === 'skriv') return setState({ ...base, phase: 'egenskriv', seats: e.plasser });
+      if (e && e.steg === 'ferdig') return setState({ ...base, phase: 'egenferdig' });
+      await S.clearOwn(code.value).catch(() => {});
+      pakkeInnhold = {};
+      return setState({ ...base, phase: 'egenlengde', seats: null, egen: { steg: 'lengde', fra: [], feil: '' } });
+    }
+    /** Lengden er valgt: trekk Men-runder, regn ut hvor mye hver skriver, og del ut spill. */
+    async function egenSkriv(lengde) {
+      const e = egen.value, plasser = players.value.map((x) => x.seat), n = MEN !== null ? Math.min(MEN, E.LENGDE[lengde].men) : E.trekkMen(lengde);
+      const pakker = await hentPakker(e.fra), sum = (k) => pakker.reduce((t, p) => t + p[k].length, 0);
+      const krav = E.antall(lengde, n, plasser.length, { o: sum('o'), f: sum('f'), u: sum('u') });
+      const ny = { ...e, steg: 'skriv', id: Date.now(), lengde, n, krav, plasser, del: E.delUt(plasser, krav.o), feil: '' };
+      await S.clearAnswers(code.value).catch(() => {});
+      if (!krav.o && !krav.f && !krav.u) { await setState({ egen: ny }); return egenLagPott(); }
+      return setState({ phase: 'egenskriv', seats: plasser, round: st.value.round + 1, egen: ny });
+    }
+    /** Pakkene som er valgt. Det som er brukt eller stemt ned, hoppes over. */
+    async function hentPakker(fra) {
+      const out = [];
+      for (const { kode } of fra) {
+        if (!pakkeInnhold[kode]) { const p = await S.readPack(kode); if (p) pakkeInnhold[kode] = p.innhold; }
+        const hopp = new Set([...liste('brukt', 'egen'), ...liste('sperret', 'egen')]), alle = new Set(liste('sperret', 'egen'));
+        let p = pakkeInnhold[kode] && E.lesPakke(kode, pakkeInnhold[kode], hopp);
+        if (p && !p.o.length && !p.f.length) p = E.lesPakke(kode, pakkeInnhold[kode], alle); // alt er brukt: begynn på nytt
+        if (p) out.push(p);
+      }
+      return out;
+    }
+    async function brukPakke(raw) {
+      const kode = E.rensKode(raw), e = egen.value;
+      if (!E.gyldigKode(kode)) return setState({ egen: { ...e, feil: 'Pakkekoden er ti bokstaver.' } });
+      if (e.fra.some((x) => x.kode === kode)) return;
+      const p = await S.readPack(kode), les = p && E.lesPakke(kode, p.innhold);
+      if (!les || !(les.o.length + les.f.length)) return setState({ egen: { ...e, feil: 'Fant ikke pakken. Sjekk koden.' } });
+      pakkeInnhold[kode] = p.innhold;
+      return setState({ egen: { ...e, feil: '', fra: [...e.fra, { kode, navn: p.navn, antall: les.o.length + les.f.length + les.u.length }] }, pakker: husk(p.navn, kode) });
+    }
+    const husk = (navn, kode) => [{ navn, kode }, ...st.value.pakker.filter((x) => x.kode !== kode)].slice(0, 20);
+    /** Hva hver spiller har sendt, og hva som må rettes. Den som sendte først, beholder teksten når to er like. */
+    const innsendt = (seat) => { const v = parse(egne.value[seat]); return v && egen.value && v.id === egen.value.id ? { ...E.les(egne.value[seat]), at: v.at || 0 } : null; };
+    let lager = false;
+    async function sjekkInnsendt() {
+      const e = egen.value;
+      if (screen.value !== 'host' || st.value.phase !== 'egenskriv' || !e) return;
+      const med = e.plasser.filter((s) => innsendt(s)).sort((a, b) => innsendt(a).at - innsendt(b).at || a.localeCompare(b));
+      const retur = {}, ok = [];
+      for (const s of med) { const feil = E.sjekk(innsendt(s), e.krav, ok.map(innsendt)); if (Object.keys(feil).length) retur[s] = { at: innsendt(s).at, feil }; else ok.push(s); }
+      if (JSON.stringify(retur) !== JSON.stringify(e.retur || {}) || ok.join() !== (e.ok || []).join()) await setState({ egen: { ...e, retur, ok } });
+      // De som har gått, ventes det ikke på, men det de sendte, blir med.
+      if (ids.value.length && ids.value.every((s) => ok.includes(s)) && !lager) { lager = true; try { await egenLagPott(); } finally { lager = false; } }
+    }
+    watch(() => [screen.value, st.value.phase, ids.value.join(), JSON.stringify(egne.value)].join('|'), () => sjekkInnsendt());
+    async function egenLagPott() {
+      const e = egen.value, bidrag = {};
+      for (const s of e.plasser || []) { const x = innsendt(s); if (x && !Object.keys(E.sjekk(x, e.krav)).length) bidrag[s] = { o: x.o.slice(0, e.krav.o), f: x.f.slice(0, e.krav.f), u: x.u.slice(0, e.krav.u) }; }
+      const p = E.lagPott(bidrag, await hentPakker(e.fra), Math.random, String(e.id)), rekke = E.lagRekke(p, E.LENGDE[e.lengde].runder, e.n);
+      await S.writePot(code.value, p);
+      for (const s of e.plasser || []) S.freeOwn(code.value, s).catch(() => {});
+      egne.value = { pott: JSON.stringify(p) };
+      await setState({ egen: { ...e, steg: 'spill', rekke, pos: 0, brukt: { o: 0, m: 0 }, ubrukt: E.ubrukt(p, { o: 0, m: 0 }), del: null, retur: null, ok: null } });
+      return egenNeste(false);
+    }
+    /** Neste runde i egen modus. hopp: oppgaven ble hoppet over. */
+    async function egenNeste() {
+      const e = egen.value;
+      if (!e || e.steg !== 'spill') return;
+      if (!pott.value) egne.value = { ...egne.value, pott: await S.readOwn(code.value, 'pott') };
+      if (!pott.value || e.pos >= e.rekke.length) { await S.clearAnswers(code.value).catch(() => {}); return setState({ phase: 'egenferdig', mode: 'egen', game: null, task: null, duel: null, result: null, av: null, seats: null, round: st.value.round + 1, egen: { ...e, steg: 'ferdig' } }); }
+      const x = E.oppgave(pott.value, e.rekke[e.pos], e.brukt);
+      const ny = { ...e, pos: e.pos + 1, brukt: x.brukt, ubrukt: E.ubrukt(pott.value, x.brukt) };
+      // Det som kommer fra en pakke, huskes som brukt.
+      const fraPakke = (e.rekke[e.pos] === 'm' ? [pott.value.f[e.brukt.m], pott.value.u[e.brukt.m]] : [pott.value.o[e.brukt.o]]).map((y) => y.id).filter((id) => id.startsWith('k~'));
+      if (fraPakke.length) await S.writeUsed(code.value, 'egen', [...liste('brukt', 'egen').filter((id) => !fraPakke.includes(id)), ...fraPakke].slice(-1500));
+      return startRunde(x.oppgave, 'egen', { egen: ny, home: null });
+    }
+    /** Hvem som skrev oppgaven. Regnes ut av TV-en først når runden avsløres. */
+    function avNaa() {
+      const e = egen.value;
+      if (st.value.mode !== 'egen' || !e || !pott.value) return null;
+      const p = pott.value, m = st.value.task.spill === 'men';
+      return (m ? [p.f[e.brukt.m - 1], p.u[e.brukt.m - 1]] : [p.o[e.brukt.o - 1]]).map((x) => (x && x.by) || '');
+    }
+    const avTekst = computed(() => {
+      const a = st.value.av;
+      if (!a) return '';
+      const navn = (s) => (s ? nameOf(s) : 'en pakke');
+      return a.length === 2 ? `Fordelen er fra ${navn(a[0])}, ulempen fra ${navn(a[1])}.` : `Skrevet av ${navn(a[0])}.`;
+    });
+    const egenFlere = () => {
+      const e = egen.value, mer = E.flere(pott.value, e.brukt, 6);
+      if (!mer.length) return;
+      setState({ egen: { ...e, steg: 'spill', rekke: [...e.rekke.slice(0, e.pos), ...mer] } });
+      return egenNeste();
+    };
+    async function egenSlutt() {
+      await S.clearOwn(code.value).catch(() => {});
+      egne.value = {};
+      await setState({ egen: null });
+      await toMenu();
+    }
+    async function lagrePakke(raw) {
+      const navn = E.rens(raw).slice(0, E.MAKS.navn);
+      if (!navn || !pott.value) return;
+      for (let i = 0; i < 4; i++) {
+        const kode = E.nyKode(crypto.getRandomValues(new Uint8Array(10)));
+        if (await S.createPack(kode, navn, E.pakkeFra(pott.value))) return setState({ egen: { ...egen.value, lagret: { navn, kode } }, pakker: husk(navn, kode) });
+      }
+      error.value = 'Fikk ikke lagret pakken. Prøv igjen.';
+    }
+    const lengdeStemme = (seat) => { const v = st.value.phase === 'egenlengde' ? answersIn(st.value.round)[seat] : undefined; return E.LENGDE[v] ? v : undefined; };
+    const alleLengde = computed(() => st.value.phase === 'egenlengde' && full.value && players.value.every((x) => lengdeStemme(x.seat)));
+    let lengdeTimer = null;
+    watch(() => [screen.value, st.value.phase, st.value.round, alleLengde.value, players.value.map((x) => lengdeStemme(x.seat)).join()].join('|'), () => {
+      clearTimeout(lengdeTimer);
+      if (screen.value === 'host' && alleLengde.value) lengdeTimer = setTimeout(() => egenSkriv(E.velgLengde(players.value.map((x) => lengdeStemme(x.seat)))), WAIT.vote);
+    });
+    /** Framdrift på TV-en: bare hvor mye som er skrevet. Mobilen sender tallet i svaret sitt. */
+    const framdrift = (seat) => Math.min(kravSum.value, Number(answersIn(st.value.round)[seat]) || 0);
+    const kravSum = computed(() => (egen.value && egen.value.krav ? egen.value.krav.o + egen.value.krav.f + egen.value.krav.u : 0));
+    const erFerdig = (seat) => !!(egen.value && (egen.value.ok || []).includes(seat));
+
+    // Mobilen: utkastet ligger lokalt til det sendes.
+    const ark = ref(null);
+    const arkNokkel = () => `spill-egen:${code.value}:${egen.value.id}`;
+    watch(() => [screen.value, st.value.phase, egen.value && egen.value.id, mySeat.value].join('|'), () => {
+      if (screen.value !== 'player' || st.value.phase !== 'egenskriv' || !egen.value || !egen.value.del || !mySeat.value || !egen.value.del[mySeat.value]) { ark.value = null; return; }
+      const k = egen.value.krav, gammel = load(arkNokkel());
+      ark.value = gammel ? { ...gammel, retur: gammel.retur || {} } : { o: egen.value.del[mySeat.value].map((s) => ({ s, t: '' })), f: Array(k.f).fill(''), u: Array(k.u).fill(''), sendt: false, at: 0, retur: {} };
+    }, { immediate: true });
+    const skrevet = computed(() => (ark.value ? [...ark.value.o.map((x) => x.t), ...ark.value.f, ...ark.value.u].filter((t) => E.rens(t)).length : 0));
+    watch(ark, (v) => { if (v && egen.value) save(arkNokkel(), v); }, { deep: true });
+    watch(skrevet, (n) => { if (ark.value && st.value.phase === 'egenskriv') S.writeAnswer(code.value, st.value.round, mySeat.value, String(n)).catch(() => {}); });
+    const arkFeil = computed(() => (ark.value && egen.value && egen.value.krav ? E.sjekk(ark.value, egen.value.krav) : {}));
+    /** Feilen ved et felt: fra mobilen selv, eller fra TV-en når teksten er lik en annens. */
+    const feltFeil = (felt) => ({ lik: 'Noen har skrevet det samme. Finn på noe annet.', lang: 'For lang.', spill: 'Bytt spill.' }[(ark.value && ark.value.retur[felt]) || arkFeil.value[felt]] || '');
+    const rettet = (felt) => { const { [felt]: _, ...rest } = ark.value.retur; ark.value.retur = rest; };
+    const byttSpill = (i) => { ark.value.o[i].s = E.bytt(ark.value.o[i].s); };
+    async function sendArk() {
+      if (Object.keys(arkFeil.value).length || Object.keys(ark.value.retur).length) return;
+      sending.value = true;
+      const at = Date.now();
+      try {
+        await S.writeOwn(code.value, mySeat.value, JSON.stringify({ id: egen.value.id, at, o: ark.value.o.map((x) => ({ s: x.s, t: E.rens(x.t) })), f: ark.value.f.map(E.rens), u: ark.value.u.map(E.rens) }));
+        ark.value = { ...ark.value, sendt: true, at };
+      } catch (e) { error.value = e.message; }
+      sending.value = false;
+    }
+    // TV-en fant en tekst som er lik en annens: åpne skjemaet igjen.
+    watch(() => (ark.value && egen.value && egen.value.retur && egen.value.retur[mySeat.value]) || null, (r) => {
+      if (r && ark.value.sendt && r.at === ark.value.at) ark.value = { ...ark.value, sendt: false, retur: r.feil };
+    }, { immediate: true });
+    const endreArk = () => { ark.value = { ...ark.value, sendt: false }; };
+    const stemLengde = (id) => write(st.value.round, id);
+    const pakkeKode = ref(''), pakkeNavn = ref('');
+    const sendPakke = (kode) => { const k = E.rensKode(kode); pakkeKode.value = ''; return command(`pakke ${k || '-'}`); };
+    const sendLagre = () => { const n = E.rens(pakkeNavn.value).slice(0, E.MAKS.navn); if (n) { pakkeNavn.value = ''; return command(`lagre ${n}`); } };
+
+    /* ---------- 👍 og 👎 ---------- */
+    const kanVurdere = computed(() => ['reveal', 'formreveal', 'lists', 'turndone'].includes(st.value.phase) && !!task.value);
+    const vurdertAv = (seat) => (((data.value && data.value.vurdert) || {})[task.value && task.value.id] || {})[seat];
+    const minVurdering = computed(() => (mySeat.value && task.value ? vurdertAv(mySeat.value) : undefined));
+    async function vurder(v) {
+      try { await S.vote(code.value, task.value.id, mySeat.value, minVurdering.value === v ? null : v); } catch (e) { error.value = e.message; }
+    }
+    // TV-en sperrer oppgaven når minst halvparten av dem i runden har gitt 👎.
+    watch(() => (screen.value === 'host' && kanVurdere.value ? `${task.value.id}|${ids.value.map((s) => vurdertAv(s) || '').join()}` : ''), (v) => {
+      if (!v) return;
+      const spill = task.value.kilde === 'egen' ? 'egen' : task.value.spill, gamle = liste('sperret', spill), navn = task.value.id;
+      const deler = task.value.kilde !== 'egen' ? [navn] : task.value.spill === 'men' ? [] : /^k~/.test(navn) ? [navn] : [];
+      const ja = K.sperres(Object.fromEntries(ids.value.map((s) => [s, vurdertAv(s)])), ids.value);
+      const nye = ja ? [...new Set([...gamle, ...deler])] : gamle.filter((x) => !deler.includes(x));
+      if (nye.join() !== gamle.join()) S.writeBlocked(code.value, spill, nye.slice(-800)).catch(() => {});
+    });
 
     /* ---------- Beskjeder fra mobilene ---------- */
     const playing = computed(() => ['ask', 'argue', 'form', 'rank', 'auction'].includes(st.value.phase));
@@ -505,7 +730,12 @@ createApp({
       tilbake: () => { if (st.value.phase === 'rank' && st.value.rank.lists) cancelTwist(); },
       nullstill: () => resetScore(),
       lyd: () => setState({ muted: !st.value.muted }),
-      igjen: () => setState({ used: [] }),
+      igjen: async () => { await S.clearUsed(code.value); await setState({ used: [] }); },
+      flere: () => { if (st.value.phase === 'egenferdig') egenFlere(); },
+      slutt: () => { if (st.value.egen) egenSlutt(); },
+      lagre: (...ord) => { if (st.value.egen) lagrePakke(ord.join(' ')); },
+      pakke: (kode) => { if (st.value.phase === 'egenlengde') brukPakke(kode); },
+      utenpakke: () => { if (st.value.phase === 'egenlengde') setState({ egen: { ...st.value.egen, fra: [], feil: '' } }); },
       avslutt: () => endRoom(),
       merge: (a, b) => merge(a, b),
       fjern: (seat) => { if (players.value.some((x) => x.seat === seat)) free(seat); }
@@ -569,7 +799,8 @@ createApp({
       clearTimeout(readyTimer);
       if (screen.value !== 'host') return;
       const home = st.value.phase === 'menu' && st.value.home;
-      if (allReady.value && home && menu.value.some((g) => g.id === home && g.left)) readyTimer = setTimeout(() => { setState({ home: null }); nextTask(home); }, WAIT.ready);
+      if (allReady.value && home) readyTimer = setTimeout(() => { setState({ home: null }); nextTask(home); }, WAIT.ready);
+      else if (allReady.value && st.value.mode === 'egen' && ['reveal', 'formreveal'].includes(st.value.phase)) readyTimer = setTimeout(() => egenNeste(false), WAIT.ready);
       else if (allReady.value) readyTimer = setTimeout(toVote, WAIT.ready);
       else if (allVoted.value) readyTimer = setTimeout(() => nextTask(pick(leaders.value)), WAIT.vote);
     });
@@ -750,9 +981,10 @@ createApp({
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); clearInterval(tick); });
 
     return {
-      match, mergePick, mergeTap, farthest, spot, mapDown, mapMove, mapUp, turn, turnSeat, isFree, canAct, isOut, teamOf, slotsLeft, bid, bidMin, bidMax, sendTurn, canReady, isReady, readyCount, allReady, voteOf, votersFor, voteCount, allVoted, leaders, toVote, toggleReady, castVote, groups, perRow, CONFETTI, playing, command, menuOpen, menuCommand, prepLeft, soldLeft, goOut, players, active, two, othersName, lobby, inRound, pageUrl, invited, home, homeScore, preset, openGame, toHub, pointSum, screen, error, busyText, code, name, joinCode, pin, confirming, sending, st, locked, seats, nameOf, full, mySeat, game, task, options, optionText,
-      answers, voters, allIn, duelSide, secondsLeft, menu, anyLeft, total, perGame, duels, verdict, createRoom, openLocked, join, leave, play, next,
-      restartGame, judge, toMenu, toScore, free, freeTv,  shortUrl, qrSvg, fullscreen, myAnswer, myTurn, answer, other,
+      match, mergePick, mergeTap, farthest, spot, mapDown, mapMove, mapUp, turn, turnSeat, isFree, canAct, isOut, teamOf, slotsLeft, bid, bidMin, bidMax, sendTurn, canReady, isReady, readyCount, allReady, voteOf, votersFor, voteCount, allVoted, leaders, toVote, toggleReady, castVote, groups, perRow, egen, pott, avTekst, kravSum, framdrift, erFerdig, ark, skrevet, feltFeil, arkFeil, rettet, byttSpill, sendArk, endreArk, lengdeStemme, stemLengde, pakkeKode, pakkeNavn, sendPakke, sendLagre, kanVurdere, minVurdering, vurder, LENGDER: E.LENGDER, HINT: E.HINT, MAKS: E.MAKS, GAME,
+      CONFETTI, playing, command, menuOpen, menuCommand, prepLeft, soldLeft, goOut, players, active, two, othersName, lobby, inRound, pageUrl, invited, home, homeScore, preset, openGame, toHub, pointSum, screen, error, busyText, code, name, joinCode, pin, confirming, sending, st, locked, seats, nameOf, full, mySeat, game, task, options, optionText,
+      answers, voters, allIn, duelSide, secondsLeft, menu, total, perGame, duels, verdict, createRoom, openLocked, join, leave, play, next,
+      judge, toMenu, toScore, free, freeTv,  shortUrl, qrSvg, fullscreen, myAnswer, myTurn, answer, other,
       rank, rankDone, rankStatus, sim, simBefore, fightLeft, did, links, isHot, movedText, ranked, twist, fight, endFight, cancelTwist,
       placed, slots, current, place, swapPick, swapTo, preview, tapSwap, sendSwap, draft, moveDraft, sendDraft,
       motor, formAnswer, formSaid, picksOf, rolesOf, formVerdict, likeness, hasPoints, form, mineSent, setRole, togglePick, pointsLeft, addPoints, formReady, sendForm, sendNever,
