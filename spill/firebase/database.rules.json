@@ -110,6 +110,13 @@
             }
           }
         },
+        "tegninger": {
+          ".write": "auth != null && !newData.exists() && root.child('spillkveld/' + $code + '/host').val() === auth.uid",
+          "$seat": {
+            ".write": "auth != null && ($seat.matches(/^[ab]$/) || ($code !== '1210' && $seat.matches(/^[c-h]$/))) && root.child('spillkveld/' + $code + '/players/' + $seat + '/uid').val() === auth.uid",
+            ".validate": "($seat.matches(/^[ab]$/) || ($code !== '1210' && $seat.matches(/^[c-h]$/))) && newData.isString() && newData.val().length < 8000"
+          }
+        },
         "brukt": { "$spill": {
           ".write": "auth != null && root.child('spillkveld/' + $code + '/host').val() === auth.uid",
           ".validate": "$spill.matches(/^[a-z]{2,20}$/) && newData.isString() && newData.val().length < 40000"
