@@ -6,22 +6,27 @@ import * as F from './forms.js';
 import * as T from './turn.js';
 import * as K from './trekk.js';
 import * as E from './egen.js';
+import * as H from './hjerne.js';
+import * as D from './tegn.js';
+import * as M from './midt.js';
 import { sfx, setMuted, unlock } from './sound.js';
 import { Sorter } from './sorter.js';
+import { registrer } from './komponenter.js';
 
-const { createApp, ref, computed, watch, onMounted, onBeforeUnmount } = Vue;
+const { createApp, provide, ref, computed, watch, onMounted, onBeforeUnmount } = Vue;
 
 const SESSION = 'spill-session-v1';
 const NAME = 'spill-name-v1';
 const SECONDS = 30;
 const FIGHT_SECONDS = 60;
 const PREP_SECONDS = 6; // før klokka i Forsvareren starter av seg selv
+const DRAW_SECONDS = 90; // Halv tegning
 const SOLD_SECONDS = 10; // uten nytt bud i den åpne auksjonen
 const COMMANDS = 99999; // «runden» der mobilene legger beskjeder til TV-en
 const params = new URLSearchParams(location.search);
 const EMU = params.has('emu');
 // Pausene før noe skjer av seg selv. Korte i testene.
-const WAIT = EMU ? { ready: 250, vote: 350, reveal: 350, prep: 1 } : { ready: 1500, vote: 1800, reveal: 900, prep: PREP_SECONDS };
+const WAIT = EMU ? { ready: 250, vote: 350, reveal: 350, prep: 1, draw: 15 } : { ready: 1500, vote: 1800, reveal: 900, prep: PREP_SECONDS, draw: DRAW_SECONDS };
 // Antall Men-runder i testene.
 const MEN = EMU && params.has('men') ? Number(params.get('men')) : null;
 
@@ -31,6 +36,11 @@ const save = (k, v) => { try { v == null ? localStorage.removeItem(k) : localSto
 const parse = (s) => { try { return JSON.parse(s); } catch (e) { return null; } };
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const MIN = 2;
+// Fasene der en runde pågår, og der resultatet vises.
+const PAGAR = ['ask', 'argue', 'form', 'rank', 'auction', 'hjerne', 'midt'];
+const FERDIG = ['reveal', 'formreveal', 'lists', 'turndone', 'hjerneferdig', 'midtferdig'];
+/** Spill der alle velger ett av noen faste svar. */
+const erValg = (g) => !g.duell && !g.rang && !g.motor && !g.tur && !g.egen && !g.hjerne && !g.midt;
 const GAME = Object.fromEntries(GAMES.map((g) => [g.id, g]));
 // Siden spill/<mappe>/ åpner rett i ett spill.
 const PRESET = GAME[document.documentElement.dataset.spill] ? document.documentElement.dataset.spill : null;
@@ -43,13 +53,15 @@ const TASK = Object.fromEntries(TASKS.map((t) => [t.id, t]));
 // fase 3: form (begge svarer) | formreveal (result: { answers, sim, gained })
 // egen modus: egenlengde | egenskriv | egenferdig, og ellers vanlige runder. state.egen følger med (se egen.js). Selve tekstene ligger
 // utenfor rommet til de trekkes. task er hele oppgaven (se trekk.js), så mobilene trenger ikke innholdet.
+// midt (state.midt.steg: hint, gjett) | midtferdig, se midt.js
+// hjerne (alle skriver et ord, se hjerne.js) | hjerneferdig. Halv tegning er en form: state.tegn er { end, grupper }, se tegn.js
 // fase 4: auction (se turn.js) | turndone. Auksjonen ligger i state.turn
 // rank: { step: blind | full | swap | again, order, lists: {a, b}, sims: [], fight, end, swaps, moved, done: [] }
 // TV-en styres ikke. Verten går videre av seg selv, og mobilene sender beskjeder (cmd teller dem).
 // home: spillet dere er inne i, eller null for oversikten
-const freshState = (home = null) => ({ phase: 'menu', cmd: 0, muted: false, home, round: 0, mode: null, game: null, task: null, duel: null, rank: null, turn: null, result: null, used: [], egen: null, av: null, pakker: [], stats: {}, points: {} });
+const freshState = (home = null) => ({ phase: 'menu', cmd: 0, muted: false, home, round: 0, mode: null, game: null, task: null, duel: null, rank: null, turn: null, hjerne: null, tegn: null, midt: null, midtGiver: null, result: null, used: [], egen: null, av: null, pakker: [], stats: {}, points: {} });
 
-createApp({
+registrer(createApp({
   components: { Sorter },
   setup() {
     const screen = ref('start'); // start | busy | host | player
@@ -101,7 +113,7 @@ createApp({
     const task = computed(() => (st.value.task ? { id: st.value.task.id, spill: st.value.task.spill, kilde: st.value.task.kilde, ...st.value.task.innhold } : null));
     const options = computed(() => {
       if (!game.value) return [];
-      if (game.value.rang || game.value.motor || game.value.tur) return [];
+      if (game.value.rang || game.value.motor || game.value.tur || game.value.hjerne || game.value.midt || game.value.egen) return [];
       if (game.value.valg === 'oppgave') return task.value ? task.value.items.map((text, i) => ({ id: String(i), text })) : [];
       if (game.value.valg === 'personer') return active.value.map((x) => ({ id: x.seat, text: x.name, seat: x.seat }));
       return game.value.valg.map((text, i) => ({ id: String(i), text }));
@@ -149,7 +161,12 @@ createApp({
 
     /* ---------- Skala, Plukk og Poeng ---------- */
     const motor = computed(() => (game.value && game.value.motor) || null);
-    const formAnswer = (seat) => (motor.value && task.value ? F.read(motor.value, (((data.value && data.value.answers) || {})['r' + st.value.round] || {})[seat], task.value) : null);
+    /* ---------- Halv tegning ---------- */
+    const tegning = (seat) => D.les(((data.value && data.value.tegninger) || {})[seat], st.value.round);
+    const tegnLeft = computed(() => (st.value.tegn ? Math.max(0, Math.ceil((st.value.tegn.end - now.value) / 1000)) : 0));
+    /** Figurene på TV-en: delene under hverandre, med strekene til hver. */
+    const figurer = computed(() => (motor.value === 'tegn' && st.value.phase === 'formreveal' && st.value.tegn ? st.value.tegn.grupper.map((g) => g.map((seat) => ({ seat, streker: (tegning(seat) || { streker: [] }).streker }))) : []));
+    const formAnswer = (seat) => (motor.value === 'tegn' ? ((x) => (x && x.ferdig ? x.streker : null))(tegning(seat)) : motor.value && task.value ? F.read(motor.value, (((data.value && data.value.answers) || {})['r' + st.value.round] || {})[seat], task.value) : null);
     const formAllIn = computed(() => st.value.phase === 'form' && ids.value.length > 1 && ids.value.every((x) => formAnswer(x) !== null));
     const formSaid = (seat) => (st.value.phase === 'formreveal' && st.value.result ? st.value.result.answers[seat] : null);
     /** Tingene en spiller valgte, i Øde øy. Felles ting kommer først. */
@@ -168,9 +185,12 @@ createApp({
         oy: () => `${v[0].filter((i) => v.every((z) => z.includes(i))).length} av ${F.PICKS} er felles.`,
         liste: () => { const n = new Set([...match.value.hit].map((id) => match.value.group[id])).size; return n ? `${n} treff. Er to svar like? Trykk på dem på mobilen.` : 'Ingen treff. Er to svar like? Trykk på dem på mobilen.'; },
         kart: () => { const k = farthest.value; return k === null ? '' : `Lengst fra hverandre: ${task.value.items[k]}.`; },
+        kjenner: () => { const t = Object.entries(F.treff(x.answers)).filter(([, ok]) => ok).map(([s]) => nameOf(s)); return !t.length ? 'Ingen gjettet riktig.' : t.length === v.length ? (pair ? 'Begge gjettet riktig.' : 'Alle gjettet riktig.') : `${t.join(' og ')} gjettet riktig.`; },
+        tegn: () => 'Hvem er kunstneren? Diskuter.',
         hundre: () => (pair ? `${x.sim} av 100 poeng ligger likt.` : 'Snittet av alle par.')
       }[motor.value]();
-      return { title: `${x.sim} % like`, text, agree: x.sim === 100, apart: x.sim < 50 };
+      if (motor.value === 'tegn') return { title: 'Slik ble det', text, agree: false, apart: false };
+      return { title: `${x.sim} % ${motor.value === 'kjenner' ? 'treff' : 'like'}`, text, agree: x.sim === 100, apart: x.sim < 50 };
     });
 
     /* ---------- Topp fem og Kartet ---------- */
@@ -199,6 +219,25 @@ createApp({
     });
     const spot = ref(null);
 
+    /* ---------- Samme hjerne ---------- */
+    const hjerne = computed(() => (game.value && game.value.hjerne && ['hjerne', 'hjerneferdig'].includes(st.value.phase) ? st.value.hjerne : null));
+    const hjerneOrd = (seat) => (hjerne.value ? H.les((((data.value && data.value.answers) || {})['r' + st.value.round] || {})[seat], hjerne.value) : null);
+    const hjerneAllIn = computed(() => st.value.phase === 'hjerne' && !!hjerne.value && ids.value.length > 1 && ids.value.every((x) => hjerneOrd(x) !== null));
+    const hjerneSist = computed(() => (hjerne.value && hjerne.value.historie.length ? hjerne.value.historie[hjerne.value.historie.length - 1] : null));
+    const hjerneVerdict = computed(() => {
+      const h = hjerne.value;
+      if (!h || st.value.phase !== 'hjerneferdig') return null;
+      const n = h.historie.length;
+      return h.klart ? { title: 'Samme hjerne!', text: `«${h.fasit}» på ${n} forsøk.`, agree: true } : { title: 'Ikke samme hjerne i dag', text: `${n} forsøk, og fortsatt uenige.`, agree: false };
+    });
+
+    /* ---------- Midt imellom ---------- */
+    const midt = computed(() => (game.value && game.value.midt && ['midt', 'midtferdig'].includes(st.value.phase) ? st.value.midt : null));
+    const midtSvar = (seat) => (midt.value ? M.les((((data.value && data.value.answers) || {})['r' + st.value.round] || {})[seat], midt.value, seat) : null);
+    const midtSvarer = computed(() => (midt.value ? M.svarer(midt.value, ids.value) : []));
+    const midtAllIn = computed(() => st.value.phase === 'midt' && midtSvarer.value.length > 0 && midtSvarer.value.every((x) => midtSvar(x) !== null));
+    const midtFasit = computed(() => (midt.value && st.value.phase === 'midtferdig' ? M.fasit(midt.value) : null));
+
     /* ---------- Draft og auksjon ---------- */
     const turn = computed(() => st.value.turn || null);
     const turnSeat = computed(() => (turn.value ? turn.value.seat : null));
@@ -214,7 +253,7 @@ createApp({
 
     /* ---------- Klar og stemming ---------- */
     const answersIn = (round) => ((data.value && data.value.answers) || {})['r' + round] || {};
-    const canReady = computed(() => ['menu', 'reveal', 'formreveal', 'lists', 'turndone', 'score'].includes(st.value.phase));
+    const canReady = computed(() => ['menu', 'score', ...FERDIG].includes(st.value.phase));
     const isReady = (seat) => canReady.value && answersIn(st.value.round + 1)[seat] === 'klar';
     const readyCount = computed(() => players.value.filter((x) => isReady(x.seat)).length);
     const allReady = computed(() => canReady.value && full.value && readyCount.value === players.value.length);
@@ -238,10 +277,10 @@ createApp({
     const menu = computed(() => GAMES);
     const total = computed(() => {
       let n = 0, agree = 0;
-      for (const g of GAMES) if (!g.duell && !g.rang && !g.motor && !g.tur && !g.egen && st.value.stats[g.id]) { n += st.value.stats[g.id].n; agree += st.value.stats[g.id].agree; }
+      for (const g of GAMES) if (erValg(g) && st.value.stats[g.id]) { n += st.value.stats[g.id].n; agree += st.value.stats[g.id].agree; }
       return { n, agree, pct: n ? Math.round(100 * agree / n) : null };
     });
-    const perGame = computed(() => GAMES.filter((g) => !g.duell && !g.rang && !g.motor && !g.tur && !g.egen && st.value.stats[g.id]).map((g) => {
+    const perGame = computed(() => GAMES.filter((g) => erValg(g) && st.value.stats[g.id]).map((g) => {
       const s = st.value.stats[g.id];
       return { id: g.id, navn: g.navn, n: s.n, agree: s.agree, pct: Math.round(100 * s.agree / s.n) };
     }));
@@ -250,8 +289,8 @@ createApp({
       for (const g of GAMES) if (g.rang && st.value.stats[g.id]) { n += st.value.stats[g.id].n; sum += st.value.stats[g.id].sum; }
       return { n, pct: n ? Math.round(sum / n) : null };
     });
-    const likeness = computed(() => GAMES.filter((g) => g.motor && st.value.stats[g.id]).map((g) => ({ id: g.id, navn: g.navn, pct: Math.round(st.value.stats[g.id].sum / st.value.stats[g.id].n) })));
-    const hasPoints = computed(() => !!st.value.stats.forsvarer || !!st.value.stats.enig);
+    const likeness = computed(() => GAMES.filter((g) => ((g.motor && g.motor !== 'tegn') || g.hjerne || g.midt) && st.value.stats[g.id]).map((g) => ({ id: g.id, navn: g.navn, hva: g.hjerne ? 'klart' : g.motor === 'kjenner' || g.midt ? 'treff' : 'likhet', pct: Math.round(st.value.stats[g.id].sum / st.value.stats[g.id].n) })));
+    const hasPoints = computed(() => !!st.value.stats.forsvarer || !!st.value.stats.enig || !!st.value.stats.kjenner);
     const pointSum = (seat) => Object.values(st.value.points).reduce((t, p) => t + (p[seat] || 0), 0);
     const home = computed(() => menu.value.find((g) => g.id === st.value.home) || null);
     /** Stillingen i spillet dere er inne i, i én setning. */
@@ -259,7 +298,9 @@ createApp({
       const g = home.value, s = g && st.value.stats[g.id];
       if (!s) return '';
       const p = st.value.points[g.id], pts = p ? ` Poeng: ${players.value.map((x) => `${x.name} ${p[x.seat] || 0}`).join(', ')}.` : '';
-      if (g.duell || g.tur) return `${s.n} ${s.n === 1 ? 'runde' : 'runder'} spilt.${pts}`;
+      if (g.hjerne) return `Samme ord ${Math.round(s.sum / 100)} av ${s.n} ganger.`;
+      if (g.motor === 'kjenner' || g.midt) return `${Math.round(s.sum / s.n)} % treff over ${s.n} ${s.n === 1 ? 'runde' : 'runder'}.${pts}`;
+      if (g.duell || g.tur || g.motor === 'tegn') return `${s.n} ${s.n === 1 ? 'runde' : 'runder'} spilt.${pts}`;
       if (g.rang || g.motor) return `Dere er ${Math.round(s.sum / s.n)} % like over ${s.n} ${s.n === 1 ? 'runde' : 'runder'}.${pts}`;
       return `Enige ${s.agree} av ${s.n} ganger.`;
     });
@@ -291,6 +332,14 @@ createApp({
         return { title: 'Dommerne er uenige', text: 'Saken må opp til muntlig behandling. Nå.', agree: false };
       }
       return r.agree ? { title: 'Enige', text: 'Er dere helt sikre på hvorfor?', agree: true } : { title: 'Uenige', text: many ? `${count}.` : 'Forklar dere.', agree: false };
+    });
+
+    /** Resultatet av runden, likt for alle spillene: { title, text, agree, apart }. agree gir grønn flate og konfetti. */
+    const dommen = computed(() => {
+      if (verdict.value) return { ...verdict.value, apart: !verdict.value.agree };
+      const p = midtFasit.value && midtFasit.value.pct;
+      if (midtFasit.value) return { title: `${p} % treff`, text: p >= 90 ? 'Dere leser hverandres tanker.' : p >= 60 ? 'Nesten på linje.' : 'Forklar hintet.', agree: p >= 90, apart: p < 40 };
+      return formVerdict.value || hjerneVerdict.value;
     });
 
     /* ---------- Tilkobling ---------- */
@@ -399,8 +448,11 @@ createApp({
       const newRank = g.rang ? { step: g.id === 'ranking' ? 'full' : 'blind', order: R.shuffled(), lists: null, sims: [], fight: null, end: null, swaps: null, moved: null, done: [] } : null;
       const newTurn = g.tur ? T.newGame(players.value.map((x) => x.seat)) : null;
       const duel = g.duell ? { seat: pick(players.value).seat, side: pick(['for', 'mot']), end: Date.now() + (WAIT.prep + SECONDS) * 1000 } : null;
+      const giver = g.midt ? M.nesteGiver(players.value.map((x) => x.seat), st.value.midtGiver) : null;
+      const tegn = g.motor === 'tegn' ? { end: Date.now() + WAIT.draw * 1000, grupper: D.grupper(players.value.map((x) => x.seat)) } : null;
       await S.clearAnswers(code.value).catch(() => {});
-      await setState({ phase: newTurn ? 'auction' : g.motor ? 'form' : newRank ? 'rank' : duel ? 'argue' : 'ask', mode, game: g.id, task: oppgave, duel, rank: newRank, turn: newTurn, result: null, av: null, seats: players.value.map((x) => x.seat), round: st.value.round + 1, ...more });
+      if (st.value.tegn) await S.clearDrawings(code.value).catch(() => {});
+      await setState({ phase: g.hjerne ? 'hjerne' : g.midt ? 'midt' : newTurn ? 'auction' : g.motor ? 'form' : newRank ? 'rank' : duel ? 'argue' : 'ask', mode, game: g.id, task: oppgave, duel, rank: newRank, turn: newTurn, hjerne: g.hjerne ? H.ny(oppgave.innhold.items) : null, tegn, midt: g.midt ? M.ny(giver) : null, midtGiver: giver || st.value.midtGiver, result: null, av: null, seats: players.value.map((x) => x.seat), round: st.value.round + 1, ...more });
     }
     let trekker = false;
     /** Ny oppgave. mode er et spill, 'mix' for et tilfeldig spill, eller 'egen'. */
@@ -449,14 +501,37 @@ createApp({
     const openGame = (id) => setState({ home: id });
     const toHub = () => setState({ phase: 'menu', home: null });
     const toScore = () => setState({ phase: 'score', round: st.value.round + 1, game: null, task: null, duel: null, rank: null, turn: null, result: null });
-    function showForm() {
+    /** Alle har gitt hint, eller gjettet, i Midt imellom. */
+    function midtNeste() {
+      if (!midtAllIn.value) return;
+      const s = st.value, m = M.neste(midt.value, Object.fromEntries(midtSvarer.value.map((x) => [x, midtSvar(x)]))), old = s.stats[s.game] || { n: 0, sum: 0 };
+      return setState(m.steg === 'ferdig' ? { midt: m, phase: 'midtferdig', stats: { ...s.stats, [s.game]: { n: old.n + 1, sum: old.sum + M.fasit(m).pct } } } : { midt: m });
+    }
+    /** Alle har svart på dette forsøket i Samme hjerne. */
+    function hjerneNeste() {
+      if (!hjerneAllIn.value) return;
+      return setHjerne(H.neste(hjerne.value, Object.fromEntries(ids.value.map((x) => [x, hjerneOrd(x)]))));
+    }
+    function setHjerne(h) {
+      const s = st.value, old = s.stats[s.game] || { n: 0, sum: 0 };
+      // Var runden alt talt som ikke klart, rettes tellingen.
+      const n = s.phase === 'hjerneferdig' ? 0 : 1;
+      return setState(h.ferdig ? { hjerne: h, phase: 'hjerneferdig', stats: { ...s.stats, [s.game]: { n: old.n + n, sum: old.sum + (h.klart ? 100 : 0) } } } : { hjerne: h });
+    }
+    function showForm(slutt) {
+      if (motor.value === 'tegn') {
+        if (!formAllIn.value && slutt !== true) return;
+        const s = st.value, n = (s.stats[s.game] || { n: 0 }).n + 1;
+        return setState({ phase: 'formreveal', result: { answers: {}, sim: 100 }, stats: { ...s.stats, [s.game]: { n } } });
+      }
       if (!formAllIn.value) return;
       const s = st.value, ans = Object.fromEntries(ids.value.map((x) => [x, formAnswer(x)]));
-      const sim = F.pairMean(Object.values(ans), (x, y) => F.similarity(motor.value, x, y));
+      const treff = motor.value === 'kjenner' ? F.treff(ans) : null, talt = treff ? Object.values(treff).filter((x) => x !== null) : [];
+      const sim = treff ? (talt.length ? Math.round(100 * talt.filter(Boolean).length / talt.length) : 0) : F.pairMean(Object.values(ans), (x, y) => F.similarity(motor.value, x, y));
       // Med to gjettes den andres tall, med flere snittet av de andre.
       const meanOfOthers = (seat) => { const o = ids.value.filter((x) => x !== seat).map((x) => ans[x].own); return o.reduce((t, x) => t + x, 0) / o.length; };
       const old = s.stats[s.game] || { n: 0, sum: 0 };
-      const gained = motor.value === 'skala' ? Object.fromEntries(ids.value.map((x) => [x, F.guessPoints(ans[x].guess, meanOfOthers(x))])) : null;
+      const gained = motor.value === 'skala' ? Object.fromEntries(ids.value.map((x) => [x, F.guessPoints(ans[x].guess, meanOfOthers(x))])) : treff ? Object.fromEntries(ids.value.map((x) => [x, treff[x] ? 1 : 0])) : null;
       setState({
         phase: 'formreveal', av: avNaa(), result: { answers: ans, sim, gained },
         stats: { ...s.stats, [s.game]: { n: old.n + 1, sum: old.sum + sim } },
@@ -701,7 +776,7 @@ createApp({
     const sendLagre = () => { const n = E.rens(pakkeNavn.value).slice(0, E.MAKS.navn); if (n) { pakkeNavn.value = ''; return command(`lagre ${n}`); } };
 
     /* ---------- 👍 og 👎 ---------- */
-    const kanVurdere = computed(() => ['reveal', 'formreveal', 'lists', 'turndone'].includes(st.value.phase) && !!task.value);
+    const kanVurdere = computed(() => FERDIG.includes(st.value.phase) && !!task.value);
     const vurdertAv = (seat) => (((data.value && data.value.vurdert) || {})[task.value && task.value.id] || {})[seat];
     const minVurdering = computed(() => (mySeat.value && task.value ? vurdertAv(mySeat.value) : undefined));
     async function vurder(v) {
@@ -718,7 +793,7 @@ createApp({
     });
 
     /* ---------- Beskjeder fra mobilene ---------- */
-    const playing = computed(() => ['ask', 'argue', 'form', 'rank', 'auction'].includes(st.value.phase));
+    const playing = computed(() => PAGAR.includes(st.value.phase));
     const COMMAND = {
       hopp: () => { if (playing.value) next(); },
       stopp: () => { if (st.value.phase !== 'menu') toMenu(); },
@@ -739,6 +814,7 @@ createApp({
       utenpakke: () => { if (st.value.phase === 'egenlengde') setState({ egen: { ...st.value.egen, fra: [], feil: '' } }); },
       avslutt: () => endRoom(),
       merge: (a, b) => merge(a, b),
+      likt: () => { if (hjerne.value && hjerneSist.value && !hjerne.value.klart) setHjerne(H.godkjenn(hjerne.value)); },
       fjern: (seat) => { if (players.value.some((x) => x.seat === seat)) free(seat); }
     };
     const command = (what) => write(COMMANDS, `${st.value.cmd} ${what}`);
@@ -764,6 +840,8 @@ createApp({
       const p = st.value.phase;
       if (p === 'ask') return Object.keys(answers.value).length;
       if (p === 'form') return ids.value.filter((x) => formAnswer(x) !== null).length;
+      if (p === 'midt') return midtSvarer.value.filter((x) => midtSvar(x) !== null).length;
+      if (p === 'hjerne') return ids.value.filter((x) => hjerneOrd(x) !== null).length;
       if (p === 'rank' && rank.value) return ids.value.filter(rankDone).length;
       return 0;
     }, 'lock');
@@ -773,10 +851,12 @@ createApp({
       else if (p === 'ask' && bp === 'argue') sfx('end');
       else if (p === 'reveal') sfx(verdict.value && verdict.value.agree ? 'agree' : 'apart');
       else if (p === 'formreveal') sfx(st.value.result.sim >= 50 ? 'agree' : 'apart');
+      else if (p === 'midtferdig') sfx(midtFasit.value && midtFasit.value.pct >= 60 ? 'agree' : 'apart');
+      else if (p === 'hjerneferdig') sfx(st.value.hjerne.klart ? 'agree' : 'apart');
       else if (p === 'lists') sfx('reveal');
       else if (p === 'turndone') sfx('done');
     });
-    onHost(() => (st.value.phase === 'argue' && !prepLeft.value && secondsLeft.value <= 5 ? secondsLeft.value : st.value.phase === 'lists' && rank.value && rank.value.fight !== null && fightLeft.value <= 5 ? fightLeft.value : soldLeft.value !== null && soldLeft.value <= 3 ? soldLeft.value : 99), (n) => { if (n > 0 && n < 99) sfx('tick'); });
+    onHost(() => (st.value.phase === 'argue' && !prepLeft.value && secondsLeft.value <= 5 ? secondsLeft.value : st.value.phase === 'lists' && rank.value && rank.value.fight !== null && fightLeft.value <= 5 ? fightLeft.value : st.value.phase === 'form' && motor.value === 'tegn' && tegnLeft.value <= 5 ? tegnLeft.value : soldLeft.value !== null && soldLeft.value <= 3 ? soldLeft.value : 99), (n) => { if (n > 0 && n < 99) sfx('tick'); });
     onHost(() => (st.value.phase === 'auction' && turn.value && turn.value.high ? `${turn.value.turn}|${turn.value.high.amount}|${turn.value.high.seat}` : ''), (a) => { if (a) sfx('bid'); });
     onHost(() => (turn.value && turn.value.last && ['auction'].includes(st.value.phase) ? `${st.value.round}|${turn.value.turn}` : ''), (a, b) => { if (a && b !== a) sfx('sold'); });
 
@@ -833,6 +913,20 @@ createApp({
       clearTimeout(formTimer);
       if (screen.value === 'host' && formAllIn.value) formTimer = setTimeout(showForm, WAIT.reveal);
     });
+    onHost(() => (hjerne.value ? `${st.value.round}|${hjerne.value.steg}` : ''), (a, b) => { if (a && b && a.split('|')[0] === b.split('|')[0]) sfx('reveal'); });
+    onHost(() => (midt.value ? `${st.value.round}|${midt.value.steg}` : ''), (a, b) => { if (/gjett$/.test(a) && b) sfx('reveal'); });
+    // Går den som skulle skrive hintet, blir det en ny oppgave.
+    watch(() => screen.value === 'host' && !locked.value && st.value.phase === 'midt' && !!midt.value && midt.value.steg === 'hint' && !ids.value.includes(midt.value.giver) && full.value, (borte) => { if (borte) next(); });
+    let midtTimer = null;
+    watch(() => [screen.value, st.value.round, midt.value && midt.value.steg, midtAllIn.value].join(), () => {
+      clearTimeout(midtTimer);
+      if (screen.value === 'host' && midtAllIn.value) midtTimer = setTimeout(midtNeste, WAIT.reveal);
+    });
+    let hjerneTimer = null;
+    watch(() => [screen.value, st.value.round, hjerne.value && hjerne.value.steg, hjerneAllIn.value].join(), () => {
+      clearTimeout(hjerneTimer);
+      if (screen.value === 'host' && hjerneAllIn.value) hjerneTimer = setTimeout(hjerneNeste, WAIT.reveal);
+    });
     let listTimer = null;
     watch(() => [screen.value, st.value.round, rankAllIn.value].join(), () => {
       clearTimeout(listTimer);
@@ -844,6 +938,8 @@ createApp({
       if (screen.value === 'host' && st.value.phase === 'argue' && d && d.end && now.value >= d.end) judge();
       const k = st.value.rank, t = st.value.turn;
       if (screen.value === 'host' && st.value.phase === 'lists' && k && k.end && now.value >= k.end) endFight();
+      // Ett sekund ekstra, så den siste streken kommer fram.
+      if (screen.value === 'host' && st.value.phase === 'form' && motor.value === 'tegn' && st.value.tegn && now.value >= st.value.tegn.end + 1000) showForm(true);
       if (screen.value === 'host' && st.value.phase === 'auction' && t && t.until && now.value >= t.until) sellNow();
     }, 200);
 
@@ -884,11 +980,62 @@ createApp({
       try { await S.writeAnswer(code.value, st.value.round, mySeat.value, JSON.stringify(value)); } catch (e) { error.value = e.message; }
       sending.value = false;
     }
+    // Halv tegning og Samme hjerne på mobilen.
+    const streker = ref([]), farge = ref(0), ordet = ref('');
+    const minDel = computed(() => (st.value.tegn && mySeat.value ? D.del(st.value.tegn.grupper, mySeat.value) : null));
+    const tegnFullt = computed(() => JSON.stringify(streker.value).length > D.MAKS - 40);
+    const tegnKo = { kjorer: false, neste: null };
+    /** Lagrer etter hver strek, så ingenting går tapt når tiden er ute eller siden lastes på nytt. Én skriving om gangen. */
+    async function lagreTegning(ferdig) {
+      tegnKo.neste = [st.value.round, D.skriv(st.value.round, streker.value, ferdig)];
+      if (tegnKo.kjorer) return;
+      tegnKo.kjorer = true;
+      while (tegnKo.neste) {
+        const [runde, tekst] = tegnKo.neste;
+        tegnKo.neste = null;
+        if (runde !== st.value.round) continue;
+        try { await S.writeDrawing(code.value, mySeat.value, tekst); } catch (e) { error.value = e.message; }
+      }
+      tegnKo.kjorer = false;
+    }
+    const tegnPunkt = (e) => {
+      const box = e.currentTarget.getBoundingClientRect(), to = (v, max) => Math.max(0, Math.min(max, Math.round(max * v)));
+      return [to((e.clientX - box.left) / box.width, D.B), to((e.clientY - box.top) / box.height, D.H)];
+    };
+    let tegner = false;
+    function tegnNed(e) {
+      if (tegnFullt.value) return;
+      tegner = true;
+      try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) { /* ok */ }
+      streker.value = [...streker.value, [farge.value, ...tegnPunkt(e)]];
+    }
+    function tegnDra(e) {
+      if (!tegner || tegnFullt.value) return;
+      const p = tegnPunkt(e), s = streker.value[streker.value.length - 1];
+      if (Math.hypot(p[0] - s[s.length - 2], p[1] - s[s.length - 1]) < 3) return;
+      streker.value = [...streker.value.slice(0, -1), [...s, ...p]];
+    }
+    function tegnOpp() { if (tegner) { tegner = false; lagreTegning(false); } }
+    const tegnAngre = () => { streker.value = streker.value.slice(0, -1); lagreTegning(false); };
+    const tegnFerdig = () => lagreTegning(true);
+    // Midt imellom på mobilen: hintet og gjettingene.
+    const hintet = ref(''), gjett = ref({});
+    const hintFeil = computed(() => (hintet.value ? M.feil(hintet.value) : null));
+    const midtAndre = computed(() => (midt.value && mySeat.value ? M.andre(midt.value, mySeat.value) : []));
+    const sendHint = async () => { if (midt.value && !M.feil(hintet.value)) await send({ s: 'hint', t: M.rens(hintet.value) }); };
+    const sendGjett = () => send({ s: 'gjett', v: Object.fromEntries(midtAndre.value.map((p) => [p, Number(gjett.value[p])])) });
+    watch(() => (midt.value ? `${st.value.round}|${midt.value.steg}|${mySeat.value}` : ''), () => { hintet.value = ''; gjett.value = Object.fromEntries(midtAndre.value.map((p) => [p, 50])); }, { immediate: true });
+    const ordFeil = computed(() => (hjerne.value && ordet.value ? H.feil(ordet.value, hjerne.value) : null));
+    const sendOrd = async () => { if (hjerne.value && !H.feil(ordet.value, hjerne.value)) await send({ s: hjerne.value.steg, t: H.rens(ordet.value) }); };
+    watch(() => (hjerne.value ? `${st.value.round}|${hjerne.value.steg}` : ''), () => { ordet.value = ''; });
     // Utkastet til svaret i fase 3. Nullstilles hver runde.
     const form = ref({});
     watch(() => [screen.value, st.value.round, st.value.game, mySeat.value].join(), () => {
       spot.value = motor.value === 'kart' ? 0 : null;
       mergePick.value = null;
+      ordet.value = '';
+      farge.value = 0;
+      streker.value = motor.value === 'tegn' && mySeat.value ? (tegning(mySeat.value) || { streker: [] }).streker : [];
       form.value = { own: null, guess: null, texts: Array(F.LIST).fill(''), map: task.value && task.value.items ? task.value.items.map(() => null) : [], price: '', roles: [null, null, null], picks: [], points: task.value && task.value.items ? task.value.items.map(() => 0) : [] };
     }, { immediate: true });
     const mineSent = computed(() => !!mySeat.value && formAnswer(mySeat.value) !== null);
@@ -913,7 +1060,7 @@ createApp({
     }
     const price = computed(() => { const t = String(form.value.price).replace(/\s/g, ''); return /^\d{1,9}$/.test(t) ? Number(t) : null; });
     const formValue = computed(() => ({
-      skala: { own: form.value.own, guess: form.value.guess }, pris: price.value, bytt: form.value.roles, oy: form.value.picks, hundre: form.value.points, liste: form.value.texts, kart: form.value.map
+      skala: { own: form.value.own, guess: form.value.guess }, pris: price.value, bytt: form.value.roles, oy: form.value.picks, hundre: form.value.points, liste: form.value.texts, kart: form.value.map, kjenner: { own: form.value.own, guess: form.value.guess, om: mySeat.value ? F.gjetterPa(ids.value, mySeat.value) : '' }
     }[motor.value]));
     const formReady = computed(() => !!motor.value && !!task.value && F.read(motor.value, JSON.stringify(formValue.value), task.value) !== null);
     const sendForm = () => { if (formReady.value) send(formValue.value); };
@@ -981,8 +1128,11 @@ createApp({
     onMounted(() => { window.addEventListener('keydown', onKey); window.addEventListener('pointerdown', unlock); window.addEventListener('keydown', unlock); resume(); });
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); clearInterval(tick); });
 
-    return {
-      match, mergePick, mergeTap, farthest, spot, mapDown, mapMove, mapUp, turn, turnSeat, isFree, canAct, isOut, teamOf, slotsLeft, bid, bidMin, bidMax, sendTurn, canReady, isReady, readyCount, allReady, voteOf, votersFor, voteCount, allVoted, leaders, toVote, toggleReady, castVote, groups, perRow, egen, pott, avTekst, kravSum, framdrift, erFerdig, ark, skrevet, feltFeil, arkFeil, rettet, byttSpill, sendArk, endreArk, lengdeStemme, stemLengde, pakkeKode, pakkeNavn, sendPakke, sendLagre, kanVurdere, minVurdering, vurder, LENGDER: E.LENGDER, HINT: E.HINT, MAKS: E.MAKS, GAME,
+    const rom = {
+      dommen, midt, midtSvarer, midtSvar, midtFasit, midtAndre, hintet, hintFeil, sendHint, gjett, sendGjett, HINT_LENGDE: M.LENGDE,
+      hjerne, hjerneOrd, hjerneSist, hjerneVerdict, ordet, ordFeil, sendOrd, HJERNE_MAKS: H.MAKS, ORD_LENGDE: H.LENGDE,
+      figurer, tegnLeft, streker, farge, minDel, tegnFullt, tegnNed, tegnDra, tegnOpp, tegnAngre, tegnFerdig, bane: D.bane, FARGER: D.FARGER, MERKER: D.MERKER, TB: D.B, TH: D.H,
+      gjetterPa: (s) => F.gjetterPa(ids.value, s), treff: F.treff, match, mergePick, mergeTap, farthest, spot, mapDown, mapMove, mapUp, turn, turnSeat, isFree, canAct, isOut, teamOf, slotsLeft, bid, bidMin, bidMax, sendTurn, canReady, isReady, readyCount, allReady, voteOf, votersFor, voteCount, allVoted, leaders, toVote, toggleReady, castVote, groups, perRow, egen, pott, avTekst, kravSum, framdrift, erFerdig, ark, skrevet, feltFeil, arkFeil, rettet, byttSpill, sendArk, endreArk, lengdeStemme, stemLengde, pakkeKode, pakkeNavn, sendPakke, sendLagre, kanVurdere, minVurdering, vurder, LENGDER: E.LENGDER, HINT: E.HINT, MAKS: E.MAKS, GAME,
       CONFETTI, playing, command, menuOpen, menuCommand, prepLeft, soldLeft, goOut, players, active, two, othersName, lobby, inRound, pageUrl, invited, home, homeScore, preset, openGame, toHub, pointSum, screen, error, busyText, code, name, joinCode, pin, confirming, sending, st, locked, seats, nameOf, full, mySeat, game, task, options, optionText,
       answers, voters, allIn, duelSide, secondsLeft, menu, total, perGame, duels, verdict, createRoom, openLocked, join, leave, play, next,
       judge, toMenu, toScore, free, freeTv,  shortUrl, qrSvg, fullscreen, myAnswer, myTurn, answer, other,
@@ -992,5 +1142,7 @@ createApp({
       ROLES: F.ROLES, PICKS: F.PICKS, STEP: F.STEP, kroner: F.kroner,
       cleanCode: S.cleanCode
     };
+    provide('spill', rom);
+    return rom;
   }
-}).mount('#app');
+})).mount('#app');
