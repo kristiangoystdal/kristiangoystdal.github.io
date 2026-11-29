@@ -38,13 +38,27 @@ let nr = 0;
 const fill = async (p, tag, text) => { const n = await p.locator('.write input').count(); for (let i = 0; i < n; i++) await p.locator('.write input').nth(i).fill(text ? text(i) : `${tag} tekst ${++nr}`); return n; };
 const sendIn = (p) => p.getByRole('button', { name: /^Send inn/ }).click();
 /** Spiller én runde: alle svarer. Gir oppgaveteksten. */
+const sett = new Set();
 const play = async ({ tv, ph }) => {
   await tv.locator('.verdict').waitFor({ state: 'detached' }); await tv.locator('.round .question h1').waitFor();
   const t = await tv.locator('.question h1').innerText(), g = await tv.locator('.game-name').innerText();
   assert.equal(await tv.locator('.by').count(), 0, 'forfatteren vises ikke før runden er over');
   await noButtons(tv);
-  if (g.startsWith('Forsvareren')) { await Promise.any(ph.map((p) => p.getByRole('button', { name: 'Ferdig', exact: true }).click())); await tv.locator('.sides').waitFor(); for (const p of ph) await p.getByText(/Ble du overbevist|Nå dømmer/).waitFor(); }
-  else for (const p of ph) await p.locator('.choices .choice').first().waitFor();
+  if (g.startsWith('Forsvareren')) {
+    // Bare den som forsvarer, har knappen. Ikke la klikk fra de andre bli hengende til neste gang.
+    for (let i = 0, ferdig = false; i < 100 && !ferdig; i++) { for (const p of ph) { const k = p.getByRole('button', { name: 'Ferdig', exact: true }); if (!ferdig && await k.count()) { await k.click(); ferdig = true; } } if (!ferdig) await tv.waitForTimeout(100); }
+    await tv.locator('.sides').waitFor(); for (const p of ph) await p.getByText(/Ble du overbevist|Nå dømmer/).waitFor(); }
+  else if (/^(Hvor enig|Hva må du ha)/.test(g)) {
+    // Svaret sendes fra et skjema, og forfatteren skal ikke vises før begge har svart.
+    for (const [i, p] of ph.entries()) {
+      if (g.startsWith('Hvor enig')) for (const f of ['own', 'guess']) await p.locator(`[data-field=${f}] button`).nth(5 + i).click();
+      else await p.fill('.price-input', String(1000 * (i + 1)));
+      await p.getByRole('button', { name: 'Send svaret' }).click();
+      if (i < ph.length - 1) { await p.getByText('Venter på').waitFor(); assert.equal(await tv.locator('.by').count(), 0); }
+    }
+    sett.add(g.split(',')[0]);
+    await shot(tv, 'egen-' + (g.startsWith('Hvor') ? 'enig' : 'pris'));
+  } else for (const p of ph) await p.locator('.choices .choice').first().waitFor();
   for (const p of ph) if (await p.locator('.choices .choice').count()) await p.locator('.choices .choice').first().click();
   await tv.locator('.verdict .by').waitFor();
   return { t, g, by: await tv.locator('.by').innerText() };
@@ -149,6 +163,7 @@ try {
   for (const [i, p] of d.ph.entries()) { await fill(p, 'L' + i); await sendIn(p); }
   for (let i = 0; i < 18; i++) { const x = await play(d); assert.match(x.g, new RegExp(`runde ${i + 1} av 18`)); await klar(d.ph); }
   await d.tv.getByText('Alle rundene er spilt').waitFor();
+  assert.equal(sett.size, 2, 'Hvor enig? og Hva må du ha? har vært med');
   step('lang, n = 4: fire spillere og atten runder');
   assert.deepEqual(problems, []);
   console.log('EGEN OK');
