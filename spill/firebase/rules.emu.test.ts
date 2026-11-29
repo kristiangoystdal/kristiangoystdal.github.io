@@ -83,7 +83,7 @@ describe('rangeringshatten', () => {
   describe('det faste rommet, 1210, med plassene fra Spillkveld', () => {
     const L = 'rangeringshatten/1210'
     const cy = () => env.authenticatedContext('cy').database()
-    const seats = (host = 'mac', b = 'bo') => env.withSecurityRulesDisabled((c) => set(ref(c.database(), 'uenig/1210'), { host, created: 1, state: '{}', players: { a: { uid: 'ada', name: 'Ada' }, b: { uid: b, name: 'Bo' } } }))
+    const seats = (host = 'mac', b = 'bo') => env.withSecurityRulesDisabled((c) => set(ref(c.database(), 'spillkveld/1210'), { host, created: 1, state: '{}', players: { a: { uid: 'ada', name: 'Ada' }, b: { uid: b, name: 'Bo' } } }))
     const seedLocked = () => env.withSecurityRulesDisabled((c) => set(ref(c.database(), L), { ...newRoom(), players: { ada: '{"name":"Ada"}' }, rankings: { r0: { ada: '[0]' }, r1: { ada: '[1]' } } }))
 
     it('bare TV-en i Spillkveld kan lage det', async () => {
@@ -212,9 +212,9 @@ describe('hollowbell, two players', () => {
  * Det felles rommet for spillene (spill/felles): TV-en er host, de to mobilene sitter på plass a og b. Vanlige rom har en kode på fire bokstaver.
  * Koden 1210 er et fast rom som bare enhetene på de tre plassene kan lese.
  */
-describe('uenig', () => {
+describe('spillkveld', () => {
   const cy = () => env.authenticatedContext('cy').database()
-  const U = 'uenig/KQMX', L = 'uenig/1210'
+  const U = 'spillkveld/KQMX', L = 'spillkveld/1210'
   const room = (host = 'mac') => ({ host, created: 1, state: '{"phase":"menu"}' })
   const me = (uid: string, name = 'Navn') => ({ uid, name })
   const seedRoom = (path: string, extra = {}) => env.withSecurityRulesDisabled((c) => set(ref(c.database(), path), { ...room(), ...extra }))
@@ -222,9 +222,9 @@ describe('uenig', () => {
 
   it('vanlige koder er fire bokstaver, og bare 1210 er lov med tall', async () => {
     await assertSucceeds(set(ref(mac(), U), room()))
-    for (const c of ['KQM2', 'kqmx', 'KQMXX', '1211', '0000', 'KOLI']) await assertFails(set(ref(mac(), 'uenig/' + c), room()))
-    await assertFails(set(ref(nobody(), 'uenig/ABCD'), room()))
-    await assertFails(set(ref(ada(), 'uenig/ABCE'), room('mac')))
+    for (const c of ['KQM2', 'kqmx', 'KQMXX', '1211', '0000', 'KOLI']) await assertFails(set(ref(mac(), 'spillkveld/' + c), room()))
+    await assertFails(set(ref(nobody(), 'spillkveld/ABCD'), room()))
+    await assertFails(set(ref(ada(), 'spillkveld/ABCE'), room('mac')))
   })
 
   it('vanlige rom har åtte plasser, én per enhet, og ingen kan ta en opptatt plass', async () => {
@@ -262,7 +262,7 @@ describe('uenig', () => {
     await assertSucceeds(set(ref(mac(), `${U}/state`), '{}'))
     await assertFails(set(ref(mac(), `${U}/tull`), '1'))
     await assertFails(remove(ref(ada(), U)))
-    await assertFails(get(ref(ada(), 'uenig')))
+    await assertFails(get(ref(ada(), 'spillkveld')))
     await assertSucceeds(remove(ref(mac(), U)))
   })
 
