@@ -58,5 +58,21 @@ export const MALER = {
       ['å holde kontakten', 'vennskap'], ['å være venner', 'vennskap'], ['et sosialt liv', 'vennskap'],
       ['å ha ryddet', 'hjem'], ['husarbeid', 'hjem'], ['å ha gjort sin del', 'hjem']
     ]
+  }],
+  pris: [{
+    id: 'h', tekst: (a, b) => `${a} ${b}`,
+    a: [
+      ['Gå i klovnesko', 'lek', 'ute'], ['Snakke som Yoda', 'lek', 'tale'], ['Ha på fullt ridderutstyr', 'lek', 'ute'], ['Kle deg som en banan', 'lek', 'ute'], ['Gå med svømmeføtter', 'lek', 'ute'], ['Ha en papegøye på skulderen', 'lek', 'ute'], ['Ha på flosshatt og monokkel', 'lek', 'ute'],
+      ['Bare synge i stedet for å snakke', 'tale', 'lek'], ['Snakke om deg selv i tredjeperson', 'tale'], ['Ikke si et eneste ord', 'tale', 'avhold'], ['Bare svare med spørsmål', 'tale'], ['Snakke med fransk aksent', 'tale'], ['Avslutte alle setninger med «min herre»', 'tale'],
+      ['Klare deg uten mobil', 'avhold'], ['Klare deg uten kaffe og brus', 'avhold'], ['Klare deg uten varmtvann', 'avhold'], ['Ikke bruke strøm', 'avhold'], ['Ikke spise noe søtt', 'avhold'], ['Ikke se på en skjerm', 'avhold'],
+      ['Bare spise havregrøt', 'mat', 'avhold'], ['Bare spise mat som er grønn', 'mat', 'avhold'], ['Bare spise babymat', 'mat', 'avhold'], ['Spise alt med en spade', 'mat'], ['Drikke all drikke fra en støvel', 'mat'],
+      ['Sove på en benk', 'bo'], ['Sove i et badekar med is rundt', 'bo'], ['Bo i et telt', 'bo'], ['Bo med en struts', 'bo'], ['Bo på en øy uten andre folk', 'bo'], ['Bo i et spøkelseshus', 'bo'], ['Bo i et butikkvindu', 'bo'],
+      ['Være bussjåfør', 'yrke'], ['Være statue på torget', 'yrke'], ['Være hushjelp for eksen din', 'yrke'], ['Være assistenten til en sint kokk', 'yrke'], ['Være guide i en by du aldri har vært i', 'yrke']
+    ],
+    b: [
+      ['en hel dag', 'lek', 'tale', 'avhold', 'mat', 'yrke'], ['en uke', 'lek', 'tale', 'avhold', 'mat', 'bo', 'yrke'], ['en måned', 'lek', 'tale', 'avhold', 'mat', 'bo', 'yrke'], ['et halvt år', 'avhold', 'bo', 'yrke'],
+      ['på jobbmøter i en uke', 'lek', 'tale'], ['i et bryllup', 'lek', 'tale', 'mat'], ['i en begravelse', 'lek', 'tale'], ['på første date', 'lek', 'tale', 'mat'], ['på direktesendt TV', 'lek', 'tale'], ['hver mandag i et år', 'lek', 'tale', 'avhold', 'mat'],
+      ['på 17. mai', 'lek', 'tale', 'yrke'], ['på en fin restaurant', 'lek', 'tale', 'mat'], ['på en fjelltopp', 'ute'], ['gjennom hele flyplassen', 'ute'], ['i to uker i januar', 'bo', 'avhold', 'mat'], ['hele sommeren', 'bo', 'yrke', 'avhold'], ['uten å fortelle noen hvorfor', 'lek', 'tale', 'bo']
+    ]
   }]
 };
