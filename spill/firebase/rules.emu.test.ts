@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing'
-import { get, ref, remove, set, update } from 'firebase/database'
+import { get, ref, remove, serverTimestamp, set, update } from 'firebase/database'
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest'
 
 /**
@@ -300,5 +300,72 @@ describe('spillkveld', () => {
     await assertFails(get(ref(mac(), L)))
     await assertFails(set(ref(bo(), `${L}/host`), 'cy'))
     await assertSucceeds(set(ref(bo(), `${L}/host`), 'bo'))
+  })
+})
+
+/** Brukte oppgaver, 👍/👎, egen modus og lagrede pakker (spill/felles/trekk.js og egen.js). */
+describe('uendelige runder og egen modus', () => {
+  const cy = () => env.authenticatedContext('cy').database()
+  const U = 'spillkveld/KQMX'
+  const seed = (code = 'KQMX') => env.withSecurityRulesDisabled((c) => set(ref(c.database(), 'spillkveld/' + code), { host: 'mac', created: 1, state: '{}', players: { a: { uid: 'ada', name: 'Ada' }, b: { uid: 'bo', name: 'Bo' } } }))
+
+  it('bare TV-en skriver brukte og sperrede oppgaver', async () => {
+    await seed()
+    for (const k of ['brukt', 'sperret']) {
+      await assertSucceeds(set(ref(mac(), `${U}/${k}/men`), '["men1"]'))
+      await assertFails(set(ref(ada(), `${U}/${k}/men`), '[]'))
+      await assertFails(set(ref(mac(), `${U}/${k}/MEN-1`), '[]'))
+      await assertFails(set(ref(mac(), `${U}/${k}/men`), 'x'.repeat(40000)))
+    }
+  })
+  it('👍 og 👎 skrives bare fra egen plass', async () => {
+    await seed()
+    await assertSucceeds(set(ref(ada(), `${U}/vurdert/men~m1~2~3/a`), '-1'))
+    await assertSucceeds(set(ref(ada(), `${U}/vurdert/men~m1~2~3/a`), '1'))
+    await assertSucceeds(remove(ref(ada(), `${U}/vurdert/men~m1~2~3/a`)))
+    await assertFails(set(ref(ada(), `${U}/vurdert/men1/b`), '1'))
+    await assertFails(set(ref(cy(), `${U}/vurdert/men1/a`), '1'))
+    await assertFails(set(ref(ada(), `${U}/vurdert/men1/a`), '2'))
+    await assertFails(set(ref(ada(), `${U}/vurdert/${'x'.repeat(81)}/a`), '1'))
+  })
+  it('egne oppgaver leses bare av forfatteren og TV-en', async () => {
+    for (const code of ['KQMX', '1210']) {
+      await seed(code)
+      const E = 'egne/' + code
+      await assertSucceeds(set(ref(ada(), E + '/a'), '{"o":[]}'))
+      await assertFails(set(ref(ada(), E + '/b'), '{}'))
+      await assertFails(set(ref(cy(), E + '/a'), '{}'))
+      await assertFails(set(ref(ada(), E + '/a'), 'x'.repeat(8000)))
+      await assertSucceeds(get(ref(ada(), E + '/a')))
+      await assertFails(get(ref(bo(), E + '/a')))
+      await assertFails(get(ref(bo(), E)))
+      await assertFails(get(ref(cy(), E)))
+      await assertSucceeds(get(ref(mac(), E)))
+      await assertSucceeds(set(ref(mac(), E + '/pott'), '{"o":[]}'))
+      await assertFails(get(ref(ada(), E + '/pott')))
+      await assertFails(set(ref(ada(), E + '/pott'), '{}'))
+      await assertFails(set(ref(mac(), E + '/a'), '{}'))
+      await assertFails(set(ref(mac(), E + '/pott'), 'x'.repeat(60000)))
+      await assertFails(remove(ref(bo(), E)))
+      await assertSucceeds(remove(ref(mac(), E)))
+    }
+    await assertFails(set(ref(ada(), 'egne/ABCD/a'), '{}'))
+  })
+  it('en pakke kan leses av alle med koden, men ikke listes, endres eller slettes', async () => {
+    const P = 'pakker/ABCDEFGHJK', pakke = () => ({ navn: 'Vår', laget: serverTimestamp(), innhold: '{"o":[]}' })
+    await assertFails(set(ref(nobody(), P), pakke()))
+    await assertFails(set(ref(ada(), 'pakker/ABC'), pakke()))
+    await assertFails(set(ref(ada(), P), { ...pakke(), navn: '' }))
+    await assertFails(set(ref(ada(), P), { ...pakke(), navn: 'x'.repeat(41) }))
+    await assertFails(set(ref(ada(), P), { ...pakke(), eier: 'ada' }))
+    await assertFails(set(ref(ada(), P), { ...pakke(), laget: 1 }))
+    await assertFails(set(ref(ada(), P), { ...pakke(), innhold: 'x'.repeat(60000) }))
+    await assertSucceeds(set(ref(ada(), P), pakke()))
+    await assertFails(set(ref(ada(), P), pakke()))
+    await assertFails(set(ref(ada(), P + '/navn'), 'Ny'))
+    await assertFails(remove(ref(ada(), P)))
+    await assertSucceeds(get(ref(cy(), P)))
+    await assertFails(get(ref(nobody(), P)))
+    await assertFails(get(ref(cy(), 'pakker')))
   })
 })
