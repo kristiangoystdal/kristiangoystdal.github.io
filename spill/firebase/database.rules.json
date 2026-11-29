@@ -150,42 +150,6 @@
         "innhold": { ".validate": "newData.isString() && newData.val().length < 60000" },
         "$other": { ".validate": false }
       }
-    },
-    "uenig": {
-      "$code": {
-        ".read": "auth != null && ($code.matches(/^[A-HJKMNP-Z]{4}$/) || ($code === '1210' && (data.child('host').val() === auth.uid || data.child('players/a/uid').val() === auth.uid || data.child('players/b/uid').val() === auth.uid)))",
-        ".write": "auth != null && (($code.matches(/^[A-HJKMNP-Z]{4}$/) && (!data.exists() || data.child('host').val() === auth.uid)) || ($code === '1210' && !data.exists()))",
-        ".validate": "newData.hasChildren(['host', 'created', 'state'])",
-        "host": {
-          ".write": "auth != null && $code === '1210' && data.exists() && ((data.val() === '' && newData.val() === auth.uid) || (newData.val() === '' && (root.child('uenig/' + $code + '/players/a/uid').val() === auth.uid || root.child('uenig/' + $code + '/players/b/uid').val() === auth.uid)))",
-          ".validate": "newData.isString() && (newData.val() === auth.uid || ($code === '1210' && newData.val() === '' && data.exists()))"
-        },
-        "created": { ".validate": "newData.isNumber()" },
-        "state": {
-          ".write": "auth != null && root.child('uenig/' + $code + '/host').val() === auth.uid && newData.exists()",
-          ".validate": "newData.isString() && newData.val().length < 30000"
-        },
-        "players": {
-          "$seat": {
-            ".write": "auth != null && ($seat.matches(/^[ab]$/) || ($code !== '1210' && $seat.matches(/^[c-h]$/))) && root.child('uenig/' + $code + '/host').exists() && ((!data.exists() && root.child('uenig/' + $code + '/players/a/uid').val() !== auth.uid && root.child('uenig/' + $code + '/players/b/uid').val() !== auth.uid && root.child('uenig/' + $code + '/players/c/uid').val() !== auth.uid && root.child('uenig/' + $code + '/players/d/uid').val() !== auth.uid && root.child('uenig/' + $code + '/players/e/uid').val() !== auth.uid && root.child('uenig/' + $code + '/players/f/uid').val() !== auth.uid && root.child('uenig/' + $code + '/players/g/uid').val() !== auth.uid && root.child('uenig/' + $code + '/players/h/uid').val() !== auth.uid) || data.child('uid').val() === auth.uid || (!newData.exists() && root.child('uenig/' + $code + '/host').val() === auth.uid))",
-            ".validate": "($seat.matches(/^[ab]$/) || ($code !== '1210' && $seat.matches(/^[c-h]$/))) && newData.hasChildren(['uid', 'name'])",
-            "uid": { ".validate": "newData.isString() && newData.val() === auth.uid" },
-            "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20" },
-            "$other": { ".validate": false }
-          }
-        },
-        "answers": {
-          ".write": "auth != null && !newData.exists() && root.child('uenig/' + $code + '/host').val() === auth.uid",
-          "$round": {
-            ".validate": "$round.matches(/^r[0-9]{1,5}$/)",
-            "$seat": {
-              ".write": "auth != null && $round.matches(/^r[0-9]{1,5}$/) && ($seat.matches(/^[ab]$/) || ($code !== '1210' && $seat.matches(/^[c-h]$/))) && root.child('uenig/' + $code + '/players/' + $seat + '/uid').val() === auth.uid",
-              ".validate": "($seat.matches(/^[ab]$/) || ($code !== '1210' && $seat.matches(/^[c-h]$/))) && newData.isString() && newData.val().length < 300"
-            }
-          }
-        },
-        "$other": { ".validate": false }
-      }
     }
   }
 }
