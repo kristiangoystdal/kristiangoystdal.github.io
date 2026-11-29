@@ -1,5 +1,5 @@
-// Turspillene: Draftduellen og 20 $-draften. Ren logikk, uten Vue og Firebase.
-// I begge dukker tingene opp én om gangen, og ingen vet hva som kommer etterpå.
+// 20 $-draften. Ren logikk, uten Vue og Firebase.
+// Tingene dukker opp én om gangen, og ingen vet hva som kommer etterpå.
 // Verten regner ut hvert trekk. Mobilen svarer med «<tur>:<valg>», så et gammelt svar aldri gjelder en ny tur.
 export const MONEY = 20;
 export const POOL = 16;
@@ -16,12 +16,12 @@ export function readTurn(raw, turn) {
   return m && Number(m[1]) === turn ? m[2] : null;
 }
 
-/** kind: draft (ta eller send videre) eller auksjon. Med flere enn to er auksjonen åpen: førstemann til å by. */
-export function newGame(kind, seats, rand) {
+/** Med to byr dere annenhver gang. Med flere er budrunden åpen: førstemann til å by. */
+export function newGame(seats, rand) {
   const order = shuffle(seats, rand), per = perPlayer(seats.length);
   const each = (v) => Object.fromEntries(order.map((s) => [s, v()]));
   return nextItem({
-    kind, free: kind === 'auksjon' && seats.length > 2, order, per, turn: 0, opener: 0, money: kind === 'auksjon' ? each(() => MONEY) : null, teams: each(() => []),
+    free: seats.length > 2, order, per, turn: 0, opener: 0, money: each(() => MONEY), teams: each(() => []),
     queue: shuffle([...Array(POOL).keys()], rand).slice(0, per * order.length), item: null, high: null, passed: [], seat: null, last: null
   });
 }
@@ -32,7 +32,7 @@ export const stillIn = (a) => open(a).filter((s) => !a.passed.includes(s));
 /** Det meste en spiller kan by: alltid minst 1 $ igjen til hver tomme plass. */
 export const maxBid = (a, seat) => a.money[seat] - (a.per - a.teams[seat].length - 1);
 const give = (a, seat, item, price) => ({
-  ...a, money: a.money && { ...a.money, [seat]: a.money[seat] - price }, teams: { ...a.teams, [seat]: [...a.teams[seat], { item, price: a.money ? price : 0 }] }, last: { seat, item, price: a.money ? price : 0 }
+  ...a, money: { ...a.money, [seat]: a.money[seat] - price }, teams: { ...a.teams, [seat]: [...a.teams[seat], { item, price }] }, last: { seat, item, price }
 });
 /** Neste etter seat i rekkefølgen blant dem i among. */
 function after(a, seat, among) {
@@ -42,7 +42,7 @@ function after(a, seat, among) {
 }
 function nextItem(a) {
   a = { ...a, turn: a.turn + 1, high: null, passed: [], seat: null, item: null };
-  // Bare én igjen med ledig plass: den får resten (for 1 $ per ting i auksjonen).
+  // Bare én igjen med ledig plass: den får resten for 1 $ per ting.
   while (open(a).length === 1 && a.queue.length) { const s = open(a)[0]; a = { ...give(a, s, a.queue[0], 1), queue: a.queue.slice(1) }; }
   if (!open(a).length || !a.queue.length) return a;
   const start = after(a, a.order[(a.opener + a.order.length - 1) % a.order.length], open(a));
@@ -61,11 +61,10 @@ function settle(a) {
 }
 /** Kan spilleren gjøre noe nå? */
 export const canMove = (a, seat) => !isDone(a) && (a.free ? stillIn(a).includes(seat) && !(a.high && a.high.seat === seat) : a.seat === seat);
-/** Draft: 'ta' eller 'pass'. Auksjon: et bud (tall) eller 'pass'. null om det ikke er lov. */
+/** Et bud (tall) eller 'pass'. null om det ikke er lov. */
 export function move(a, seat, what) {
   if (!canMove(a, seat)) return null;
   if (what === 'pass') return settle({ ...a, passed: [...a.passed, seat] });
-  if (a.kind === 'draft') return what === 'ta' ? nextItem(give(a, seat, a.item, 0)) : null;
   const amount = Number(what);
   if (!Number.isInteger(amount) || amount <= (a.high ? a.high.amount : 0) || amount > maxBid(a, seat)) return null;
   return settle({ ...a, high: { seat, amount } });

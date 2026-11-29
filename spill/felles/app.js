@@ -37,7 +37,7 @@ const TASK = Object.fromEntries(TASKS.map((t) => [t.id, t]));
 // fase: menu | vote | argue (Forsvareren snakker) | ask | reveal | score
 // rangering: rank (begge svarer, rank.step sier på hva) | lists (listene på TV-en)
 // fase 3: form (begge svarer) | formreveal (result: { answers, sim, gained })
-// fase 4: draft | auction (én tur om gangen, se turn.js) | turndone. draft og auction ligger i state.turn
+// fase 4: auction (se turn.js) | turndone. Auksjonen ligger i state.turn
 // rank: { step: blind | full | swap | again, order, lists: {a, b}, sims: [], fight, end, swaps, moved, done: [] }
 // TV-en styres ikke. Verten går videre av seg selv, og mobilene sender beskjeder (cmd teller dem).
 // home: spillet dere er inne i, eller null for oversikten
@@ -65,6 +65,9 @@ createApp({
       const s = { ...freshState(), ...(parse(data.value && data.value.state) || {}) };
       // Før oppdelingen lå poengene samlet. De kom fra Forsvareren og Hvor enig?, og beholdes samlet.
       if (typeof s.points.a === 'number') s.points = s.points.a || s.points.b ? { forsvarer: s.points } : {};
+      // Spillet dere var i, kan være fjernet siden sist.
+      if ((s.game && !GAME[s.game]) || (s.task && !TASK[s.task])) Object.assign(s, { phase: 'menu', mode: null, game: null, task: null, duel: null, rank: null, turn: null, result: null });
+      if (s.home && !GAME[s.home]) s.home = null;
       return s;
     });
     const locked = computed(() => S.isLocked(code.value));
@@ -190,15 +193,14 @@ createApp({
 
     /* ---------- Draft og auksjon ---------- */
     const turn = computed(() => st.value.turn || null);
-    const isDraft = computed(() => !!game.value && game.value.tur === 'draft');
     const turnSeat = computed(() => (turn.value ? turn.value.seat : null));
     const isFree = computed(() => !!turn.value && turn.value.free);
-    const canAct = computed(() => ['draft', 'auction'].includes(st.value.phase) && !!turn.value && !!mySeat.value && T.canMove(turn.value, mySeat.value));
+    const canAct = computed(() => ['auction'].includes(st.value.phase) && !!turn.value && !!mySeat.value && T.canMove(turn.value, mySeat.value));
     const isOut = (seat) => !!turn.value && !T.isDone(turn.value) && !T.stillIn(turn.value).includes(seat);
     const teamOf = (seat) => (turn.value && turn.value.teams[seat] ? turn.value.teams[seat] : []).map((x) => ({ text: task.value.items[x.item], price: x.price }));
     const slotsLeft = (seat) => (turn.value ? [...Array(Math.max(0, turn.value.per - teamOf(seat).length)).keys()] : []);
     const bidMin = computed(() => (turn.value && turn.value.high ? turn.value.high.amount : 0) + 1);
-    const bidMax = computed(() => (turn.value && mySeat.value && turn.value.money && turn.value.money[mySeat.value] !== undefined && !isDraft.value ? T.maxBid(turn.value, mySeat.value) : 0));
+    const bidMax = computed(() => (turn.value && mySeat.value && turn.value.money && turn.value.money[mySeat.value] !== undefined ? T.maxBid(turn.value, mySeat.value) : 0));
     const bid = ref(1);
     watch(() => [turn.value && turn.value.turn, bidMin.value, st.value.round, mySeat.value].join(), () => { bid.value = bidMin.value; }, { immediate: true });
 
@@ -376,10 +378,10 @@ createApp({
       const g = pick(open);
       const t = pick(TASKS.filter((x) => x.spill === g.id && !st.value.used.includes(x.id)));
       const newRank = g.rang ? { step: g.id === 'ranking' ? 'full' : 'blind', order: R.shuffled(), lists: null, sims: [], fight: null, end: null, swaps: null, moved: null, done: [] } : null;
-      const newTurn = g.tur ? T.newGame(g.tur, players.value.map((x) => x.seat)) : null;
+      const newTurn = g.tur ? T.newGame(players.value.map((x) => x.seat)) : null;
       const duel = g.duell ? { seat: pick(players.value).seat, side: pick(['for', 'mot']), end: Date.now() + (WAIT.prep + SECONDS) * 1000 } : null;
       await S.clearAnswers(code.value).catch(() => {});
-      await setState({ phase: newTurn ? (g.tur === 'draft' ? 'draft' : 'auction') : g.motor ? 'form' : newRank ? 'rank' : duel ? 'argue' : 'ask', mode, game: g.id, task: t.id, duel, rank: newRank, turn: newTurn, result: null, seats: players.value.map((x) => x.seat), round: st.value.round + 1, used: [...st.value.used, t.id] });
+      await setState({ phase: newTurn ? 'auction' : g.motor ? 'form' : newRank ? 'rank' : duel ? 'argue' : 'ask', mode, game: g.id, task: t.id, duel, rank: newRank, turn: newTurn, result: null, seats: players.value.map((x) => x.seat), round: st.value.round + 1, used: [...st.value.used, t.id] });
     }
     /** Et spill kan ikke velges før alle er klare. */
     const play = (mode) => { if (full.value && (st.value.phase === 'vote' || allReady.value)) nextTask(mode); };
@@ -490,7 +492,7 @@ createApp({
     const resetScore = () => setState({ stats: {}, points: {} });
 
     /* ---------- Beskjeder fra mobilene ---------- */
-    const playing = computed(() => ['ask', 'argue', 'form', 'rank', 'draft', 'auction'].includes(st.value.phase));
+    const playing = computed(() => ['ask', 'argue', 'form', 'rank', 'auction'].includes(st.value.phase));
     const COMMAND = {
       hopp: () => { if (playing.value) next(); },
       stopp: () => { if (st.value.phase !== 'menu') toMenu(); },
@@ -545,7 +547,7 @@ createApp({
     });
     onHost(() => (st.value.phase === 'argue' && !prepLeft.value && secondsLeft.value <= 5 ? secondsLeft.value : st.value.phase === 'lists' && rank.value && rank.value.fight !== null && fightLeft.value <= 5 ? fightLeft.value : soldLeft.value !== null && soldLeft.value <= 3 ? soldLeft.value : 99), (n) => { if (n > 0 && n < 99) sfx('tick'); });
     onHost(() => (st.value.phase === 'auction' && turn.value && turn.value.high ? `${turn.value.turn}|${turn.value.high.amount}|${turn.value.high.seat}` : ''), (a) => { if (a) sfx('bid'); });
-    onHost(() => (turn.value && turn.value.last && ['draft', 'auction'].includes(st.value.phase) ? `${st.value.round}|${turn.value.turn}` : ''), (a, b) => { if (a && b !== a) sfx(isDraft.value ? 'lock' : 'sold'); });
+    onHost(() => (turn.value && turn.value.last && ['auction'].includes(st.value.phase) ? `${st.value.round}|${turn.value.turn}` : ''), (a, b) => { if (a && b !== a) sfx('sold'); });
 
     const menuOpen = ref(false);
     /** Fra menyen på mobilen. De som ikke kan angres, må trykkes to ganger. */
@@ -579,7 +581,7 @@ createApp({
       return setState(done ? { turn: t, phase: 'turndone', stats: { ...s.stats, [s.game]: { n: old.n + 1 } } } : { turn: t });
     }
     function stepTurn() {
-      if (screen.value !== 'host' || !['draft', 'auction'].includes(st.value.phase) || !turn.value) return;
+      if (screen.value !== 'host' || !['auction'].includes(st.value.phase) || !turn.value) return;
       const t = turn.value, gone = locked.value ? null : t.order.find((x) => !ids.value.includes(x));
       if (gone) {
         const next = T.without(t, gone);
@@ -748,7 +750,7 @@ createApp({
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); clearInterval(tick); });
 
     return {
-      match, mergePick, mergeTap, farthest, spot, mapDown, mapMove, mapUp, turn, isDraft, turnSeat, isFree, canAct, isOut, teamOf, slotsLeft, bid, bidMin, bidMax, sendTurn, canReady, isReady, readyCount, allReady, voteOf, votersFor, voteCount, allVoted, leaders, toVote, toggleReady, castVote, groups, perRow, CONFETTI, playing, command, menuOpen, menuCommand, prepLeft, soldLeft, goOut, players, active, two, othersName, lobby, inRound, pageUrl, invited, home, homeScore, preset, openGame, toHub, pointSum, screen, error, busyText, code, name, joinCode, pin, confirming, sending, st, locked, seats, nameOf, full, mySeat, game, task, options, optionText,
+      match, mergePick, mergeTap, farthest, spot, mapDown, mapMove, mapUp, turn, turnSeat, isFree, canAct, isOut, teamOf, slotsLeft, bid, bidMin, bidMax, sendTurn, canReady, isReady, readyCount, allReady, voteOf, votersFor, voteCount, allVoted, leaders, toVote, toggleReady, castVote, groups, perRow, CONFETTI, playing, command, menuOpen, menuCommand, prepLeft, soldLeft, goOut, players, active, two, othersName, lobby, inRound, pageUrl, invited, home, homeScore, preset, openGame, toHub, pointSum, screen, error, busyText, code, name, joinCode, pin, confirming, sending, st, locked, seats, nameOf, full, mySeat, game, task, options, optionText,
       answers, voters, allIn, duelSide, secondsLeft, menu, anyLeft, total, perGame, duels, verdict, createRoom, openLocked, join, leave, play, next,
       restartGame, judge, toMenu, toScore, free, freeTv,  shortUrl, qrSvg, fullscreen, myAnswer, myTurn, answer, other,
       rank, rankDone, rankStatus, sim, simBefore, fightLeft, did, links, isHot, movedText, ranked, twist, fight, endFight, cancelTwist,

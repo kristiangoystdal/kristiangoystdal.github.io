@@ -2,8 +2,9 @@
 // Fase 3 har en egen motor hver (motor, se forms.js), unntatt Ett må bort, som er Valg med valg i hver oppgave.
 // Hvert spill: id, mappe (adressen, spill/<mappe>/), navn, hjelp (én linje), spørsmål over valgene, og valg (tekstene på mobilen).
 // valg: 'personer' bytter ut valgene med de to spillerne. duell: true er Forsvareren.
-// Fase 4: tur er draft eller auksjon (se turn.js), liste og kart er motorer i forms.js.
+// Fase 4: tur er auksjon (se turn.js), liste og kart er motorer i forms.js.
 // Oppgavene har en fast id, så brukte oppgaver huskes selv om listen endres. Bytt aldri en id.
+import { EKSTRA } from './ekstra.js';
 export const GAMES = [
   { id: 'flagg', mappe: 'rode-flagg', navn: 'Rødt eller grønt flagg', hjelp: 'Er det sjarmerende, eller bør man løpe?', valg: ['Rødt flagg', 'Grønt flagg'] },
   { id: 'vurdert', mappe: 'overvurdert', navn: 'Overvurdert eller undervurdert', hjelp: 'Får den for mye ros, eller for lite?', valg: ['Overvurdert', 'Undervurdert'] },
@@ -20,7 +21,6 @@ export const GAMES = [
   { id: 'bytt', mappe: 'behold-bytt-kast', navn: 'Behold, bytt, kast', hjelp: 'Tre ting, tre skjebner.', motor: 'bytt' },
   { id: 'oy', mappe: 'ode-oy', navn: 'Øde øy', hjelp: 'Velg tre av åtte.', motor: 'oy' },
   { id: 'hundre', mappe: 'hundre-poeng', navn: 'Hundre poeng', hjelp: 'Fordel hundre poeng på fire ting.', motor: 'hundre' },
-  { id: 'draft', mappe: 'draftduellen', navn: 'Draftduellen', hjelp: 'Ta tingen eller send den videre. Hva kommer så?', tur: 'draft' },
   { id: 'auksjon', mappe: '20-dollar-draften', navn: '20 $-draften', hjelp: 'By på tingene. Dere har 20 $ hver.', tur: 'auksjon' },
   { id: 'topp', mappe: 'topp-fem', navn: 'Topp fem', hjelp: 'Skriv fem ting. Hvor mange er like?', motor: 'liste' },
   { id: 'kart', mappe: 'kartet', navn: 'Kartet', hjelp: 'Plasser seks ting på to akser.', motor: 'kart' },
@@ -33,6 +33,24 @@ const sets = (spill, rader) => rader.map(([tekst, ...items], i) => ({ id: `${spi
 // Kartet: tekst, venstre, høyre, nederst, øverst og seks ting.
 const maps = (spill, rader) => rader.map(([tekst, left, right, bottom, top, ...items], i) => ({ id: `${spill}${i + 1}`, spill, tekst, left, right, bottom, top, items }));
 const list = (spill, tekster) => tekster.map((tekst, i) => ({ id: `${spill}${i + 1}`, spill, tekst }));
+
+/** Formatet i ekstra.js: 1 er én tekst, ellers antall tekster først (tittel, øverst/nederst, akser) og antall ting. */
+export const FORMAT = {
+  ...Object.fromEntries(['flagg', 'vurdert', 'dom', 'teller', 'men', 'hvem', 'enig', 'pris', 'topp', 'forsvarer'].map((g) => [g, 1])),
+  bort: { head: 1, items: 4 }, bytt: { head: 1, items: 3 }, oy: { head: 1, items: 8 }, hundre: { head: 1, items: 4 }, auksjon: { head: 1, items: 16 },
+  ranking: { head: 3, items: 8 }, blind: { head: 3, items: 8 }, skjult: { head: 3, items: 8 }, kart: { head: 5, items: 6 }
+};
+function extra() {
+  const out = [];
+  for (const [spill, rows] of Object.entries(EKSTRA)) rows.forEach((row, i) => {
+    const f = FORMAT[spill], t = { id: `${spill}x${i + 1}`, spill, tekst: Array.isArray(row) ? row[0] : row };
+    if (f !== 1) t.items = row.slice(f.head);
+    if (f.head === 3) Object.assign(t, { top: row[1], bottom: row[2] });
+    if (f.head === 5) Object.assign(t, { left: row[1], right: row[2], bottom: row[3], top: row[4] });
+    out.push(t);
+  });
+  return out;
+}
 
 export const TASKS = [
   ...list('flagg', [
@@ -253,16 +271,6 @@ export const TASKS = [
     ['Lyder', 'Fineste', 'Verste', 'Bølger', 'Katt som maler', 'Regn på tak', 'Kirkeklokker', 'Barnelatter', 'Peis', 'Måker', 'Støvsuger'],
     ['Brettspillkvelden', 'Best', 'Verst', 'Samarbeid', 'Strategi', 'Quiz', 'Kortspill', 'Tegning', 'Bløff', 'Terninger', 'Ordspill']
   ]),
-  ...sets('draft', [
-    ['Drømmelaget til en bortgjemt hytte', 'Kokk', 'Lege', 'Komiker', 'Snekker', 'Musiker', 'Fisker', 'Historieforteller', 'Guide', 'Baker', 'Elektriker', 'Tryllekunstner', 'Yogalærer', 'Detektiv', 'Barista', 'Skredder', 'Bestemor'],
-    ['Den perfekte frokosten', 'Pannekaker', 'Bacon', 'Egg', 'Croissant', 'Kaffe', 'Appelsinjuice', 'Yoghurt', 'Bær', 'Brunost', 'Laks', 'Vafler', 'Te', 'Havregrøt', 'Avokado', 'Syltetøy', 'Nybakt brød'],
-    ['Superhelthjemmet', 'Hemmelig tunnel', 'Robot', 'Badebasseng', 'Heis', 'Kinosal', 'Takterrasse', 'Bibliotek', 'Garasje', 'Vinterhage', 'Laboratorium', 'Bowlingbane', 'Sklie', 'Badstue', 'Spillerom', 'Utkikkstårn', 'Isbar'],
-    ['Zombieutstyr', 'Spade', 'Walkie-talkie', 'Hermetikk', 'Sykkel', 'Tau', 'Kikkert', 'Lommelykt', 'Hund', 'Teppe', 'Kart', 'Vannfilter', 'Fløyte', 'Hjelm', 'Stige', 'Førstehjelp', 'Gitar'],
-    ['Den store fest', 'DJ', 'Fotoboks', 'Taco', 'Karaoke', 'Ballonger', 'Boblebad', 'Is', 'Dansegulv', 'Fyrverkeri', 'Quiz', 'Grill', 'Kostymer', 'Kake', 'Bålpanne', 'Limbo', 'Nattmat'],
-    ['Dyreteamet', 'Elefant', 'Ørn', 'Delfin', 'Hund', 'Blekksprut', 'Gorilla', 'Katt', 'Hest', 'Ugle', 'Krokodille', 'Maur', 'Papegøye', 'Bjørn', 'Rev', 'Pingvin', 'Skilpadde'],
-    ['Filmkvelden', 'Popkorn', 'Pledd', 'Sjokolade', 'Pizza', 'Brus', 'Sofa', 'Projektor', 'Godteri', 'Peis', 'Nachos', 'Puter', 'Tøfler', 'Iskrem', 'Dimmet lys', 'Katt på fanget', 'Ingen mobiler'],
-    ['Hverdagskrefter', 'Alltid grønt lys', 'Aldri kø', 'Perfekt søvn', 'Ren leilighet', 'Alltid parkering', 'Huske navn', 'Fullt batteri', 'Aldri sulten', 'Rask hjemvei', 'Godt vær', 'Alltid vindussete', 'Finne ting', 'Våkne uten alarm', 'Gratis kaffe', 'Kunne alle sanger', 'Aldri kald']
-  ]),
   ...sets('auksjon', [
     ['Drømmeferien', 'Privat strand', 'Egen kokk', 'Businessclass', 'Spa', 'Utsikt til fjell', 'Solgaranti', 'Guide', 'Båt', 'Boblebad', 'Ingen telefon', 'Lokale matkurs', 'Safari', 'Ekstra uke', 'Rom med balkong', 'Romservice', 'Dykking'],
     ['Drømmehuset', 'Peis', 'Utsikt', 'Stort kjøkken', 'Badekar', 'Hage', 'Garasje', 'Kinorom', 'Walk-in-skap', 'Takterrasse', 'Hjemmekontor', 'Badstue', 'Bibliotek', 'Stille naboer', 'Nær sentrum', 'Basseng', 'Gjesterom'],
@@ -286,5 +294,6 @@ export const TASKS = [
     ['Transport', 'Tregt', 'Raskt', 'Ubehagelig', 'Behagelig', 'Buss', 'Tog', 'Fly', 'Sykkel', 'Ferge', 'Elsparkesykkel'],
     ['Hverdagsting', 'Billig', 'Dyrt', 'Unødvendig', 'Livsviktig', 'Kaffemaskin', 'Pute', 'Paraply', 'Mobil', 'Pyntelys', 'Dostol'],
     ['Personligheter', 'Rolig', 'Intens', 'Irriterende', 'Sjarmerende', 'Klassens klovn', 'Planleggeren', 'Drømmeren', 'Debattanten', 'Værfanatikeren', 'Den som alltid synger']
-  ])
+  ]),
+  ...extra()
 ];
