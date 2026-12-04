@@ -3,7 +3,7 @@
 	<head>
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-		<title>Pokémon Kortbok</title>
+		<title>Pokéregnskap</title>
 		<meta name="robots" content="noindex" />
 		<link
 			rel="icon"
@@ -354,6 +354,55 @@
 				height: 0;
 				border-top: 2px dashed;
 			}
+
+			/* Måned for måned */
+			#platformBars .pf-bar-row { grid-template-columns: 90px 1fr 80px; }
+			#platformBars .pf-bar-value { text-align: right; }
+			.period-row { display: flex; gap: 6px; margin-bottom: 14px; }
+			.period-btn.active { border-color: var(--accent); color: var(--accent); }
+			.period-stats {
+				display: grid;
+				grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+				gap: 12px;
+				margin-bottom: 16px;
+			}
+			.legend-box { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+			.sales { background: #3987e5; }
+			.buys { background: #d95926; }
+			.month-scroll { overflow-x: auto; }
+			.month-chart { display: flex; gap: 4px; align-items: stretch; }
+			.month-col {
+				flex: 1 0 40px;
+				display: flex;
+				flex-direction: column;
+				gap: 6px;
+				background: none;
+				border: none;
+				border-radius: 6px;
+				padding: 4px 2px;
+				color: var(--muted);
+				font: inherit;
+				font-size: 11px;
+				cursor: pointer;
+			}
+			.month-col:hover, .month-col.active { background: var(--panel-2); color: var(--text); }
+			.month-bars {
+				height: 160px;
+				display: flex;
+				align-items: flex-end;
+				justify-content: center;
+				gap: 2px;
+				border-bottom: 1px solid var(--border);
+			}
+			.month-bar { width: 14px; border-radius: 4px 4px 0 0; }
+			.month-detail { font-size: 13px; margin-top: 10px; min-height: 18px; }
+			.month-table { margin-top: 10px; font-size: 13px; }
+			.month-table summary { cursor: pointer; margin-bottom: 8px; color: var(--muted); }
+			.device-sync { margin-top: 18px; border-top: 1px solid var(--border); padding-top: 14px; }
+
+			#importChoices { max-height: 320px; overflow-y: auto; }
+			.import-choice-title { margin: 12px 0 6px; font-weight: 600; font-size: 13px; }
+			.import-choice { display: flex; gap: 8px; padding: 4px 0; color: var(--text); }
 
 			/* Samling */
 			.collection-controls {
@@ -850,7 +899,7 @@
 	<body>
 		<header>
 			<div class="title-row">
-				<h1>Kort<span>bok</span></h1>
+				<h1>Poké<span>regnskap</span></h1>
 			</div>
 			<nav class="tabs">
 				<button type="button" class="tab-btn active" data-tab="oversikt">
@@ -933,6 +982,29 @@
 							<div class="stat-value-sm" id="statPriceDate">–</div>
 						</div>
 					</div>
+
+					<div class="section-title">Måned for måned</div>
+					<div class="panel">
+						<div class="period-row" role="group" aria-label="Periode">
+							<button type="button" class="btn-sm period-btn" data-period="6">6 mnd</button>
+							<button type="button" class="btn-sm period-btn active" data-period="12">12 mnd</button>
+							<button type="button" class="btn-sm period-btn" data-period="all">Alt</button>
+						</div>
+						<div class="period-stats" id="periodStats"></div>
+						<div class="chart-legend">
+							<span class="chart-legend-item"><span class="legend-box sales"></span>Salg</span>
+							<span class="chart-legend-item"><span class="legend-box buys"></span>Kjøp</span>
+						</div>
+						<div class="month-scroll"><div class="month-chart" id="monthChart"></div></div>
+						<div class="month-detail muted" id="monthDetail"></div>
+						<details class="month-table">
+							<summary>Vis som tabell</summary>
+							<div class="table-scroll"><table id="monthTable"></table></div>
+						</details>
+					</div>
+
+					<div class="section-title">Salg per plattform <span class="muted section-title-count">i valgt periode</span></div>
+					<div class="panel" id="platformBars"></div>
 
 					<div class="section-title">Fortjeneste over tid</div>
 					<div class="panel chart-wrap" id="profitChartWrap">
@@ -1070,6 +1142,7 @@
 				<div id="importResult" class="import-status"></div>
 				<div class="panel hidden" id="csvPreview" style="margin-top: 12px">
 					<div id="csvPreviewText"></div>
+					<div id="importChoices"></div>
 					<button type="button" class="btn hidden" id="importBtn" style="margin-top: 10px">
 						Importer
 					</button>
@@ -1102,7 +1175,7 @@
 						Dataene dine kan synkroniseres mellom nettlesere via en privat
 						GitHub Gist knyttet til din egen konto. Lag en
 						<a
-							href="https://github.com/settings/tokens/new?description=Kortbok&scopes=gist"
+							href="https://github.com/settings/tokens/new?description=Pokeregnskap&scopes=gist"
 							target="_blank"
 							rel="noopener"
 							>personlig tilgangstoken med "gist"-rettighet</a
@@ -1143,6 +1216,25 @@
 						finnes en Gist-ID over)
 					</label>
 					<div id="syncStatus" class="import-status"></div>
+					<div class="device-sync">
+						<div class="sync-hint">
+							<strong>Hent på en annen enhet:</strong> kopier oppsettslenken og
+							åpne den der. Vanlig lenke inneholder bare Gist-ID. Lenke med
+							token logger inn direkte, men gir alle som får den tilgang til
+							Gistene dine. Bruk den bare til dine egne enheter.
+						</div>
+						<div class="backup-actions">
+							<button type="button" class="btn secondary" id="copyLinkBtn">Kopier oppsettslenke</button>
+							<button type="button" class="btn secondary" id="copyTokenLinkBtn">Kopier lenke med token</button>
+							<button type="button" class="btn secondary" id="copyGistIdBtn">Kopier Gist-ID</button>
+							<button type="button" class="btn secondary" id="copyDataBtn">Kopier alle data</button>
+						</div>
+						<textarea id="pasteDataInput" rows="3" style="width: 100%; margin-top: 10px" placeholder="Uten Gist: lim inn kopierte data her"></textarea>
+						<div class="backup-actions">
+							<button type="button" class="btn secondary" id="pasteDataBtn">Importer innlimte data</button>
+						</div>
+						<div id="deviceStatus" class="import-status"></div>
+					</div>
 				</div>
 			</section>
 		</main>
@@ -1477,6 +1569,6 @@
 
 		<script src="js/csv.js?v=3"></script>
 		<script src="js/tcgdex.js?v=3"></script>
-		<script src="js/app.js?v=4"></script>
+		<script src="js/app.js?v=7"></script>
 	</body>
 </html>

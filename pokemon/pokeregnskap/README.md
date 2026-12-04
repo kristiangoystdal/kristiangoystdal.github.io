@@ -1,9 +1,9 @@
-# Kortbok
+# Pokéregnskap
 
 En statisk nettside som sporer en Pokémon-kortsamling og hvor mye du har tjent
 på salg. Kun HTML, CSS og vanilla JS — ingen rammeverk, ingen server.
 
-Ligger på: `https://kristiangoystdal.github.io/pokemon/pokemon-tracker/`
+Ligger på: `https://kristiangoystdal.github.io/pokemon/pokeregnskap/`
 
 ## Bruk
 
@@ -85,13 +85,13 @@ repoet — se `.gitignore`.
 ## Utlegging (GitHub Pages)
 
 Repoet er `kristiangoystdal.github.io`, som allerede er satt opp for GitHub
-Pages fra `main`-grenen. Denne mappen (`pokemon-tracker/`) ligger i roten av
+Pages fra `main`-grenen. Denne mappen (`pokeregnskap/`) ligger i roten av
 repoet, så den blir automatisk tilgjengelig på
-`https://kristiangoystdal.github.io/pokemon/pokemon-tracker/` etter en vanlig
+`https://kristiangoystdal.github.io/pokemon/pokeregnskap/` etter en vanlig
 `git push`.
 
 ```bash
-git add pokemon-tracker
+git add pokeregnskap
 git commit -m "Add Kortbok Pokémon card tracker"
 git push
 ```
