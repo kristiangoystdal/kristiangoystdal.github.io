@@ -59,6 +59,16 @@ kostpris", and "Hent bare kostpris fra fil" (CSV or JSON backup, touches only
 between them (`profitMode`, cost by default).
 Older notes below about cost having been removed are historical.
 
+**Oversikt layout.** Deliberately lean (older notes about the revenue chart,
+recent sales and extra stat cards are historical): a "Totalresultat" hero
+(sales + collection value − purchases), three key figures, a result table per
+portfolio or set, the monthly chart, platform bars (only with 2+ platforms),
+the profit chart and one "most valuable cards" list.
+"Uten gamle kort" (`kortbok-hide-old`) filters every Oversikt figure through
+`ovData()`; purchases are not filtered. Chart tooltips go through
+`placeTooltip` so they stay inside the panel; no view should need sideways
+scrolling.
+
 `priceHistory` is a top-level array, one entry per CSV import, each a full
 snapshot of every row's price in that file (keyed by `id`, not just cards
 kept in `cards[]`). Capped to the last `PRICE_HISTORY_LIMIT` (12) entries,

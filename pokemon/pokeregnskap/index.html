@@ -274,30 +274,6 @@
 				font-variant-numeric: tabular-nums;
 				white-space: nowrap;
 			}
-			#topCards {
-				display: grid;
-				grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-				gap: 10px;
-			}
-			.mini-card {
-				background: var(--panel);
-				border: 1px solid var(--border);
-				border-radius: 8px;
-				padding: 10px 12px;
-			}
-			.mini-card-name {
-				font-size: 13.5px;
-				font-weight: 600;
-			}
-			.mini-card-sub {
-				font-size: 11.5px;
-				color: var(--muted);
-				margin: 2px 0 6px;
-			}
-			.mini-card-value {
-				font-variant-numeric: tabular-nums;
-				font-size: 13px;
-			}
 			.mini-sale {
 				display: flex;
 				gap: 10px;
@@ -333,8 +309,8 @@
 				border-radius: 6px;
 				padding: 5px 9px;
 				font-size: 12px;
-				white-space: nowrap;
-				transform: translate(-50%, -115%);
+				max-width: calc(100% - 12px);
+				z-index: 2;
 				font-variant-numeric: tabular-nums;
 			}
 			.chart-legend {
@@ -900,6 +876,67 @@
 					grid-template-columns: 1fr;
 				}
 			}
+			/* Oversikt: hovedtall og tabeller som får plass i vinduet */
+			.ov-filter { justify-content: flex-end; margin-bottom: 10px; color: var(--text); }
+			.hero { margin-bottom: 12px; }
+			.key-stats { grid-template-columns: repeat(4, 1fr); }
+			@media (max-width: 760px) {
+				.key-stats { grid-template-columns: repeat(2, 1fr); }
+			}
+			.hero-value { font-size: clamp(30px, 8vw, 44px); }
+			.hero-parts {
+				display: grid;
+				grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+				gap: 12px;
+				border-top: 1px solid var(--border);
+				margin-top: 14px;
+				padding-top: 14px;
+			}
+			th.r, td.r { text-align: right; }
+			.fit-table td:first-child { white-space: normal; overflow-wrap: anywhere; }
+			#resultMoreBtn { display: block; margin: 12px auto 0; }
+			.mini-sale { flex-wrap: wrap; }
+			.mini-sale-title { min-width: 140px; overflow-wrap: anywhere; }
+			.collection-table th, .collection-table td { padding: 9px 8px; }
+			.collection-table .c-card { white-space: normal; overflow-wrap: anywhere; min-width: 160px; }
+			.collection-table .c-var { white-space: normal; }
+			.row-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+			@media (max-width: 860px) {
+				.collection-table, .collection-table tbody { display: block; }
+				.collection-table thead, .collection-table thead tr { display: flex; }
+				.collection-table thead th:not(.c-chk) { display: none; }
+				.collection-table thead th.c-chk::after { content: " Velg alle"; }
+				.collection-table tbody tr {
+					display: grid;
+					grid-template-columns: 24px repeat(4, minmax(0, 1fr));
+					gap: 6px;
+					padding: 12px;
+					border-bottom: 1px solid var(--border);
+				}
+				.collection-table tbody td { display: block; padding: 0; border: 0; text-align: left; white-space: normal; }
+				.collection-table .c-chk { grid-row: 1 / span 4; grid-column: 1; }
+				.collection-table .c-card { grid-column: 2 / -1; min-width: 0; }
+				.collection-table .c-var { grid-column: 2 / -1; }
+				.collection-table td[data-label] { font-size: 12px; }
+				.collection-table td[data-label]::before {
+					content: attr(data-label);
+					display: block;
+					color: var(--muted);
+					font-family: system-ui, sans-serif;
+					font-size: 10.5px;
+				}
+				.collection-table .c-act { grid-column: 2 / -1; }
+				.row-actions { justify-content: flex-start; }
+			}
+			@media (max-width: 480px) {
+				.tabs { flex-wrap: nowrap; gap: 3px; }
+				.tab-btn { flex: 1 1 auto; padding: 8px 4px; font-size: 12px; }
+				.fit-table th, .fit-table td { padding: 8px 6px; font-size: 12px; }
+				.fit-table th { font-size: 10px; }
+				.month-col { flex: 1 1 0; min-width: 0; font-size: 9.5px; padding: 4px 0; }
+				.month-bar { width: 8px; }
+				.sell-computed { grid-template-columns: repeat(2, 1fr); }
+			}
 		</style>
 		<link rel="stylesheet" href="../theme.css" />
 	</head>
@@ -934,84 +971,49 @@
 					</button>
 				</div>
 				<div id="oversiktContent">
-					<div class="stats-grid">
+					<label class="nocost-filter ov-filter" id="hideOldLabel"><input type="checkbox" id="hideOldChk" /> Uten gamle kort</label>
+
+					<div class="panel hero">
+						<div class="stat-label">Totalresultat</div>
+						<div class="stat-value hero-value" id="statNetWithValue">0 kr</div>
+						<div class="stat-note">Salg + samlingens verdi − kjøp</div>
+						<div class="hero-parts">
+							<div><div class="stat-label">Salg</div><div class="stat-value-sm" id="statRevenue">0 kr</div><div class="stat-note" id="statSalesNote"></div></div>
+							<div><div class="stat-label">Samlingens verdi</div><div class="stat-value-sm" id="statValue">0 kr</div><div class="stat-note"><span id="statCardsLeft">0</span> kort · priser fra <span id="statPriceDate">–</span></div></div>
+							<div><div class="stat-label">Kjøp</div><div class="stat-value-sm" id="statSpent">0 kr</div><div class="stat-note" id="statSpentNote"></div></div>
+						</div>
+					</div>
+
+					<div class="stats-grid key-stats">
 						<div class="stat-card">
-							<div class="stat-label">Fortjeneste (kostpris)</div>
+							<div class="stat-label">Fortjeneste på salg</div>
 							<div class="stat-value" id="statRealized">0 kr</div>
 							<div class="stat-note" id="statRealizedNote"></div>
-						</div>
-						<div class="stat-card">
-							<div class="stat-label">Fortjeneste (marked)</div>
-							<div class="stat-value" id="statOverMarket">0 kr</div>
-							<div class="stat-note">Salgspris minus markedspris</div>
-						</div>
-						<div class="stat-card">
-							<div class="stat-label">Omsatt</div>
-							<div class="stat-value" id="statRevenue">0 kr</div>
-						</div>
-						<div class="stat-card">
-							<div class="stat-label">Antall salg</div>
-							<div class="stat-value" id="statSalesCount">0</div>
-							<div class="stat-note" id="statDraftNote"></div>
-						</div>
-						<div class="stat-card">
-							<div class="stat-label">Antall solgte kort</div>
-							<div class="stat-value" id="statCardsSold">0</div>
-						</div>
-						<div class="stat-card">
-							<div class="stat-label">Kort igjen</div>
-							<div class="stat-value" id="statCardsLeft">0</div>
-						</div>
-					</div>
-
-					<div class="section-title">Kjøp</div>
-					<div class="stats-grid">
-						<div class="stat-card">
-							<div class="stat-label">Brukt på kjøp</div>
-							<div class="stat-value" id="statSpent">0 kr</div>
-							<div class="stat-note" id="statSpentNote"></div>
-						</div>
-						<div class="stat-card">
-							<div class="stat-label">Netto</div>
-							<div class="stat-value" id="statNet">0 kr</div>
-							<div class="stat-note">Omsatt minus brukt på kjøp</div>
-						</div>
-						<div class="stat-card">
-							<div class="stat-label">Netto inkl. samlingen</div>
-							<div class="stat-value" id="statNetWithValue">0 kr</div>
-							<div class="stat-note">Netto pluss verdien av kortene du har igjen</div>
-						</div>
-					</div>
-
-					<div class="section-title">Samlingen nå</div>
-					<div class="stats-grid">
-						<div class="stat-card">
-							<div class="stat-label">Verdi</div>
-							<div class="stat-value-sm" id="statValue">0 kr</div>
-						</div>
-						<div class="stat-card">
-							<div class="stat-label">Prisdato</div>
-							<div class="stat-value-sm" id="statPriceDate">–</div>
-						</div>
-					</div>
-
-					<div class="section-title">Kostpris</div>
-					<div class="stats-grid">
-						<div class="stat-card">
-							<div class="stat-label">Kostpris samling</div>
-							<div class="stat-value" id="statCost">0 kr</div>
-							<div class="stat-note" id="statCostNote"></div>
 						</div>
 						<div class="stat-card">
 							<div class="stat-label">Urealisert gevinst</div>
 							<div class="stat-value" id="statUnrealized">0 kr</div>
 							<div class="stat-note" id="statUnrealizedNote"></div>
 						</div>
+						<div class="stat-card">
+							<div class="stat-label">Kostpris samling</div>
+							<div class="stat-value" id="statCost">0 kr</div>
+							<div class="stat-note" id="statCostNote"></div>
+						</div>
+						<div class="stat-card">
+							<div class="stat-label">Snittpris mot marked</div>
+							<div class="stat-value" id="statMarketPct">–</div>
+							<div class="stat-note" id="statMarketPctNote"></div>
+						</div>
 					</div>
-					<div class="section-title">Størst gevinst <span class="muted section-title-count">kostpris → verdi</span></div>
-					<div class="panel" id="topGainers"></div>
-					<div class="section-title">Størst tap</div>
-					<div class="panel" id="topLosers"></div>
+
+					<div class="section-title">Resultat per portefølje og sett</div>
+					<div class="period-row" role="group" aria-label="Grupper etter">
+						<button type="button" class="btn-sm period-btn result-group-btn active" data-group="pf">Portefølje</button>
+						<button type="button" class="btn-sm period-btn result-group-btn" data-group="set">Sett</button>
+					</div>
+					<div class="table-scroll"><table class="fit-table" id="resultTable"></table></div>
+					<button type="button" class="btn secondary hidden" id="resultMoreBtn">Vis alle</button>
 
 					<div class="section-title">Måned for måned</div>
 					<div class="panel">
@@ -1029,12 +1031,14 @@
 						<div class="month-detail muted" id="monthDetail"></div>
 						<details class="month-table">
 							<summary>Vis som tabell</summary>
-							<div class="table-scroll"><table id="monthTable"></table></div>
+							<div class="table-scroll"><table class="fit-table" id="monthTable"></table></div>
 						</details>
 					</div>
 
-					<div class="section-title">Salg per plattform <span class="muted section-title-count">i valgt periode</span></div>
-					<div class="panel" id="platformBars"></div>
+					<div id="platformSection">
+						<div class="section-title">Salg per plattform <span class="muted section-title-count">i valgt periode</span></div>
+						<div class="panel" id="platformBars"></div>
+					</div>
 
 					<div class="section-title">Fortjeneste over tid</div>
 					<div class="period-row" role="group" aria-label="Regnet mot">
@@ -1046,20 +1050,8 @@
 						<div class="chart-tooltip hidden" id="profitTooltip"></div>
 					</div>
 
-					<div class="section-title">Omsetning over tid</div>
-					<div class="panel chart-wrap" id="revenueChartWrap">
-						<div id="revenueChart"></div>
-						<div class="chart-tooltip hidden" id="revenueTooltip"></div>
-					</div>
-
-					<div class="section-title">Verdi per portefølje</div>
-					<div class="panel" id="portfolioBars"></div>
-
-					<div class="section-title">8 mest verdifulle kort</div>
-					<div id="topCards"></div>
-
-					<div class="section-title">5 siste salg</div>
-					<div class="panel" id="recentSales"></div>
+					<div class="section-title">Mest verdifulle kort <span class="muted section-title-count">kostpris → verdi</span></div>
+					<div class="panel" id="topCards"></div>
 				</div>
 			</section>
 
@@ -1088,21 +1080,16 @@
 				</div>
 				<div class="collection-summary" id="collectionSummary"></div>
 				<div class="table-scroll">
-					<table>
+					<table class="collection-table">
 						<thead>
 							<tr>
-								<th><input type="checkbox" id="selectAllChk" /></th>
+								<th class="c-chk"><input type="checkbox" id="selectAllChk" /></th>
 								<th>Kort / sett</th>
-								<th>Portefølje</th>
-								<th>Nr</th>
 								<th>Variant</th>
-								<th>Antall</th>
-								<th>Verdi</th>
-								<th>Kost/stk</th>
-								<th>Gevinst</th>
-								<th>Lagt til</th>
-								<th></th>
-								<th></th>
+								<th class="r">Antall</th>
+								<th class="r">Verdi</th>
+								<th class="r">Kost/stk</th>
+								<th class="r">Gevinst</th>
 								<th></th>
 							</tr>
 						</thead>
@@ -1639,6 +1626,6 @@
 
 		<script src="js/csv.js?v=4"></script>
 		<script src="js/tcgdex.js?v=3"></script>
-		<script src="js/app.js?v=10"></script>
+		<script src="js/app.js?v=13"></script>
 	</body>
 </html>
