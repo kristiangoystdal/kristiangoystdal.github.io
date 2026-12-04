@@ -295,7 +295,7 @@
 
 	// ---------- "Fortjeneste over tid" chart ----------
 
-	const CHART_W = 600;
+	let CHART_W = 600; // set to the panel's pixel width before drawing
 	const CHART_H = 200;
 	const CHART_PAD = { left: 56, right: 12, top: 14, bottom: 26 };
 	let profitChartPoints = []; // [{x, y, date, cumulative}] in SVG coordinate space, for hover lookup
@@ -511,6 +511,143 @@
 		container.addEventListener("mouseleave", hide);
 	}
 
+	// ---------- "Måned for måned" ----------
+
+	let period = "12"; // "6" | "12" | "all"
+	let activeMonth = null; // "YYYY-MM"
+
+	// Every month from the first in range to the current one, empty ones included.
+	function buildMonthSeries() {
+		const sold = state.sales.filter((s) => isSoldSale(s) && s.date);
+		const buys = state.purchases.filter((p) => p.date);
+		const key = (y, m) => {
+			const d = new Date(y, m, 1);
+			return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+		};
+		const now = new Date();
+		const end = key(now.getFullYear(), now.getMonth());
+		const dates = [...sold, ...buys].map((x) => x.date.slice(0, 7)).sort();
+		let start = dates[0] || end;
+		if (period !== "all") start = key(now.getFullYear(), now.getMonth() - Number(period) + 1);
+		if (start > end) start = end; // only future-dated entries
+		const months = [];
+		let [y, m] = start.split("-").map(Number);
+		for (let k = start; k <= end; k = key(y, m++)) {
+			if (months.length && months[months.length - 1].month === k) continue;
+			months.push({ month: k, sales: 0, buys: 0, profit: 0, count: 0 });
+		}
+		const byMonth = new Map(months.map((x) => [x.month, x]));
+		const inRange = [];
+		sold.forEach((s) => {
+			const row = byMonth.get(s.date.slice(0, 7));
+			if (!row) return;
+			inRange.push(s);
+			row.sales += s.price || 0;
+			row.profit += saleOverMarket(s);
+			row.count++;
+		});
+		buys.forEach((p) => {
+			const row = byMonth.get(p.date.slice(0, 7));
+			if (row) row.buys += p.amount || 0;
+		});
+		return { months, sold: inRange };
+	}
+
+	function monthLabel(k, long) {
+		const [y, m] = k.split("-").map(Number);
+		return new Date(y, m - 1, 1).toLocaleDateString(
+			"nb-NO",
+			long ? { month: "long", year: "numeric" } : { month: "short" },
+		);
+	}
+
+	function showMonth(row) {
+		activeMonth = row.month;
+		document.querySelectorAll(".month-col").forEach((el) =>
+			el.classList.toggle("active", el.dataset.month === row.month),
+		);
+		document.getElementById("monthDetail").textContent =
+			`${monthLabel(row.month, true)}: salg ${fmtMoney0(row.sales)} (${row.count} stk), ` +
+			`kjøp ${fmtMoney0(row.buys)}, netto ${fmtMoney0(row.sales - row.buys)}, ` +
+			`over markedspris ${fmtMoney0(row.profit)}`;
+	}
+
+	function renderMonthly() {
+		const { months, sold } = buildMonthSeries();
+		const sum = (f) => months.reduce((t, r) => t + r[f], 0);
+		const revenue = sum("sales");
+		const spent = sum("buys");
+		const count = sum("count");
+		const stat = (label, value, cls = "") =>
+			`<div><div class="stat-label">${label}</div><div class="stat-value-sm ${cls}">${value}</div></div>`;
+		document.getElementById("periodStats").innerHTML =
+			stat("Salg", fmtMoney0(revenue)) +
+			stat("Kjøp", fmtMoney0(spent)) +
+			stat("Netto", fmtMoney0(revenue - spent), gainClass(revenue - spent)) +
+			stat("Over markedspris", fmtMoney0(sum("profit")), gainClass(sum("profit"))) +
+			stat("Snitt per salg", count ? fmtMoney0(revenue / count) : "–");
+
+		const max = Math.max(1, ...months.map((r) => Math.max(r.sales, r.buys)));
+		const bar = (v, cls) =>
+			`<div class="month-bar ${cls}" style="height:${v > 0 ? Math.max(2, (v / max) * 100) : 0}%"></div>`;
+		const chart = document.getElementById("monthChart");
+		chart.innerHTML = months
+			.map(
+				(r) => `<button type="button" class="month-col" data-month="${r.month}" aria-label="${monthLabel(r.month, true)}: salg ${fmtMoney0(r.sales)}, kjøp ${fmtMoney0(r.buys)}">
+					<div class="month-bars">${bar(r.sales, "sales")}${bar(r.buys, "buys")}</div>
+					<span>${monthLabel(r.month)}</span></button>`,
+			)
+			.join("");
+		chart.querySelectorAll(".month-col").forEach((el, i) => {
+			["mouseenter", "focus", "click"].forEach((ev) =>
+				el.addEventListener(ev, () => showMonth(months[i])),
+			);
+		});
+		showMonth(months.find((r) => r.month === activeMonth) || months[months.length - 1]);
+		chart.parentElement.scrollLeft = chart.scrollWidth;
+
+		document.getElementById("monthTable").innerHTML =
+			"<tr><th>Måned</th><th>Salg</th><th>Kjøp</th><th>Netto</th></tr>" +
+			[...months]
+				.reverse()
+				.map(
+					(r) => `<tr><td>${monthLabel(r.month, true)}</td><td>${fmtMoney0(r.sales)}</td><td>${fmtMoney0(r.buys)}</td><td class="${gainClass(r.sales - r.buys)}">${fmtMoney0(r.sales - r.buys)}</td></tr>`,
+				)
+				.join("");
+
+		const platforms = new Map();
+		sold.forEach((s) => {
+			const k = s.platform || "Ukjent";
+			platforms.set(k, (platforms.get(k) || 0) + (s.price || 0));
+		});
+		const rows = [...platforms].sort((a, b) => b[1] - a[1]);
+		const top = Math.max(1, ...rows.map((r) => r[1]));
+		document.getElementById("platformBars").innerHTML = rows.length
+			? rows
+					.map(
+						([name, v]) => `<div class="pf-bar-row"><span class="pf-bar-label">${escapeHTML(name)}</span>
+						<div class="pf-bar-track"><div class="pf-bar-fill" style="width:${(v / top) * 100}%"></div></div>
+						<span class="pf-bar-value">${fmtMoney0(v)}</span></div>`,
+					)
+					.join("")
+			: `<p class="muted">Ingen salg i perioden.</p>`;
+	}
+
+	function initPeriodButtons() {
+		document.querySelectorAll(".period-btn").forEach((btn) => {
+			btn.addEventListener("click", () => {
+				period = btn.dataset.period;
+				document.querySelectorAll(".period-btn").forEach((b) => b.classList.toggle("active", b === btn));
+				renderMonthly();
+			});
+		});
+		let timer = null;
+		window.addEventListener("resize", () => {
+			clearTimeout(timer);
+			timer = setTimeout(renderOversikt, 200);
+		});
+	}
+
 	// ---------- tabs ----------
 
 	function initTabs() {
@@ -525,6 +662,7 @@
 		document
 			.querySelectorAll(".view")
 			.forEach((v) => v.classList.toggle("active", v.id === `view-${tab}`));
+		if (tab === "oversikt") renderOversikt(); // charts need a visible width
 	}
 
 	// ---------- render: Oversikt ----------
@@ -572,6 +710,9 @@
 			? fmtDate(state.meta.priceDate)
 			: "–";
 
+		const wrapW = document.getElementById("profitChartWrap").clientWidth;
+		if (wrapW > 0) CHART_W = Math.max(280, wrapW - 34);
+		renderMonthly();
 		renderProfitChart();
 		renderRevenueChart();
 
@@ -2311,6 +2452,80 @@
 		return added.getTime() > sold.getTime();
 	}
 
+	// Choices made in the import preview, reset for each new file.
+	let importUseCsvQty = new Set(); // row ids where the CSV may restore sold copies
+	let importRemoveMissing = new Set(); // card ids missing from the file, to delete
+
+	// Rows where the file has more copies than here, and copies of that card
+	// have been sold (and removed) in this app: probably not yet updated in Collectr.
+	function findSoldConflicts(rows) {
+		const key = (c) => `${cardSoftKey(c)}|${(c.cond || "").toLowerCase()}`;
+		const sold = new Map();
+		state.sales.filter(isSoldSale).forEach((s) =>
+			s.items.forEach((i) => {
+				if (i.fromCollection === false || i.removeFromCollection === false) return;
+				sold.set(key(i), (sold.get(key(i)) || 0) + i.qty);
+			}),
+		);
+		return rows.flatMap((r) => {
+			const card =
+				state.cards.find((c) => c.id === r.id) ||
+				state.cards.find((c) => cardSoftKey(c) === cardSoftKey(r));
+			if (!card || r.qty <= card.qty || !sold.get(key(r))) return [];
+			return [{ row: r, here: card.qty, sold: sold.get(key(r)) }];
+		});
+	}
+
+	// Cards here that the file no longer has. Only portfolios present in the
+	// file are checked, so a single-portfolio export doesn't flag the rest.
+	function findMissingCards(rows) {
+		const ids = new Set(rows.map((r) => r.id));
+		const keys = new Set(rows.map(cardSoftKey));
+		const pfs = new Set(rows.map((r) => r.pf));
+		return state.cards.filter(
+			(c) => pfs.has(c.pf) && !ids.has(c.id.replace(/#\d+$/, "")) && !keys.has(cardSoftKey(c)),
+		);
+	}
+
+	function renderImportChoices(preview) {
+		const label = (c) => `${escapeHTML(c.name)} #${escapeHTML(c.no)} · ${escapeHTML(c.set)}`;
+		const item = (kind, id, checked, text) =>
+			`<label class="import-choice"><input type="checkbox" data-kind="${kind}" data-id="${escapeHTML(id)}" ${checked ? "checked" : ""}> <span>${text}</span></label>`;
+		let html = "";
+		if (preview.conflicts.length) {
+			html += `<p class="import-choice-title">Solgt her, men fortsatt i filen. Avkrysset = behold antallet her.</p>`;
+			html += preview.conflicts
+				.map((x) =>
+					item("keep", x.row.id, !importUseCsvQty.has(x.row.id),
+						`${label(x.row)}: ${x.here} her, ${x.row.qty} i filen (${x.sold} solgt)`),
+				)
+				.join("");
+		}
+		if (preview.missing.length) {
+			html += `<p class="import-choice-title">${preview.missing.length} kort finnes her, men ikke i filen. Kryss av dem som skal fjernes.</p>`;
+			html += `<button type="button" class="link-btn" id="importSelectMissingBtn">Velg alle</button>`;
+			html += preview.missing
+				.map((c) => item("remove", c.id, importRemoveMissing.has(c.id), `${label(c)} (${c.qty} stk)`))
+				.join("");
+		}
+		document.getElementById("importChoices").innerHTML = html;
+	}
+
+	function initImportChoices() {
+		const box = document.getElementById("importChoices");
+		box.addEventListener("change", (e) => {
+			const { kind, id } = e.target.dataset;
+			if (kind === "keep") importUseCsvQty[e.target.checked ? "delete" : "add"](id);
+			if (kind === "remove") importRemoveMissing[e.target.checked ? "add" : "delete"](id);
+			renderImportPreview();
+		});
+		box.addEventListener("click", (e) => {
+			if (e.target.id !== "importSelectMissingBtn") return;
+			findMissingCards(lastParsed.rows).forEach((c) => importRemoveMissing.add(c.id));
+			renderImportPreview();
+		});
+	}
+
 	function computeImportPreview(parsed) {
 		const updatePrices = document.getElementById("updatePricesChk").checked;
 		const includeSold = document.getElementById("includeSoldChk").checked;
@@ -2369,6 +2584,8 @@
 			skippedSold,
 			rebought,
 			pfMismatches,
+			conflicts: addAsNewRow ? [] : findSoldConflicts(parsed.rows),
+			missing: findMissingCards(parsed.rows),
 		};
 	}
 
@@ -2405,11 +2622,13 @@
 			<p>${preview.skippedSold} kort hoppet over (solgt tidligere).</p>
 			${changesHtml}
 		`;
+		renderImportChoices(preview);
 		document.getElementById("importBtn").classList.toggle(
 			"hidden",
 			preview.toAdd.length === 0 &&
 				preview.toAddAsNew.length === 0 &&
-				preview.toSyncExisting.length === 0,
+				preview.toSyncExisting.length === 0 &&
+				importRemoveMissing.size === 0,
 		);
 	}
 
@@ -2426,6 +2645,8 @@
 				return;
 			}
 			lastParsed = result;
+			importUseCsvQty = new Set();
+			importRemoveMissing = new Set();
 			resultBox.textContent = "";
 			resultBox.className = "import-status";
 			renderImportPreview();
@@ -2439,6 +2660,7 @@
 	}
 
 	function initImportEvents() {
+		initImportChoices();
 		const dropZone = document.getElementById("dropZone");
 		const fileInput = document.getElementById("csvFileInput");
 
@@ -2473,7 +2695,12 @@
 			lastParsed.rows.forEach((r) => {
 				snapshotPrices[r.id] = r.price;
 			});
+			const keepQty = new Set(
+				preview.conflicts.map((x) => x.row.id).filter((id) => !importUseCsvQty.has(id)),
+			);
 			mutate((s) => {
+				// Before syncing, since syncing can change card ids (portfolio moves).
+				s.cards = s.cards.filter((c) => !importRemoveMissing.has(c.id));
 				preview.toAdd.forEach((r) => s.cards.push({ ...r }));
 				// Existing cards re-imported as a new row get a disambiguated id so
 				// edit/sell/select (all keyed on card.id) still target the right row.
@@ -2493,7 +2720,7 @@
 						s.cards.find((c) => c.id === r.id) ||
 						s.cards.find((c) => cardSoftKey(c) === cardSoftKey(r));
 					if (!card) return;
-					card.qty = r.qty;
+					if (!keepQty.has(r.id)) card.qty = r.qty;
 					if (preview.updatePrices) card.price = r.price;
 					// Collectr is the source of truth for which portfolio a card is
 					// in, same as it is for qty above — sync it even without
@@ -2514,7 +2741,7 @@
 			});
 			const resultBox = document.getElementById("importResult");
 			const added = preview.toAdd.length + preview.toAddAsNew.length;
-			resultBox.textContent = `Importert: ${added} nye, ${preview.toSyncExisting.length} oppdatert.`;
+			resultBox.textContent = `Importert: ${added} nye, ${preview.toSyncExisting.length} oppdatert, ${importRemoveMissing.size} fjernet.`;
 			resultBox.className = "import-status ok";
 			lastParsed = null;
 			renderImportPreview();
@@ -2748,6 +2975,14 @@
 		setSyncStatus(silent ? "Autolagrer…" : "Sender…", "");
 		try {
 			let res;
+			const empty = !state.cards.length && !state.sales.length && !state.purchases.length;
+			if (gistId && empty) {
+				if (silent) return null;
+				if (!(await confirmDialog("Det er ingen data i denne nettleseren. Overskrive Gisten med tomme data?"))) {
+					setSyncStatus("Avbrutt.", "");
+					return null;
+				}
+			}
 			if (gistId) {
 				const known = getStoredGistUpdatedAt(gistId);
 				if (known) {
@@ -2838,6 +3073,8 @@
 			localStorage.setItem(TOKEN_KEY, tokenInput.value.trim());
 			localStorage.setItem(GIST_ID_KEY, gistIdInput.value.trim());
 			setSyncStatus("Innstillinger lagret i denne nettleseren.", "ok");
+			lastAutoPullAt = 0;
+			autoPullFromGist();
 		});
 
 		document.getElementById("forgetTokenBtn").addEventListener("click", () => {
@@ -2902,6 +3139,94 @@
 		});
 	}
 
+	// ---------- other devices ----------
+
+	function setDeviceStatus(msg, type) {
+		const el = document.getElementById("deviceStatus");
+		el.textContent = msg;
+		el.className = `import-status ${type || ""}`;
+	}
+
+	async function copyText(text, done) {
+		try {
+			await navigator.clipboard.writeText(text);
+			setDeviceStatus(done, "ok");
+		} catch {
+			window.prompt("Kopier teksten:", text);
+		}
+	}
+
+	function initDeviceSync() {
+		const gistId = () => document.getElementById("gistIdInput").value.trim();
+		const needId = () => setDeviceStatus("Last opp til Gist først, så får du en Gist-ID.", "err");
+		document.getElementById("copyGistIdBtn").addEventListener("click", () => {
+			if (!gistId()) return needId();
+			copyText(gistId(), "Gist-ID kopiert.");
+		});
+		document.getElementById("copyLinkBtn").addEventListener("click", () => {
+			if (!gistId()) return needId();
+			copyText(`${location.origin}${location.pathname}#gist=${gistId()}`, "Oppsettslenke kopiert.");
+		});
+		document.getElementById("copyTokenLinkBtn").addEventListener("click", () => {
+			const token = document.getElementById("tokenInput").value.trim();
+			if (!gistId()) return needId();
+			if (!token) return setDeviceStatus("Lim inn en GitHub-token først.", "err");
+			copyText(
+				`${location.origin}${location.pathname}#gist=${gistId()}&token=${token}`,
+				"Lenke med token kopiert. Ikke del den med andre.",
+			);
+		});
+		document.getElementById("copyDataBtn").addEventListener("click", () =>
+			copyText(JSON.stringify(state), "Alle data kopiert."),
+		);
+		document.getElementById("pasteDataBtn").addEventListener("click", async () => {
+			const input = document.getElementById("pasteDataInput");
+			let obj;
+			try {
+				obj = JSON.parse(input.value);
+			} catch {
+				obj = null;
+			}
+			if (!isValidState(obj)) return setDeviceStatus("Dette ser ikke ut som kopierte data.", "err");
+			if (!(await confirmDialog("Dette overskriver dataene i denne nettleseren. Fortsette?"))) return;
+			obj.meta = obj.meta || {};
+			replaceState(obj);
+			input.value = "";
+			setDeviceStatus("Data importert.", "ok");
+		});
+	}
+
+	// Opened via a setup link (#gist=<id>): remember the id after a confirm.
+	// Autosave is switched off so nothing is written before the user chooses it.
+	async function applySetupLink() {
+		const m = location.hash.match(/^#gist=([a-f0-9]+)(?:&token=(\w+))?$/i);
+		if (!m) return;
+		history.replaceState(null, "", location.pathname + location.search);
+		const ok = await confirmDialog(
+			`Koble denne nettleseren til Gist ${m[1]}? Gjør dette bare hvis du laget lenken selv.`,
+		);
+		if (!ok) return;
+		localStorage.setItem(GIST_ID_KEY, m[1]);
+		if (m[2]) {
+			localStorage.setItem(TOKEN_KEY, m[2]);
+			document.getElementById("tokenInput").value = m[2];
+		}
+		localStorage.setItem(AUTO_SYNC_KEY, "0");
+		localStorage.removeItem(GIST_UPDATED_KEY);
+		const empty = !state.cards.length && !state.sales.length && !state.purchases.length;
+		markGistDirty(!empty);
+		document.getElementById("gistIdInput").value = m[1];
+		document.getElementById("autoSyncChk").checked = false;
+		switchTab("import");
+		if (localStorage.getItem(TOKEN_KEY)) {
+			lastAutoPullAt = 0;
+			autoPullFromGist();
+		} else {
+			setSyncStatus("Lim inn GitHub-tokenet ditt og trykk «Lagre innstillinger».", "");
+			document.getElementById("tokenInput").focus();
+		}
+	}
+
 	// ---------- confirm dialog ----------
 
 	function confirmDialog(message) {
@@ -2955,8 +3280,12 @@
 	initSalgEvents();
 	initKjopEvents();
 	initImportEvents();
+	initPeriodButtons();
+	initDeviceSync();
 	renderAll();
-	autoPullFromGist();
+	if (location.hash.startsWith("#gist=")) applySetupLink();
+	else autoPullFromGist();
+	window.addEventListener("hashchange", applySetupLink);
 	document.addEventListener("visibilitychange", () => {
 		if (document.visibilityState === "visible") autoPullFromGist();
 	});

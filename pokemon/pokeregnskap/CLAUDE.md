@@ -1,4 +1,9 @@
-# Kortbok — architecture notes
+# Pokéregnskap — architecture notes
+
+Formerly "Kortbok". `window.KB`, the `kortbok*` storage keys and the Gist
+filename keep the old name on purpose, so existing data still loads.
+Oversikt also has a monthly sales/purchases chart (`renderMonthly`), and
+`#gist=<id>[&token=<token>]` setup links connect another device (`applySetupLink`).
 
 Static page, no build step. Classic `<script>` tags (not ES modules) sharing
 `window.KB`, so it also works from `file://`.
@@ -409,6 +414,11 @@ race still has to pull and redo their change.
 `openSellDialog`/`initSellDialog`) has been removed — Samling's "Selg" and
 "Selg valgte" have opened "Nytt salg" instead since that feature shipped,
 and nothing referenced the old dialog any more.
+
+13. ~~Import preview choices.~~ Done: `findSoldConflicts` keeps the local qty
+    (default) when the CSV would restore sold copies; `findMissingCards`
+    lists cards absent from the file, removed only if ticked. Collection rows
+    in "Nytt salg" default to "Fjern fra samling" on.
 
 Ask before changing the `kortbok.v1` data model — write a migration if it's
 needed.

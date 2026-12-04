@@ -10,8 +10,8 @@
       "theme": "spill"
     },
     {
-      "href": "pokemon/pokemon-tracker/",
-      "title": "Kortbok",
+      "href": "pokemon/pokeregnskap/",
+      "title": "Pokéregnskap",
       "desc": "Spor Pokémon-kortsamlingen din og hvor mye du har tjent på salg, importert fra en Collectr-eksport.",
       "show": true,
       "icon": "binder",
