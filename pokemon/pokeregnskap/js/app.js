@@ -210,7 +210,7 @@
 			value = 0,
 			known = 0,
 			total = 0;
-		state.cards.forEach((c) => {
+		ovData().cards.forEach((c) => {
 			total += c.qty;
 			if (!hasCost(c)) return;
 			known += c.qty;
@@ -243,7 +243,7 @@
 
 	function salesCostTotals() {
 		const t = { profit: 0, cost: 0, known: 0, total: 0 };
-		state.sales.filter(isSoldSale).forEach((s) => {
+		ovData().sales.filter(isSoldSale).forEach((s) => {
 			const r = saleCostResult(s);
 			t.profit += r.profit;
 			t.cost += r.cost;
@@ -291,6 +291,43 @@
 		});
 	}
 
+	// How sold cards did against their market price when sold. `total` weighs by
+	// value; `median` is the typical card, which a few cheap ones can't skew.
+	// Cards without a market price are left out.
+	function soldVsMarket() {
+		const pcts = [];
+		let sold = 0,
+			market = 0;
+		ovData()
+			.sales.filter(isSoldSale)
+			.forEach((s) => {
+				const saleMarket = saleMarketRevenue(s);
+				s.items.forEach((i) => {
+					if (!(i.price > 0)) return;
+					const each = i.soldPrice ?? (s.price * i.price) / saleMarket;
+					sold += each * i.qty;
+					market += i.price * i.qty;
+					for (let n = 0; n < i.qty; n++) pcts.push((each / i.price - 1) * 100);
+				});
+			});
+		if (!pcts.length) return null;
+		pcts.sort((a, b) => a - b);
+		const mid = Math.floor(pcts.length / 2);
+		const median = pcts.length % 2 ? pcts[mid] : (pcts[mid - 1] + pcts[mid]) / 2;
+		return { total: (sold / market - 1) * 100, median, count: pcts.length };
+	}
+
+	function renderMarketPct() {
+		const r = soldVsMarket();
+		const fmt = (n) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(Math.round(n))} %`;
+		const el = document.getElementById("statMarketPct");
+		el.textContent = r ? fmt(r.total) : "–";
+		el.className = `stat-value ${r ? gainClass(Math.round(r.total)) : ""}`;
+		document.getElementById("statMarketPctNote").textContent = r
+			? `Typisk kort ${fmt(r.median)} · ${r.count} solgte kort`
+			: "Ingen solgte kort med markedspris";
+	}
+
 	function renderCostOverview() {
 		const ct = collectionCostTotals();
 		const sc = salesCostTotals();
@@ -309,32 +346,117 @@
 		money("statRealized", sc.profit, true);
 		document.getElementById("statRealizedNote").textContent =
 			`Salgspris minus kostpris${pct(sc.profit, sc.cost)} · ${sc.known} av ${sc.total} solgte kort har kostpris`;
+	}
 
-		const ranked = state.cards
-			.filter(hasCost)
-			.map((c) => ({ c, g: cardGain(c) }))
-			.sort((x, y) => y.g - x.g);
-		const rows = (list) =>
-			list.length
-				? list
-						.map(
-							({ c, g }) => `
-				<div class="mini-sale">
-					<span class="mini-sale-title">${escapeHTML(c.name)} <span class="muted">#${escapeHTML(c.no)}${c.qty > 1 ? ` ×${c.qty}` : ""}</span></span>
-					<span class="mini-sale-date">${fmtMoney0(c.cost * c.qty)} → ${fmtMoney0(cardValue(c))}</span>
-					<span class="mini-sale-price ${gainClass(g)}">${g > 0 ? "+" : ""}${fmtMoney0(g)}</span>
-				</div>`,
-						)
-						.join("")
-				: `<p class="muted">Ingen.</p>`;
-		document.getElementById("topGainers").innerHTML = rows(ranked.filter((x) => x.g > 0).slice(0, 5));
-		document.getElementById("topLosers").innerHTML = rows(ranked.filter((x) => x.g < 0).slice(-5).reverse());
+	// ---------- Oversikt: "Uten gamle kort" ----------
+
+	const OLD_PF = "Gamle kort";
+	const HIDE_OLD_KEY = "kortbok-hide-old";
+	let hideOld = false;
+	try {
+		hideOld = localStorage.getItem(HIDE_OLD_KEY) === "1";
+	} catch (err) {}
+
+	// What Oversikt counts. With the old cards hidden, their rows drop out of
+	// the collection and out of sales; a mixed sale keeps the rest's share of
+	// the price. Purchases are untouched.
+	function ovData() {
+		if (!hideOld) return state;
+		const sales = [];
+		state.sales.forEach((s) => {
+			const items = s.items.filter((i) => i.pf !== OLD_PF);
+			if (items.length === s.items.length) return sales.push(s);
+			if (!items.length) return;
+			const weight = (list) =>
+				list.reduce((n, i) => n + (i.soldPrice ?? i.price ?? 0) * i.qty, 0);
+			const all = weight(s.items);
+			sales.push({ ...s, items, price: all > 0 ? (s.price * weight(items)) / all : 0 });
+		});
+		return { ...state, sales, cards: state.cards.filter((c) => c.pf !== OLD_PF) };
+	}
+
+	// ---------- Resultat per portefølje / sett ----------
+
+	let resultGroup = "pf"; // "pf" | "set"
+	let resultShowAll = false;
+	const RESULT_ROWS = 10;
+
+	function renderResultTable() {
+		const groups = new Map();
+		ovData().cards.forEach((c) => {
+			const key = (resultGroup === "pf" ? c.pf : c.set) || "Uten navn";
+			const g = groups.get(key) || { name: key, qty: 0, value: 0, cost: 0, gain: 0, missing: 0 };
+			g.qty += c.qty;
+			g.value += cardValue(c);
+			if (hasCost(c)) {
+				g.cost += c.cost * c.qty;
+				g.gain += cardGain(c);
+			} else g.missing += c.qty;
+			groups.set(key, g);
+		});
+		const rows = [...groups.values()].sort((a, b) => b.value - a.value);
+		const shown = resultShowAll ? rows : rows.slice(0, RESULT_ROWS);
+		document.getElementById("resultTable").innerHTML =
+			`<thead><tr><th>${resultGroup === "pf" ? "Portefølje" : "Sett"}</th><th class="r">Kostpris</th><th class="r">Verdi</th><th class="r">Gevinst</th></tr></thead><tbody>` +
+			shown
+				.map(
+					(g) => `<tr>
+				<td><div class="cell-name">${escapeHTML(g.name)}</div><div class="cell-sub">${g.qty} kort${g.missing ? ` · ${g.missing} uten kostpris` : ""}</div></td>
+				<td class="r num">${fmtMoney0(g.cost)}</td>
+				<td class="r num">${fmtMoney0(g.value)}</td>
+				<td class="r num ${gainClass(Math.round(g.gain))}">${g.gain > 0 ? "+" : ""}${fmtMoney0(g.gain)}</td>
+			</tr>`,
+				)
+				.join("") +
+			"</tbody>";
+		const more = document.getElementById("resultMoreBtn");
+		more.classList.toggle("hidden", rows.length <= RESULT_ROWS);
+		more.textContent = resultShowAll ? "Vis færre" : `Vis alle (${rows.length})`;
+	}
+
+	function initOversiktControls() {
+		const chk = document.getElementById("hideOldChk");
+		chk.checked = hideOld;
+		chk.addEventListener("change", () => {
+			hideOld = chk.checked;
+			try {
+				localStorage.setItem(HIDE_OLD_KEY, hideOld ? "1" : "0");
+			} catch (err) {}
+			renderOversikt();
+		});
+		document.querySelectorAll(".result-group-btn").forEach((btn) => {
+			btn.addEventListener("click", () => {
+				resultGroup = btn.dataset.group;
+				resultShowAll = false;
+				document
+					.querySelectorAll(".result-group-btn")
+					.forEach((b) => b.classList.toggle("active", b === btn));
+				renderResultTable();
+			});
+		});
+		document.getElementById("resultMoreBtn").addEventListener("click", () => {
+			resultShowAll = !resultShowAll;
+			renderResultTable();
+		});
+	}
+
+	// Places a chart tooltip next to a point and keeps it inside its panel.
+	function placeTooltip(tooltip, wrap, svg, point) {
+		const w = wrap.getBoundingClientRect();
+		const r = svg.getBoundingClientRect();
+		const x = r.left - w.left + (point.x / CHART_W) * r.width;
+		const y = r.top - w.top + (point.y / CHART_H) * r.height;
+		tooltip.style.left = "0px";
+		const tw = tooltip.offsetWidth;
+		const th = tooltip.offsetHeight;
+		tooltip.style.left = `${Math.max(6, Math.min(x - tw / 2, wrap.clientWidth - tw - 6))}px`;
+		tooltip.style.top = `${y - th - 10 < 6 ? y + 12 : y - th - 10}px`;
 	}
 
 	function collectionTotals() {
 		let value = 0,
 			qty = 0;
-		state.cards.forEach((c) => {
+		ovData().cards.forEach((c) => {
 			value += cardValue(c);
 			qty += c.qty;
 		});
@@ -407,7 +529,7 @@
 			overMarket = 0,
 			cardsSold = 0,
 			draftCount = 0;
-		state.sales.forEach((s) => {
+		ovData().sales.forEach((s) => {
 			if (!isSoldSale(s)) {
 				draftCount++;
 				return;
@@ -416,20 +538,12 @@
 			cardsSold += s.items.reduce((sum, i) => sum + i.qty, 0);
 			if (s.items.length) overMarket += saleOverMarket(s);
 		});
-		const count = state.sales.length - draftCount;
+		const count = ovData().sales.length - draftCount;
 		return { revenue, overMarket, cardsSold, draftCount, count };
 	}
 
 	function purchasesTotal() {
 		return state.purchases.reduce((sum, p) => sum + (p.amount || 0), 0);
-	}
-
-	function portfolioBreakdown() {
-		const map = new Map();
-		state.cards.forEach((c) => {
-			map.set(c.pf, (map.get(c.pf) || 0) + cardValue(c));
-		});
-		return [...map.entries()].sort((a, b) => b[1] - a[1]);
 	}
 
 	// ---------- "Fortjeneste over tid" chart ----------
@@ -458,7 +572,7 @@
 
 	function buildProfitSeries() {
 		const byDate = new Map();
-		state.sales.forEach((s) => {
+		ovData().sales.forEach((s) => {
 			if (!isSoldSale(s) || !s.items.length) return;
 			let amount = saleOverMarket(s);
 			if (profitMode === "cost") {
@@ -533,7 +647,8 @@
 			document.getElementById("profitHoverDot")?.classList.add("hidden");
 			document.getElementById("profitTooltip")?.classList.add("hidden");
 		}
-		container.addEventListener("mousemove", (e) => {
+		["pointermove", "pointerdown"].forEach((ev) => container.addEventListener(ev, onMove));
+		function onMove(e) {
 			const svg = document.getElementById("profitSvg");
 			if (!svg || profitChartPoints.length < 2) return;
 			const rect = svg.getBoundingClientRect();
@@ -558,116 +673,14 @@
 			const tooltip = document.getElementById("profitTooltip");
 			tooltip.textContent = `${fmtDate(nearest.date)} — fortjeneste: ${fmtMoney0(nearest.overMarket)}`;
 			tooltip.classList.remove("hidden");
-			tooltip.style.left = `${(nearest.x / CHART_W) * rect.width}px`;
-			tooltip.style.top = `${(nearest.y / CHART_H) * rect.height}px`;
-		});
-		container.addEventListener("mouseleave", hide);
-	}
-
-	// ---------- "Omsetning over tid" chart ----------
-	// Pure sales value (sum of sale.price) — unlike the profit chart, this
-	// needs no known cost, so every sold sale counts (manual, no-card sales
-	// included).
-
-	let revenueChartPoints = []; // [{x, y, date, cumulative}] in SVG coordinate space, for hover lookup
-
-	function buildRevenueSeries() {
-		const byDate = new Map();
-		state.sales.forEach((s) => {
-			if (!isSoldSale(s)) return;
-			byDate.set(s.date, (byDate.get(s.date) || 0) + (s.price || 0));
-		});
-		const dates = [...byDate.keys()].sort((a, b) => new Date(a) - new Date(b));
-		let running = 0;
-		return dates.map((date) => {
-			running += byDate.get(date);
-			return { date, revenue: running };
-		});
-	}
-
-	function renderRevenueChart() {
-		const wrap = document.getElementById("revenueChart");
-		const series = buildRevenueSeries();
-		revenueChartPoints = [];
-		if (series.length < 2) {
-			wrap.innerHTML = `<p class="muted">Ikke nok salg til å vise en graf enda.</p>`;
-			return;
+			placeTooltip(tooltip, container, svg, nearest);
 		}
-
-		const maxV = Math.max(0, ...series.map((p) => p.revenue));
-		const domainMin = 0;
-		const domainMax = maxV * 1.1 || 1;
-
-		const innerW = CHART_W - CHART_PAD.left - CHART_PAD.right;
-		const innerH = CHART_H - CHART_PAD.top - CHART_PAD.bottom;
-		const xAt = (i) => CHART_PAD.left + (i / (series.length - 1)) * innerW;
-		const yAt = (v) =>
-			CHART_PAD.top + innerH - ((v - domainMin) / (domainMax - domainMin)) * innerH;
-
-		const zeroY = yAt(0);
-		const color = "var(--accent-2)";
-		const linePoints = series.map((p, i) => `${xAt(i)},${yAt(p.revenue)}`).join(" ");
-		const areaPoints = `${xAt(0)},${zeroY} ` + linePoints + ` ${xAt(series.length - 1)},${zeroY}`;
-
-		revenueChartPoints = series.map((p, i) => ({
-			x: xAt(i),
-			y: yAt(p.revenue),
-			date: p.date,
-			revenue: p.revenue,
-		}));
-		const last = revenueChartPoints[revenueChartPoints.length - 1];
-
-		wrap.innerHTML = `
-			<svg viewBox="0 0 ${CHART_W} ${CHART_H}" preserveAspectRatio="none" id="revenueSvg">
-				<line x1="${CHART_PAD.left}" y1="${zeroY}" x2="${CHART_W - CHART_PAD.right}" y2="${zeroY}" stroke="var(--border)" stroke-width="1" stroke-dasharray="3,3" />
-				<text x="${CHART_PAD.left - 8}" y="${zeroY + 4}" text-anchor="end" font-size="10" fill="var(--muted)">0 kr</text>
-				<polygon points="${areaPoints}" fill="${color}" opacity="0.12" />
-				<polyline points="${linePoints}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-				<circle cx="${last.x}" cy="${last.y}" r="4" fill="${color}" />
-				<line id="revenueCrosshair" x1="${last.x}" y1="${CHART_PAD.top}" x2="${last.x}" y2="${CHART_H - CHART_PAD.bottom}" stroke="var(--muted)" stroke-width="1" class="hidden" />
-				<circle id="revenueHoverDot" cx="${last.x}" cy="${last.y}" r="4" fill="${color}" class="hidden" />
-				<text x="${CHART_PAD.left}" y="${CHART_H - 6}" font-size="10" fill="var(--muted)">${fmtDate(series[0].date)}</text>
-				<text x="${CHART_W - CHART_PAD.right}" y="${CHART_H - 6}" text-anchor="end" font-size="10" fill="var(--muted)">${fmtDate(series[series.length - 1].date)}</text>
-			</svg>
-		`;
-	}
-
-	function initRevenueChartHover() {
-		const container = document.getElementById("revenueChartWrap");
-		function hide() {
-			document.getElementById("revenueCrosshair")?.classList.add("hidden");
-			document.getElementById("revenueHoverDot")?.classList.add("hidden");
-			document.getElementById("revenueTooltip")?.classList.add("hidden");
-		}
-		container.addEventListener("mousemove", (e) => {
-			const svg = document.getElementById("revenueSvg");
-			if (!svg || revenueChartPoints.length < 2) return;
-			const rect = svg.getBoundingClientRect();
-			const mouseX = ((e.clientX - rect.left) / rect.width) * CHART_W;
-			let nearest = revenueChartPoints[0];
-			let bestDist = Infinity;
-			revenueChartPoints.forEach((p) => {
-				const d = Math.abs(p.x - mouseX);
-				if (d < bestDist) {
-					bestDist = d;
-					nearest = p;
-				}
-			});
-			const crosshair = document.getElementById("revenueCrosshair");
-			const dot = document.getElementById("revenueHoverDot");
-			crosshair.setAttribute("x1", nearest.x);
-			crosshair.setAttribute("x2", nearest.x);
-			crosshair.classList.remove("hidden");
-			dot.setAttribute("cx", nearest.x);
-			dot.setAttribute("cy", nearest.y);
-			dot.classList.remove("hidden");
-			const tooltip = document.getElementById("revenueTooltip");
-			tooltip.textContent = `${fmtDate(nearest.date)} — omsetning: ${fmtMoney0(nearest.revenue)}`;
-			tooltip.classList.remove("hidden");
-			tooltip.style.left = `${(nearest.x / CHART_W) * rect.width}px`;
-			tooltip.style.top = `${(nearest.y / CHART_H) * rect.height}px`;
+		container.addEventListener("pointerleave", (e) => {
+			if (e.pointerType === "mouse") hide();
 		});
-		container.addEventListener("mouseleave", hide);
+		document.addEventListener("pointerdown", (e) => {
+			if (!container.contains(e.target)) hide();
+		});
 	}
 
 	// ---------- "Måned for måned" ----------
@@ -677,7 +690,7 @@
 
 	// Every month from the first in range to the current one, empty ones included.
 	function buildMonthSeries() {
-		const sold = state.sales.filter((s) => isSoldSale(s) && s.date);
+		const sold = ovData().sales.filter((s) => isSoldSale(s) && s.date);
 		const buys = state.purchases.filter((p) => p.date);
 		const key = (y, m) => {
 			const d = new Date(y, m, 1);
@@ -727,8 +740,7 @@
 		);
 		document.getElementById("monthDetail").textContent =
 			`${monthLabel(row.month, true)}: salg ${fmtMoney0(row.sales)} (${row.count} stk), ` +
-			`kjøp ${fmtMoney0(row.buys)}, netto ${fmtMoney0(row.sales - row.buys)}, ` +
-			`over markedspris ${fmtMoney0(row.profit)}`;
+			`kjøp ${fmtMoney0(row.buys)}, netto ${fmtMoney0(row.sales - row.buys)}`;
 	}
 
 	function renderMonthly() {
@@ -736,15 +748,12 @@
 		const sum = (f) => months.reduce((t, r) => t + r[f], 0);
 		const revenue = sum("sales");
 		const spent = sum("buys");
-		const count = sum("count");
 		const stat = (label, value, cls = "") =>
 			`<div><div class="stat-label">${label}</div><div class="stat-value-sm ${cls}">${value}</div></div>`;
 		document.getElementById("periodStats").innerHTML =
 			stat("Salg", fmtMoney0(revenue)) +
 			stat("Kjøp", fmtMoney0(spent)) +
-			stat("Netto", fmtMoney0(revenue - spent), gainClass(revenue - spent)) +
-			stat("Over markedspris", fmtMoney0(sum("profit")), gainClass(sum("profit"))) +
-			stat("Snitt per salg", count ? fmtMoney0(revenue / count) : "–");
+			stat("Netto", fmtMoney0(revenue - spent), gainClass(revenue - spent));
 
 		const max = Math.max(1, ...months.map((r) => Math.max(r.sales, r.buys)));
 		const bar = (v, cls) =>
@@ -780,6 +789,8 @@
 			platforms.set(k, (platforms.get(k) || 0) + (s.price || 0));
 		});
 		const rows = [...platforms].sort((a, b) => b[1] - a[1]);
+		// One platform alone says nothing.
+		document.getElementById("platformSection").classList.toggle("hidden", rows.length < 2);
 		const top = Math.max(1, ...rows.map((r) => r[1]));
 		document.getElementById("platformBars").innerHTML = rows.length
 			? rows
@@ -838,84 +849,55 @@
 		const st = salesTotals();
 		const ct = collectionTotals();
 
-		const overMarketEl = document.getElementById("statOverMarket");
-		overMarketEl.textContent = fmtMoney0(st.overMarket);
-		overMarketEl.className = `stat-value ${gainClass(st.overMarket)}`;
-
 		document.getElementById("statRevenue").textContent = fmtMoney0(st.revenue);
-		document.getElementById("statSalesCount").textContent = String(st.count);
-		document.getElementById("statCardsSold").textContent = String(st.cardsSold);
-		document.getElementById("statDraftNote").textContent = st.draftCount
-			? `+ ${st.draftCount} kladd${st.draftCount === 1 ? "" : "er"} (ikke med her)`
-			: "";
+		document.getElementById("statSalesNote").textContent =
+			`${st.count} salg · ${st.cardsSold} kort` +
+			(st.draftCount ? ` · ${st.draftCount} kladd${st.draftCount === 1 ? "" : "er"} ikke med` : "");
+		document.getElementById("statValue").textContent = fmtMoney0(ct.value);
 		document.getElementById("statCardsLeft").textContent = String(ct.qty);
+		document.getElementById("statPriceDate").textContent = state.meta.priceDate
+			? fmtDate(state.meta.priceDate)
+			: "–";
 
 		const spent = purchasesTotal();
 		document.getElementById("statSpent").textContent = fmtMoney0(spent);
 		document.getElementById("statSpentNote").textContent = state.purchases.length
 			? `${state.purchases.length} kjøp`
 			: "Ingen kjøp registrert";
-		const net = st.revenue - spent;
-		const netEl = document.getElementById("statNet");
-		netEl.textContent = fmtMoney0(net);
-		netEl.className = `stat-value ${gainClass(net)}`;
-		const withValue = net + ct.value;
-		const withValueEl = document.getElementById("statNetWithValue");
-		withValueEl.textContent = fmtMoney0(withValue);
-		withValueEl.className = `stat-value ${gainClass(withValue)}`;
-
-		document.getElementById("statValue").textContent = fmtMoney0(ct.value);
-		document.getElementById("statPriceDate").textContent = state.meta.priceDate
-			? fmtDate(state.meta.priceDate)
-			: "–";
+		const total = st.revenue + ct.value - spent;
+		const totalEl = document.getElementById("statNetWithValue");
+		totalEl.textContent = fmtMoney0(total);
+		totalEl.className = `stat-value hero-value ${gainClass(total)}`;
 
 		const wrapW = document.getElementById("profitChartWrap").clientWidth;
 		if (wrapW > 0) CHART_W = Math.max(280, wrapW - 34);
 		renderCostOverview();
+		renderMarketPct();
+		document.getElementById("hideOldLabel").classList.toggle(
+			"hidden",
+			!state.cards.some((c) => c.pf === OLD_PF) &&
+				!state.sales.some((s) => s.items.some((i) => i.pf === OLD_PF)),
+		);
+		renderResultTable();
 		renderMonthly();
 		renderProfitChart();
-		renderRevenueChart();
 
-		const breakdown = portfolioBreakdown();
-		const maxVal = Math.max(1, ...breakdown.map((b) => b[1]));
-		document.getElementById("portfolioBars").innerHTML = breakdown
-			.map(
-				([pf, val]) => `
-			<div class="pf-bar-row">
-				<span class="pf-bar-label">${escapeHTML(pf || "Uten navn")}</span>
-				<div class="pf-bar-track"><div class="pf-bar-fill" style="width:${(val / maxVal) * 100}%"></div></div>
-				<span class="pf-bar-value">${fmtMoney0(val)}</span>
-			</div>`,
-			)
-			.join("");
-
-		const top = [...state.cards]
+		const top = [...ovData().cards]
 			.sort((a, b) => cardValue(b) - cardValue(a))
 			.slice(0, 8);
-		document.getElementById("topCards").innerHTML = top
-			.map(
-				(c) => `
-			<div class="mini-card">
-				<div class="mini-card-name">${escapeHTML(c.name)}</div>
-				<div class="mini-card-sub">${escapeHTML(c.set)} · #${escapeHTML(c.no)}</div>
-				<div class="mini-card-value">${fmtMoney0(cardValue(c))}</div>
-			</div>`,
-			)
-			.join("");
-
-		const recent = sortSalesNewestFirst(state.sales.filter(isSoldSale)).slice(0, 5);
-		document.getElementById("recentSales").innerHTML = recent.length
-			? recent
-					.map(
-						(s) => `
+		document.getElementById("topCards").innerHTML = top.length
+			? top
+					.map((c) => {
+						const g = cardGain(c);
+						return `
 			<div class="mini-sale">
-				<span class="mini-sale-title">${escapeHTML(s.title)}</span>
-				<span class="mini-sale-date">${fmtDate(s.date)}</span>
-				<span class="mini-sale-price">${fmtMoney0(s.price)}</span>
-			</div>`,
-					)
+				<span class="mini-sale-title">${escapeHTML(c.name)} <span class="muted">${escapeHTML(c.set)} · #${escapeHTML(c.no)}${c.qty > 1 ? ` ×${c.qty}` : ""}</span></span>
+				<span class="mini-sale-date">${hasCost(c) ? `${fmtMoney0(c.cost * c.qty)} → ` : ""}${fmtMoney0(cardValue(c))}</span>
+				<span class="mini-sale-price ${g == null ? "muted" : gainClass(g)}">${g == null ? "ukjent kost" : (g > 0 ? "+" : "") + fmtMoney0(g)}</span>
+			</div>`;
+					})
 					.join("")
-			: `<p class="muted">Ingen salg registrert.</p>`;
+			: `<p class="muted">Ingen kort.</p>`;
 	}
 
 	// ---------- render: Samling ----------
@@ -991,22 +973,22 @@
 			.map((c) => {
 				return `
 			<tr data-id="${escapeHTML(c.id)}">
-				<td><input type="checkbox" class="row-chk" data-id="${escapeHTML(c.id)}" ${selectedIds.has(c.id) ? "checked" : ""}></td>
-				<td>
+				<td class="c-chk"><input type="checkbox" class="row-chk" data-id="${escapeHTML(c.id)}" ${selectedIds.has(c.id) ? "checked" : ""}></td>
+				<td class="c-card">
 					<div class="cell-name">${escapeHTML(c.name)}</div>
-					<div class="cell-sub">${escapeHTML(c.set)}</div>
+					<div class="cell-sub">${escapeHTML(c.set)} · #${escapeHTML(c.no)}</div>
+					<div class="cell-sub">${escapeHTML(c.pf)} · lagt til ${fmtDate(c.added)}</div>
 				</td>
-				<td>${escapeHTML(c.pf)}</td>
-				<td class="mono">${escapeHTML(c.no)}</td>
-				<td>${variantChipHTML(c.variant)}</td>
-				<td class="mono num">${c.qty}</td>
-				<td class="mono num">${fmtMoney2(cardValue(c))}</td>
-				<td class="mono num">${hasCost(c) ? fmtMoney2(c.cost) : "–"}</td>
-				<td class="mono num ${gainClass(cardGain(c) || 0)}">${hasCost(c) ? fmtMoney2(cardGain(c)) : "–"}</td>
-				<td class="mono">${fmtDate(c.added)}</td>
-				<td><button type="button" class="btn-sm edit-row-btn" data-id="${escapeHTML(c.id)}">Rediger</button></td>
-				<td><button type="button" class="btn-sm sell-row-btn" data-id="${escapeHTML(c.id)}">Selg</button></td>
-				<td><button type="button" class="btn-sm delete-row-btn" data-id="${escapeHTML(c.id)}">Slett</button></td>
+				<td class="c-var">${variantChipHTML(c.variant)}</td>
+				<td class="mono num r" data-label="Antall">${c.qty}</td>
+				<td class="mono num r" data-label="Verdi">${fmtMoney2(cardValue(c))}</td>
+				<td class="mono num r" data-label="Kost/stk">${hasCost(c) ? fmtMoney2(c.cost) : "–"}</td>
+				<td class="mono num r ${gainClass(cardGain(c) || 0)}" data-label="Gevinst">${hasCost(c) ? fmtMoney2(cardGain(c)) : "–"}</td>
+				<td class="c-act"><div class="row-actions">
+					<button type="button" class="btn-sm edit-row-btn" data-id="${escapeHTML(c.id)}">Rediger</button>
+					<button type="button" class="btn-sm sell-row-btn" data-id="${escapeHTML(c.id)}">Selg</button>
+					<button type="button" class="btn-sm delete-row-btn" data-id="${escapeHTML(c.id)}">Slett</button>
+				</div></td>
 			</tr>`;
 			})
 			.join("");
@@ -3542,7 +3524,7 @@
 	initTabs();
 	initProfitChartHover();
 	initProfitModeButtons();
-	initRevenueChartHover();
+	initOversiktControls();
 	initSamlingEvents();
 	initCardDialog();
 	initFindCardDialog();
