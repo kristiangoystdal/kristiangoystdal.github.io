@@ -161,9 +161,10 @@
 			const variant = (cells[idx["Variance"]] || "").trim();
 			const cond = (cells[idx["Card Condition"]] || "").trim();
 			const qty = Math.round(parseNumber(cells[idx["Quantity"]]) || 0);
-			// "Average Cost Paid" is a required column in the Collectr export
-			// format, but Kortbok doesn't track cost at all — it's read past
-			// and discarded, never stored on a row.
+			// Collectr writes 0 for "no cost entered", so only a positive value
+			// counts as a known cost.
+			const costRaw = parseNumber(cells[idx["Average Cost Paid"]]) || 0;
+			const cost = costRaw > 0 ? costRaw : null;
 			const marketPrice = parseNumber(cells[priceIdx]) || 0;
 			const override = parseNumber(cells[idx["Price Override"]]) || 0;
 			const price = override > 0 ? override : marketPrice;
@@ -174,6 +175,12 @@
 			const id = buildId(pf, set_, name, no, variant, cond);
 			if (merged.has(id)) {
 				const existing = merged.get(id);
+				if (cost != null) {
+					existing.cost =
+						existing.cost != null
+							? Math.round(((existing.cost * existing.qty + cost * qty) / (existing.qty + qty)) * 100) / 100
+							: cost;
+				}
 				existing.qty += qty;
 				existing.price = price;
 			} else {
@@ -189,6 +196,7 @@
 					qty,
 					price,
 					added,
+					...(cost != null ? { cost } : {}),
 				});
 			}
 		}
@@ -233,7 +241,7 @@
 					c.variant,
 					"Ungraded",
 					c.cond,
-					"", // Average Cost Paid — Kortbok doesn't track cost
+					c.cost != null ? c.cost : "", // Average Cost Paid
 					c.qty,
 					c.price,
 					0,

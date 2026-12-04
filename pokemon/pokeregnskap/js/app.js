@@ -193,6 +193,144 @@
 		return (c.price || 0) * c.qty;
 	}
 
+	// ---------- kostpris ----------
+	// `cost` is per card in NOK and optional: a number (0 included) is known,
+	// missing/null is unknown and left out of every cost figure.
+
+	function hasCost(x) {
+		return typeof x.cost === "number" && !isNaN(x.cost);
+	}
+
+	function cardGain(c) {
+		return hasCost(c) ? ((c.price || 0) - c.cost) * c.qty : null;
+	}
+
+	function collectionCostTotals() {
+		let cost = 0,
+			value = 0,
+			known = 0,
+			total = 0;
+		state.cards.forEach((c) => {
+			total += c.qty;
+			if (!hasCost(c)) return;
+			known += c.qty;
+			cost += c.cost * c.qty;
+			value += cardValue(c);
+		});
+		return { cost, value, gain: value - cost, known, total };
+	}
+
+	// Sold amount minus cost, over the items in a sale whose cost is known.
+	// Older sales have no per-item soldPrice; their total is split by market value.
+	function saleCostResult(s) {
+		const market = saleMarketRevenue(s);
+		const units = s.items.reduce((n, i) => n + i.qty, 0);
+		let profit = 0,
+			cost = 0,
+			known = 0;
+		s.items.forEach((i) => {
+			if (!hasCost(i)) return;
+			let sold;
+			if (i.soldPrice != null) sold = i.soldPrice * i.qty;
+			else if (market > 0) sold = (s.price * (i.price || 0) * i.qty) / market;
+			else sold = units ? (s.price * i.qty) / units : 0;
+			known += i.qty;
+			cost += i.cost * i.qty;
+			profit += sold - i.cost * i.qty;
+		});
+		return { profit, cost, known, total: units };
+	}
+
+	function salesCostTotals() {
+		const t = { profit: 0, cost: 0, known: 0, total: 0 };
+		state.sales.filter(isSoldSale).forEach((s) => {
+			const r = saleCostResult(s);
+			t.profit += r.profit;
+			t.cost += r.cost;
+			t.known += r.known;
+			t.total += r.total;
+		});
+		return t;
+	}
+
+	// Copies costs from a Collectr CSV or a JSON backup onto the current data.
+	// Nothing but `cost` is touched.
+	function planCostImport(source) {
+		const byId = new Map();
+		(source.cards || []).forEach((c) => {
+			if (hasCost(c)) byId.set(c.id, c.cost);
+		});
+		const cards = state.cards
+			.filter((c) => byId.has(c.id) && byId.get(c.id) !== c.cost)
+			.map((c) => [c.id, byId.get(c.id)]);
+		const saleItems = [];
+		const salesById = new Map((source.sales || []).map((s) => [s.id, s]));
+		state.sales.forEach((s) => {
+			const other = salesById.get(s.id);
+			if (!other) return;
+			s.items.forEach((item, n) => {
+				const match =
+					other.items[n] && other.items[n].id === item.id
+						? other.items[n]
+						: other.items.find((x) => x.id === item.id);
+				if (match && hasCost(match) && match.cost !== item.cost)
+					saleItems.push([s.id, n, match.cost]);
+			});
+		});
+		return { cards, saleItems };
+	}
+
+	function applyCostImport(s, plan) {
+		const byId = new Map(plan.cards);
+		s.cards.forEach((c) => {
+			if (byId.has(c.id)) c.cost = byId.get(c.id);
+		});
+		plan.saleItems.forEach(([saleId, n, cost]) => {
+			const sale = s.sales.find((x) => x.id === saleId);
+			if (sale && sale.items[n]) sale.items[n].cost = cost;
+		});
+	}
+
+	function renderCostOverview() {
+		const ct = collectionCostTotals();
+		const sc = salesCostTotals();
+		const money = (id, n, colored) => {
+			const el = document.getElementById(id);
+			el.textContent = fmtMoney0(n);
+			if (colored) el.className = `stat-value ${gainClass(Math.round(n))}`;
+		};
+		const pct = (g, c) => (c > 0 ? ` (${g >= 0 ? "+" : ""}${Math.round((g / c) * 100)} %)` : "");
+		money("statCost", ct.cost);
+		document.getElementById("statCostNote").textContent =
+			`Kjent for ${ct.known} av ${ct.total} kort`;
+		money("statUnrealized", ct.gain, true);
+		document.getElementById("statUnrealizedNote").textContent =
+			`Verdi minus kostpris${pct(ct.gain, ct.cost)}`;
+		money("statRealized", sc.profit, true);
+		document.getElementById("statRealizedNote").textContent =
+			`Solgt minus kostpris${pct(sc.profit, sc.cost)} · ${sc.known} av ${sc.total} solgte kort`;
+
+		const ranked = state.cards
+			.filter(hasCost)
+			.map((c) => ({ c, g: cardGain(c) }))
+			.sort((x, y) => y.g - x.g);
+		const rows = (list) =>
+			list.length
+				? list
+						.map(
+							({ c, g }) => `
+				<div class="mini-sale">
+					<span class="mini-sale-title">${escapeHTML(c.name)} <span class="muted">#${escapeHTML(c.no)}${c.qty > 1 ? ` ×${c.qty}` : ""}</span></span>
+					<span class="mini-sale-date">${fmtMoney0(c.cost * c.qty)} → ${fmtMoney0(cardValue(c))}</span>
+					<span class="mini-sale-price ${gainClass(g)}">${g > 0 ? "+" : ""}${fmtMoney0(g)}</span>
+				</div>`,
+						)
+						.join("")
+				: `<p class="muted">Ingen.</p>`;
+		document.getElementById("topGainers").innerHTML = rows(ranked.filter((x) => x.g > 0).slice(0, 5));
+		document.getElementById("topLosers").innerHTML = rows(ranked.filter((x) => x.g < 0).slice(-5).reverse());
+	}
+
 	function collectionTotals() {
 		let value = 0,
 			qty = 0;
@@ -245,6 +383,7 @@
 					qty: item.qty,
 					price: item.price,
 					added: item.added,
+					...(hasCost(item) ? { cost: item.cost } : {}),
 				});
 			}
 		});
@@ -712,6 +851,7 @@
 
 		const wrapW = document.getElementById("profitChartWrap").clientWidth;
 		if (wrapW > 0) CHART_W = Math.max(280, wrapW - 34);
+		renderCostOverview();
 		renderMonthly();
 		renderProfitChart();
 		renderRevenueChart();
@@ -786,6 +926,7 @@
 		let list = state.cards.filter((c) => {
 			if (pf && c.pf !== pf) return false;
 			if (variant && c.variant !== variant) return false;
+			if (document.getElementById("filterNoCost").checked && hasCost(c)) return false;
 			if (
 				q &&
 				!(
@@ -804,6 +945,8 @@
 			eldste: (a, b) => new Date(a.added) - new Date(b.added),
 			verdi: (a, b) => cardValue(b) - cardValue(a),
 			navn: (a, b) => a.name.localeCompare(b.name, "nb"),
+			gevinst: (a, b) => (cardGain(b) ?? -Infinity) - (cardGain(a) ?? -Infinity),
+			tap: (a, b) => (cardGain(a) ?? Infinity) - (cardGain(b) ?? Infinity),
 		};
 		list.sort(sorters[sort] || sorters.nyeste);
 		return list;
@@ -838,6 +981,8 @@
 				<td>${variantChipHTML(c.variant)}</td>
 				<td class="mono num">${c.qty}</td>
 				<td class="mono num">${fmtMoney2(cardValue(c))}</td>
+				<td class="mono num">${hasCost(c) ? fmtMoney2(c.cost) : "–"}</td>
+				<td class="mono num ${gainClass(cardGain(c) || 0)}">${hasCost(c) ? fmtMoney2(cardGain(c)) : "–"}</td>
 				<td class="mono">${fmtDate(c.added)}</td>
 				<td><button type="button" class="btn-sm edit-row-btn" data-id="${escapeHTML(c.id)}">Rediger</button></td>
 				<td><button type="button" class="btn-sm sell-row-btn" data-id="${escapeHTML(c.id)}">Selg</button></td>
@@ -873,7 +1018,7 @@
 	}
 
 	function initSamlingEvents() {
-		["searchInput", "filterPortfolio", "filterVariant", "sortSelect"].forEach(
+		["searchInput", "filterPortfolio", "filterVariant", "sortSelect", "filterNoCost"].forEach(
 			(id) => {
 				const el = document.getElementById(id);
 				el.addEventListener("input", () => {
@@ -958,6 +1103,37 @@
 			selectedIds.clear();
 		});
 
+		document.getElementById("bulkCostBtn").addEventListener("click", () => {
+			const copies = state.cards
+				.filter((c) => selectedIds.has(c.id))
+				.reduce((n, c) => n + c.qty, 0);
+			document.getElementById("bulkCostCount").textContent =
+				`${selectedIds.size} valgte rader, ${copies} kort.`;
+			document.getElementById("bulkCostValue").value = "";
+			document.getElementById("bulkCostError").textContent = "";
+			document.getElementById("bulkCostDialog").showModal();
+		});
+		document.getElementById("bulkCostCancelBtn").addEventListener("click", () => {
+			document.getElementById("bulkCostDialog").close();
+		});
+		document.getElementById("bulkCostForm").addEventListener("submit", (e) => {
+			e.preventDefault();
+			const amount = parseFloat(document.getElementById("bulkCostValue").value.trim().replace(",", "."));
+			if (!(amount >= 0)) {
+				document.getElementById("bulkCostError").textContent = "Oppgi et beløp.";
+				return;
+			}
+			const isTotal = document.getElementById("bulkCostMode").value === "total";
+			mutate((s) => {
+				const chosen = s.cards.filter((c) => selectedIds.has(c.id));
+				const copies = chosen.reduce((n, c) => n + c.qty, 0);
+				if (!copies) return;
+				const each = round2(isTotal ? amount / copies : amount);
+				chosen.forEach((c) => (c.cost = each));
+			});
+			document.getElementById("bulkCostDialog").close();
+		});
+
 		document.getElementById("bulkMoveBtn").addEventListener("click", () => {
 			document.getElementById("bulkMoveCount").textContent =
 				`Flytter ${selectedIds.size} valgte kort.`;
@@ -1021,13 +1197,20 @@
 		document.getElementById("cardPf").value = card ? card.pf : "Main";
 		document.getElementById("cardQty").value = card ? card.qty : 1;
 		document.getElementById("cardPrice").value = card ? card.price : "";
+		document.getElementById("cardCost").value = card && hasCost(card) ? card.cost : "";
 		document.getElementById("cardAdded").value = card ? card.added : todayLocalISO();
 		document.getElementById("cardError").textContent = "";
 		document.getElementById("cardDialog").showModal();
 	}
 
-	// Sums qty when merging a card into an id that already exists.
+	// Sums qty when merging a card into an id that already exists. Cost is the
+	// weighted average; if only one side has a cost, that one is kept.
 	function mergeCardInto(target, extra) {
+		if (hasCost(extra)) {
+			target.cost = hasCost(target)
+				? round2((target.cost * target.qty + extra.cost * extra.qty) / (target.qty + extra.qty))
+				: extra.cost;
+		}
 		target.qty += extra.qty;
 		target.price = extra.price;
 	}
@@ -1076,7 +1259,10 @@
 			const price = parseFloat(priceRaw.replace(",", "."));
 			const added = document.getElementById("cardAdded").value || todayLocalISO();
 
-			if (!name || isNaN(qty) || qty < 1 || isNaN(price) || price < 0) {
+			const costRaw = document.getElementById("cardCost").value.trim();
+			const cost = costRaw === "" ? null : parseFloat(costRaw.replace(",", "."));
+
+			if (!name || isNaN(qty) || qty < 1 || isNaN(price) || price < 0 || (cost != null && !(cost >= 0))) {
 				document.getElementById("cardError").textContent =
 					"Oppgi navn, et gyldig antall og en gyldig verdi.";
 				return;
@@ -1084,6 +1270,7 @@
 
 			const id = window.KB.csv.buildId(pf, set_, name, no, variant, cond);
 			const newData = { id, pf, set: set_, name, no, rarity, variant, cond, qty, price, added };
+			if (cost != null) newData.cost = cost;
 
 			mutate((s) => {
 				if (editingCardId) {
@@ -1553,6 +1740,8 @@
 		const mult = saleRowMultiplier(row);
 		const parts = [`Sum: ${fmtMoney2(lineSold)}`, `Fortjeneste: ${fmtMoney2(lineProfit)}`];
 		if (mult != null) parts.push(`${mult.toFixed(2)}x markedsverdi`);
+		if (hasCost(row) && row.soldPrice != null)
+			parts.push(`Mot kostpris: ${fmtMoney2((row.soldPrice - row.cost) * row.qty)}`);
 		el.textContent = parts.join(" · ");
 	}
 
@@ -1779,6 +1968,7 @@
 			added: card.added,
 			qty: 1,
 			price: card.price,
+			cost: card.cost,
 			soldPrice: null,
 			fromCollection: true,
 			removeFromCollection: true,
@@ -1890,6 +2080,7 @@
 						added: i.added,
 						qty: i.qty,
 						price: i.price,
+						cost: i.cost,
 						soldPrice,
 						fromCollection: i.fromCollection !== false,
 						removeFromCollection: i.removeFromCollection !== false,
@@ -2046,6 +2237,7 @@
 				soldPrice: round2(r.soldPrice),
 				fromCollection: r.fromCollection,
 				removeFromCollection: r.fromCollection ? !!r.removeFromCollection : false,
+				...(hasCost(r) ? { cost: r.cost } : {}),
 			}));
 			const totalPrice = items.reduce((sum, i) => sum + i.soldPrice * i.qty, 0);
 
@@ -2125,6 +2317,11 @@
 			.map((s) => {
 				const draft = !isSoldSale(s);
 				const profit = s.items.length ? saleOverMarket(s) : null;
+				const cr = draft ? null : saleCostResult(s);
+				const costLine =
+					cr && cr.known
+						? `<span class="${gainClass(cr.profit)}"> · Mot kostpris: ${fmtMoney2(cr.profit)}${cr.known < cr.total ? ` (${cr.known} av ${cr.total} kort)` : ""}</span>`
+						: "";
 				const itemsLine = s.items.length
 					? s.items.map((i) => `${escapeHTML(i.name)} ×${i.qty}`).join(", ")
 					: "(salg uten kort)";
@@ -2140,8 +2337,8 @@
 					<div class="sale-meta">${metaBits.map(escapeHTML).join(" · ")}</div>
 					<div class="sale-items">${itemsLine}</div>
 					<div class="sale-foot">
-						<span class="${profit == null ? "muted" : gainClass(profit)}">
-							${draft ? "Ikke bekreftet solgt enda" : profit == null ? "salg uten kort" : "Fortjeneste: " + fmtMoney2(profit)}
+						<span>
+							<span class="${profit == null ? "muted" : gainClass(profit)}">${draft ? "Ikke bekreftet solgt enda" : profit == null ? "salg uten kort" : "Fortjeneste: " + fmtMoney2(profit)}</span>${costLine}
 						</span>
 						<div class="sale-actions">
 							<button type="button" class="btn-sm toggle-status-btn" data-id="${escapeHTML(s.id)}">${draft ? "Merk som solgt" : "Merk som kladd"}</button>
@@ -2527,7 +2724,6 @@
 	}
 
 	function computeImportPreview(parsed) {
-		const updatePrices = document.getElementById("updatePricesChk").checked;
 		const includeSold = document.getElementById("includeSoldChk").checked;
 		const addAsNewRow = document.getElementById("addAsNewRowChk").checked;
 		const existingIds = new Set(state.cards.map((c) => c.id));
@@ -2545,7 +2741,7 @@
 		const toAddAsNew = [];
 		// Existing cards: qty and pf are always resynced to match the CSV
 		// (Collectr is the source of truth for how many you own and which
-		// portfolio it's in), price only when "Oppdater pris" is checked.
+		// portfolio it's in), and price too.
 		const toSyncExisting = [];
 		let existingCount = 0;
 		let skippedSold = 0;
@@ -2579,7 +2775,6 @@
 			toAdd,
 			toAddAsNew,
 			toSyncExisting,
-			updatePrices,
 			existingCount,
 			skippedSold,
 			rebought,
@@ -2618,7 +2813,7 @@
 		document.getElementById("csvPreviewText").innerHTML = `
 			<p>${preview.fileCount} kort i filen.</p>
 			<p>${preview.toAdd.length} nye kort legges til${preview.rebought ? ` (${preview.rebought} av disse er kjøpt tilbake etter at de ble solgt)` : ""}.</p>
-			<p>${preview.existingCount} kort finnes allerede${preview.toAddAsNew.length ? ` (${preview.toAddAsNew.length} legges til som egen rad)` : preview.toSyncExisting.length ? ` (${preview.toSyncExisting.length} får oppdatert antall${preview.updatePrices ? " og pris" : ""}${preview.pfMismatches ? `, ${preview.pfMismatches} flyttes til riktig portefølje` : ""})` : ""}.</p>
+			<p>${preview.existingCount} kort finnes allerede${preview.toAddAsNew.length ? ` (${preview.toAddAsNew.length} legges til som egen rad)` : preview.toSyncExisting.length ? ` (${preview.toSyncExisting.length} får oppdatert antall og pris${preview.pfMismatches ? `, ${preview.pfMismatches} flyttes til riktig portefølje` : ""})` : ""}.</p>
 			<p>${preview.skippedSold} kort hoppet over (solgt tidligere).</p>
 			${changesHtml}
 		`;
@@ -2683,7 +2878,6 @@
 			fileInput.value = "";
 		});
 
-		document.getElementById("updatePricesChk").addEventListener("change", renderImportPreview);
 		document.getElementById("includeSoldChk").addEventListener("change", renderImportPreview);
 		document.getElementById("addAsNewRowChk").addEventListener("change", renderImportPreview);
 
@@ -2721,10 +2915,12 @@
 						s.cards.find((c) => cardSoftKey(c) === cardSoftKey(r));
 					if (!card) return;
 					if (!keepQty.has(r.id)) card.qty = r.qty;
-					if (preview.updatePrices) card.price = r.price;
+					// A blank price in the file parses as 0; keep the old one then.
+					if (r.price > 0) card.price = r.price;
+					if (hasCost(r)) card.cost = r.cost;
 					// Collectr is the source of truth for which portfolio a card is
 					// in, same as it is for qty above — sync it even without
-					// "Oppdater pris" checked.
+					// a checkbox.
 					movePortfolio(s, card, r.pf);
 				});
 				s.meta.lastImport = new Date().toISOString();
@@ -2782,6 +2978,50 @@
 		});
 		document.getElementById("restoreBackupBtn").addEventListener("click", () => {
 			document.getElementById("restoreFileInput").click();
+		});
+
+		document.getElementById("costImportBtn").addEventListener("click", () => {
+			document.getElementById("costFileInput").click();
+		});
+		document.getElementById("costFileInput").addEventListener("change", async (e) => {
+			const file = e.target.files[0];
+			e.target.value = "";
+			if (!file) return;
+			const text = await file.text();
+			let source;
+			if (/\.json$/i.test(file.name)) {
+				try {
+					source = JSON.parse(text);
+				} catch (err) {
+					showImportDataStatus("Filen er ikke gyldig JSON.", "err");
+					return;
+				}
+				if (!isValidState(source)) {
+					showImportDataStatus("Filen ser ikke ut som en Kortbok-sikkerhetskopi.", "err");
+					return;
+				}
+			} else {
+				const parsed = window.KB.csv.parseCollectrCSV(text);
+				if (parsed.error) {
+					showImportDataStatus(parsed.error, "err");
+					return;
+				}
+				source = { cards: parsed.rows };
+			}
+			const plan = planCostImport(source);
+			if (!plan.cards.length && !plan.saleItems.length) {
+				showImportDataStatus("Fant ingen nye kostpriser i filen.", "ok");
+				return;
+			}
+			const ok = await confirmDialog(
+				`Oppdatere kostpris på ${plan.cards.length} kort i samlingen og ${plan.saleItems.length} solgte kort? Ingenting annet endres.`,
+			);
+			if (!ok) return;
+			mutate((s) => applyCostImport(s, plan));
+			showImportDataStatus(
+				`Kostpris oppdatert på ${plan.cards.length} kort og ${plan.saleItems.length} solgte kort.`,
+				"ok",
+			);
 		});
 
 		document.getElementById("exportCsvBtn").addEventListener("click", () => {
