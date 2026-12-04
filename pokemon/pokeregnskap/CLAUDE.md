@@ -54,7 +54,9 @@ known, missing is unknown and excluded from every cost figure (`hasCost`).
 Additive, no migration. CSV import stores "Average Cost Paid" only when > 0.
 Oversikt's "Kostpris" section, Samling's Kost/Gevinst columns, "Sett
 kostpris", and "Hent bare kostpris fra fil" (CSV or JSON backup, touches only
-`cost`) use it. "Fortjeneste" and the profit chart are still market-based.
+`cost`) use it. "Fortjeneste (kostpris)" (`saleCostResult`) and
+"Fortjeneste (marked)" are shown side by side; the profit chart toggles
+between them (`profitMode`, cost by default).
 Older notes below about cost having been removed are historical.
 
 `priceHistory` is a top-level array, one entry per CSV import, each a full
