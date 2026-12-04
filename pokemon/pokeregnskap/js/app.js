@@ -308,7 +308,7 @@
 			`Verdi minus kostpris${pct(ct.gain, ct.cost)}`;
 		money("statRealized", sc.profit, true);
 		document.getElementById("statRealizedNote").textContent =
-			`Solgt minus kostpris${pct(sc.profit, sc.cost)} · ${sc.known} av ${sc.total} solgte kort`;
+			`Salgspris minus kostpris${pct(sc.profit, sc.cost)} · ${sc.known} av ${sc.total} solgte kort har kostpris`;
 
 		const ranked = state.cards
 			.filter(hasCost)
@@ -442,11 +442,31 @@
 	// One point per sale date with at least one priced item; a day with
 	// several such sales is folded into one step. A manual no-card sale has
 	// no market price to compare against, so it's simply excluded.
+	let profitMode = "cost"; // "cost" | "market"
+
+	function initProfitModeButtons() {
+		document.querySelectorAll(".profit-mode-btn").forEach((btn) => {
+			btn.addEventListener("click", () => {
+				profitMode = btn.dataset.mode;
+				document
+					.querySelectorAll(".profit-mode-btn")
+					.forEach((b) => b.classList.toggle("active", b === btn));
+				renderProfitChart();
+			});
+		});
+	}
+
 	function buildProfitSeries() {
 		const byDate = new Map();
 		state.sales.forEach((s) => {
 			if (!isSoldSale(s) || !s.items.length) return;
-			byDate.set(s.date, (byDate.get(s.date) || 0) + saleOverMarket(s));
+			let amount = saleOverMarket(s);
+			if (profitMode === "cost") {
+				const r = saleCostResult(s);
+				if (!r.known) return;
+				amount = r.profit;
+			}
+			byDate.set(s.date, (byDate.get(s.date) || 0) + amount);
 		});
 		const dates = [...byDate.keys()].sort((a, b) => new Date(a) - new Date(b));
 		let running = 0;
@@ -773,10 +793,10 @@
 	}
 
 	function initPeriodButtons() {
-		document.querySelectorAll(".period-btn").forEach((btn) => {
+		document.querySelectorAll(".period-btn[data-period]").forEach((btn) => {
 			btn.addEventListener("click", () => {
 				period = btn.dataset.period;
-				document.querySelectorAll(".period-btn").forEach((b) => b.classList.toggle("active", b === btn));
+				document.querySelectorAll(".period-btn[data-period]").forEach((b) => b.classList.toggle("active", b === btn));
 				renderMonthly();
 			});
 		});
@@ -1738,10 +1758,10 @@
 		const lineSold = (row.soldPrice || 0) * row.qty;
 		const lineProfit = ((row.soldPrice || 0) - (row.price || 0)) * row.qty;
 		const mult = saleRowMultiplier(row);
-		const parts = [`Sum: ${fmtMoney2(lineSold)}`, `Fortjeneste: ${fmtMoney2(lineProfit)}`];
+		const parts = [`Sum: ${fmtMoney2(lineSold)}`, `Fortjeneste (marked): ${fmtMoney2(lineProfit)}`];
 		if (mult != null) parts.push(`${mult.toFixed(2)}x markedsverdi`);
 		if (hasCost(row) && row.soldPrice != null)
-			parts.push(`Mot kostpris: ${fmtMoney2((row.soldPrice - row.cost) * row.qty)}`);
+			parts.push(`Fortjeneste (kostpris): ${fmtMoney2((row.soldPrice - row.cost) * row.qty)}`);
 		el.textContent = parts.join(" · ");
 	}
 
@@ -1764,6 +1784,15 @@
 		const profit = totalSold - totalMarket;
 		profitEl.textContent = fmtMoney2(profit);
 		profitEl.className = gainClass(profit);
+
+		const costed = newSaleItems.filter((r) => hasCost(r) && r.soldPrice != null);
+		const costEl = document.getElementById("newSaleTotalCostProfit");
+		const costProfit = costed.reduce((sum, r) => sum + (r.soldPrice - r.cost) * r.qty, 0);
+		const costedQty = costed.reduce((sum, r) => sum + r.qty, 0);
+		costEl.textContent = costed.length
+			? `${fmtMoney2(costProfit)}${costedQty < totalQty ? ` (${costedQty} av ${totalQty} kort)` : ""}`
+			: "–";
+		costEl.className = costed.length ? gainClass(costProfit) : "";
 
 		const targetRaw = document.getElementById("distributeTotal").value.trim();
 		const diffEl = document.getElementById("newSaleDiff");
@@ -2320,7 +2349,7 @@
 				const cr = draft ? null : saleCostResult(s);
 				const costLine =
 					cr && cr.known
-						? `<span class="${gainClass(cr.profit)}"> · Mot kostpris: ${fmtMoney2(cr.profit)}${cr.known < cr.total ? ` (${cr.known} av ${cr.total} kort)` : ""}</span>`
+						? `<span class="${gainClass(cr.profit)}"> · Fortjeneste (kostpris): ${fmtMoney2(cr.profit)}${cr.known < cr.total ? ` (${cr.known} av ${cr.total} kort)` : ""}</span>`
 						: "";
 				const itemsLine = s.items.length
 					? s.items.map((i) => `${escapeHTML(i.name)} ×${i.qty}`).join(", ")
@@ -2338,7 +2367,7 @@
 					<div class="sale-items">${itemsLine}</div>
 					<div class="sale-foot">
 						<span>
-							<span class="${profit == null ? "muted" : gainClass(profit)}">${draft ? "Ikke bekreftet solgt enda" : profit == null ? "salg uten kort" : "Fortjeneste: " + fmtMoney2(profit)}</span>${costLine}
+							<span class="${profit == null ? "muted" : gainClass(profit)}">${draft ? "Ikke bekreftet solgt enda" : profit == null ? "salg uten kort" : "Fortjeneste (marked): " + fmtMoney2(profit)}</span>${costLine}
 						</span>
 						<div class="sale-actions">
 							<button type="button" class="btn-sm toggle-status-btn" data-id="${escapeHTML(s.id)}">${draft ? "Merk som solgt" : "Merk som kladd"}</button>
@@ -3512,6 +3541,7 @@
 
 	initTabs();
 	initProfitChartHover();
+	initProfitModeButtons();
 	initRevenueChartHover();
 	initSamlingEvents();
 	initCardDialog();
