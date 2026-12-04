@@ -48,17 +48,14 @@ that) and "Netto inkl. samlingen" (Netto plus `collectionTotals().value`).
 Missing on older backups/Gists — `loadState`/`replaceState` default it to
 `[]`. `renderKjop`/`openPurchaseDialog`/`initKjopEvents` in `app.js`.
 
-**No cost tracking.** Kortbok deliberately has no concept of purchase cost
-anywhere — not on a card, not on a sale, not on a sale item. Every "how am I
-doing" figure (Oversikt's "Fortjeneste", the profit chart, a sale's line in
-the Salg log, a row in "Nytt salg") is market-price-based: *sold price minus
-market price*, never *sold price minus what I paid*. This was a deliberate
-removal of an earlier cost-tracking feature (manual cost field, bulk
-"Sett kostpris", a CSV cost-override on import, `mergeCardInto` averaging
-cost on merge) — don't re-add a `cost` field without being asked; it was cut
-on purpose, not an oversight. `sale.shipping` survived the cut as a purely
-informational field (shown as "frakt X kr" in the Salg list) since it was
-never part of the market-based profit formula to begin with.
+**Cost tracking (re-added 2026-12-04, on request).** `cards[].cost` and
+`sales[].items[].cost` are optional NOK per card: a number (0 included) is
+known, missing is unknown and excluded from every cost figure (`hasCost`).
+Additive, no migration. CSV import stores "Average Cost Paid" only when > 0.
+Oversikt's "Kostpris" section, Samling's Kost/Gevinst columns, "Sett
+kostpris", and "Hent bare kostpris fra fil" (CSV or JSON backup, touches only
+`cost`) use it. "Fortjeneste" and the profit chart are still market-based.
+Older notes below about cost having been removed are historical.
 
 `priceHistory` is a top-level array, one entry per CSV import, each a full
 snapshot of every row's price in that file (keyed by `id`, not just cards
@@ -156,11 +153,6 @@ legitimate new copy and goes through the normal `toAdd` path (counted in
 "nye kort legges til", with a note on how many were rebuys) regardless of
 the checkbox. A row with no comparable date, or dated at/before the sale,
 still falls back to the old skip-unless-checked behavior.
-
-The Collectr CSV's "Average Cost Paid" column is still a required header
-(`REQUIRED_HEADERS` in `csv.js`, since that's the real Collectr export
-format, not Kortbok's choice) but its value is read and discarded —
-`parseCollectrCSV` never puts a `cost` field on a row.
 
 **Price history.** Every successful import pushes a `priceHistory` snapshot
 (see Data model) of the *file's* prices, independent of the checkboxes
@@ -419,6 +411,10 @@ and nothing referenced the old dialog any more.
     (default) when the CSV would restore sold copies; `findMissingCards`
     lists cards absent from the file, removed only if ticked. Collection rows
     in "Nytt salg" default to "Fjern fra samling" on.
+
+14. Prices now always update on CSV import (the "Oppdater pris" checkbox is
+    gone; older mentions of it above are historical). A 0/blank price in the
+    file keeps the stored one.
 
 Ask before changing the `kortbok.v1` data model — write a migration if it's
 needed.

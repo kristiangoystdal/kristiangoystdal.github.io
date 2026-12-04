@@ -183,6 +183,13 @@
 				color: var(--muted);
 			}
 
+			.nocost-filter {
+				display: flex;
+				align-items: center;
+				gap: 6px;
+				font-size: 13px;
+			}
+
 			/* Empty state */
 			.empty-state {
 				text-align: center;
@@ -983,6 +990,29 @@
 						</div>
 					</div>
 
+					<div class="section-title">Kostpris</div>
+					<div class="stats-grid">
+						<div class="stat-card">
+							<div class="stat-label">Kostpris samling</div>
+							<div class="stat-value" id="statCost">0 kr</div>
+							<div class="stat-note" id="statCostNote"></div>
+						</div>
+						<div class="stat-card">
+							<div class="stat-label">Urealisert gevinst</div>
+							<div class="stat-value" id="statUnrealized">0 kr</div>
+							<div class="stat-note" id="statUnrealizedNote"></div>
+						</div>
+						<div class="stat-card">
+							<div class="stat-label">Realisert gevinst</div>
+							<div class="stat-value" id="statRealized">0 kr</div>
+							<div class="stat-note" id="statRealizedNote"></div>
+						</div>
+					</div>
+					<div class="section-title">Størst gevinst <span class="muted section-title-count">kostpris → verdi</span></div>
+					<div class="panel" id="topGainers"></div>
+					<div class="section-title">Størst tap</div>
+					<div class="panel" id="topLosers"></div>
+
 					<div class="section-title">Måned for måned</div>
 					<div class="panel">
 						<div class="period-row" role="group" aria-label="Periode">
@@ -1044,7 +1074,10 @@
 						<option value="eldste">Eldste</option>
 						<option value="verdi">Høyest verdi</option>
 						<option value="navn">Navn</option>
+						<option value="gevinst">Størst gevinst</option>
+						<option value="tap">Størst tap</option>
 					</select>
+					<label class="nocost-filter"><input type="checkbox" id="filterNoCost" /> Mangler kostpris</label>
 					<button type="button" class="btn secondary" id="findCardBtn">
 						Legg til kort
 					</button>
@@ -1061,6 +1094,8 @@
 								<th>Variant</th>
 								<th>Antall</th>
 								<th>Verdi</th>
+								<th>Kost/stk</th>
+								<th>Gevinst</th>
 								<th>Lagt til</th>
 								<th></th>
 								<th></th>
@@ -1077,6 +1112,9 @@
 				<div class="selection-bar hidden" id="selectionBar">
 					<span id="selectionSummary"></span>
 					<div class="selection-bar-actions">
+						<button type="button" class="btn secondary" id="bulkCostBtn">
+							Sett kostpris
+						</button>
 						<button type="button" class="btn secondary" id="bulkMoveBtn">
 							Flytt portefølje
 						</button>
@@ -1126,10 +1164,6 @@
 				<input type="file" id="csvFileInput" accept=".csv" hidden />
 				<div class="import-checks">
 					<label
-						><input type="checkbox" id="updatePricesChk" /> Oppdater pris på
-						kort jeg allerede har</label
-					>
-					<label
 						><input type="checkbox" id="includeSoldChk" /> Ta også med kort
 						jeg har solgt tidligere</label
 					>
@@ -1157,6 +1191,9 @@
 						<button type="button" class="btn secondary" id="restoreBackupBtn">
 							Gjenopprett fra JSON
 						</button>
+						<button type="button" class="btn secondary" id="costImportBtn">
+							Hent bare kostpris fra fil
+						</button>
 						<button type="button" class="btn secondary" id="exportCsvBtn">
 							Eksporter samling som CSV
 						</button>
@@ -1165,6 +1202,7 @@
 						</button>
 					</div>
 					<input type="file" id="restoreFileInput" accept=".json" hidden />
+					<input type="file" id="costFileInput" accept=".csv,.json" hidden />
 					<div id="dataStatus" class="import-status"></div>
 					<div class="backup-reminder hidden" id="backupReminder"></div>
 				</div>
@@ -1371,6 +1409,10 @@
 					<input type="number" id="cardPrice" min="0" step="0.01" required />
 				</div>
 				<div class="dialog-field">
+					<label for="cardCost">Kostpris per kort (kr, valgfritt)</label>
+					<input type="number" id="cardCost" min="0" step="0.01" />
+				</div>
+				<div class="dialog-field">
 					<label for="cardAdded">Lagt til</label>
 					<input type="date" id="cardAdded" />
 				</div>
@@ -1380,6 +1422,29 @@
 						Avbryt
 					</button>
 					<button type="submit" class="btn">Lagre kort</button>
+				</div>
+			</form>
+		</dialog>
+
+		<dialog id="bulkCostDialog">
+			<h2>Sett kostpris</h2>
+			<form id="bulkCostForm">
+				<p class="muted" id="bulkCostCount"></p>
+				<div class="dialog-field">
+					<label for="bulkCostMode">Beløpet gjelder</label>
+					<select id="bulkCostMode">
+						<option value="each">per kort</option>
+						<option value="total">totalt, fordelt likt på kortene</option>
+					</select>
+				</div>
+				<div class="dialog-field">
+					<label for="bulkCostValue">Beløp (kr)</label>
+					<input type="number" id="bulkCostValue" min="0" step="0.01" />
+				</div>
+				<div class="dialog-error" id="bulkCostError"></div>
+				<div class="dialog-actions">
+					<button type="button" class="btn secondary" id="bulkCostCancelBtn">Avbryt</button>
+					<button type="submit" class="btn">Lagre</button>
 				</div>
 			</form>
 		</dialog>
@@ -1567,8 +1632,8 @@
 		<div class="warning-banner hidden" id="warningBanner"></div>
 		<div class="warning-banner toast hidden" id="toast"></div>
 
-		<script src="js/csv.js?v=3"></script>
+		<script src="js/csv.js?v=4"></script>
 		<script src="js/tcgdex.js?v=3"></script>
-		<script src="js/app.js?v=7"></script>
+		<script src="js/app.js?v=9"></script>
 	</body>
 </html>
