@@ -328,6 +328,154 @@
 			: "Ingen solgte kort med markedspris";
 	}
 
+	// ---------- Tjent inn ----------
+
+	function renderBreakeven() {
+		const st = salesTotals();
+		const value = collectionTotals().value;
+		const spent = purchasesTotal();
+		const box = document.getElementById("breakeven");
+		box.classList.toggle("hidden", !(spent > 0));
+		if (!(spent > 0)) return;
+		const earned = st.revenue + value;
+		const pct = (earned / spent) * 100;
+		const soldW = Math.min(100, (st.revenue / spent) * 100);
+		const valueW = Math.max(0, Math.min(100 - soldW, (value / spent) * 100));
+		document.getElementById("breakevenPct").textContent = `${Math.round(pct)} %`;
+		document.getElementById("breakevenSold").style.width = `${soldW}%`;
+		document.getElementById("breakevenValue").style.width = `${valueW}%`;
+		document.getElementById("breakevenSoldTxt").textContent = fmtMoney0(st.revenue);
+		document.getElementById("breakevenValueTxt").textContent = fmtMoney0(value);
+		document.getElementById("breakevenLeft").textContent =
+			earned >= spent
+				? `${fmtMoney0(earned - spent)} over break-even`
+				: `${fmtMoney0(spent - earned)} igjen til break-even`;
+	}
+
+	// ---------- Prisendringer ----------
+
+	let moverDays = 30; // 1 = previous import, 0 = oldest stored snapshot
+
+	function renderMovers() {
+		const panel = document.getElementById("moversPanel");
+		const history = state.priceHistory || [];
+		if (history.length < 2) {
+			panel.innerHTML = `<p class="muted">Trenger minst to importer for å se prisendringer.</p>`;
+			return;
+		}
+		const latest = history[history.length - 1];
+		let base = history[history.length - 2];
+		if (moverDays === 0) base = history[0];
+		else if (moverDays > 1) {
+			const cutoff = new Date(latest.date).getTime() - moverDays * 86400000;
+			base = history[0];
+			history.forEach((h) => {
+				if (new Date(h.date).getTime() <= cutoff) base = h;
+			});
+			if (base === latest) base = history[history.length - 2];
+		}
+		const moves = [];
+		let total = 0;
+		ovData().cards.forEach((c) => {
+			const before = base.prices[c.id];
+			if (before == null || !(c.price >= 0)) return;
+			const diff = (c.price - before) * c.qty;
+			total += diff;
+			if (Math.abs(diff) >= 0.5) moves.push({ c, diff, before });
+		});
+		moves.sort((x, y) => y.diff - x.diff);
+		const list = (items) =>
+			items.length
+				? items
+						.map(
+							({ c, diff, before }) => `
+				<div class="mini-sale">
+					<span class="mini-sale-title">${escapeHTML(c.name)} <span class="muted">#${escapeHTML(c.no)}${c.qty > 1 ? ` ×${c.qty}` : ""}</span></span>
+					<span class="mini-sale-date">${fmtMoney0(before)} → ${fmtMoney0(c.price)}</span>
+					<span class="mini-sale-price ${gainClass(diff)}">${diff > 0 ? "+" : ""}${fmtMoney0(diff)}</span>
+				</div>`,
+						)
+						.join("")
+				: `<p class="muted">Ingen.</p>`;
+		panel.innerHTML = `
+			<div class="mover-total">Samlingens verdi siden ${fmtDate(base.date)}: <b class="${gainClass(Math.round(total))}">${total > 0 ? "+" : ""}${fmtMoney0(total)}</b></div>
+			<div class="mover-cols">
+				<div><div class="stat-label">Størst oppgang</div>${list(moves.filter((m) => m.diff > 0).slice(0, 5))}</div>
+				<div><div class="stat-label">Størst nedgang</div>${list(moves.filter((m) => m.diff < 0).slice(-5).reverse())}</div>
+			</div>`;
+	}
+
+	// ---------- 30th Celebration: pakker mot utbytte ----------
+
+	function isThirtieth(x) {
+		return /30th Celebration/i.test(x.set || "") || /\(30th Celebration\)/i.test(x.name || "");
+	}
+
+	// Everything bought in 30th Celebration packs (cards still owned and cards
+	// sold), only counting cards with a known cost.
+	function renderPackResult() {
+		const panel = document.getElementById("packPanel");
+		const d = ovData();
+		let ownQty = 0,
+			ownCost = 0,
+			ownValue = 0,
+			soldQty = 0,
+			soldCost = 0,
+			soldFor = 0;
+		d.cards.forEach((c) => {
+			if (!isThirtieth(c) || !(hasCost(c) && c.cost > 0)) return;
+			ownQty += c.qty;
+			ownCost += c.cost * c.qty;
+			ownValue += cardValue(c);
+		});
+		d.sales.filter(isSoldSale).forEach((s) => {
+			const market = saleMarketRevenue(s);
+			const units = s.items.reduce((n, i) => n + i.qty, 0);
+			s.items.forEach((i) => {
+				if (!isThirtieth(i) || !(hasCost(i) && i.cost > 0)) return;
+				const sold =
+					i.soldPrice != null
+						? i.soldPrice * i.qty
+						: market > 0
+							? (s.price * (i.price || 0) * i.qty) / market
+							: units
+								? (s.price * i.qty) / units
+								: 0;
+				soldQty += i.qty;
+				soldCost += i.cost * i.qty;
+				soldFor += sold;
+			});
+		});
+		const qty = ownQty + soldQty;
+		if (!qty) {
+			panel.innerHTML = `<p class="muted">Ingen 30th Celebration-kort med kostpris.</p>`;
+			return;
+		}
+		const cost = ownCost + soldCost;
+		const back = ownValue + soldFor;
+		const result = back - cost;
+		const box = (label, val, note, cls = "") =>
+			`<div><div class="stat-label">${label}</div><div class="stat-value-sm ${cls}">${val}</div><div class="stat-note">${note}</div></div>`;
+		panel.innerHTML = `<div class="pack-grid">
+			${box("Betalt", fmtMoney0(cost), `${qty} kort · ${fmtMoney2(cost / qty)} per kort`)}
+			${box("Tilbake", fmtMoney0(back), `${fmtMoney0(soldFor)} solgt + ${fmtMoney0(ownValue)} igjen`)}
+			${box("Utbytte", `${Math.round((back / cost) * 100)} %`, "av det du betalte")}
+			${box("Resultat", `${result > 0 ? "+" : ""}${fmtMoney0(result)}`, `${fmtMoney2(back / qty)} verdi per kort`, gainClass(Math.round(result)))}
+		</div>`;
+	}
+
+	function initMoverButtons() {
+		document.querySelectorAll(".mover-btn").forEach((btn) => {
+			btn.addEventListener("click", () => {
+				moverDays = Number(btn.dataset.days);
+				document
+					.querySelectorAll(".mover-btn")
+					.forEach((b) => b.classList.toggle("active", b === btn));
+				renderMovers();
+			});
+		});
+	}
+
 	function renderCostOverview() {
 		const ct = collectionCostTotals();
 		const sc = salesCostTotals();
@@ -873,6 +1021,9 @@
 		if (wrapW > 0) CHART_W = Math.max(280, wrapW - 34);
 		renderCostOverview();
 		renderMarketPct();
+		renderBreakeven();
+		renderMovers();
+		renderPackResult();
 		document.getElementById("hideOldLabel").classList.toggle(
 			"hidden",
 			!state.cards.some((c) => c.pf === OLD_PF) &&
@@ -3525,6 +3676,7 @@
 	initProfitChartHover();
 	initProfitModeButtons();
 	initOversiktControls();
+	initMoverButtons();
 	initSamlingEvents();
 	initCardDialog();
 	initFindCardDialog();

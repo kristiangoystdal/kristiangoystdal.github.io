@@ -892,6 +892,19 @@
 				margin-top: 14px;
 				padding-top: 14px;
 			}
+			.breakeven { border-top: 1px solid var(--border); margin-top: 14px; padding-top: 14px; }
+			.breakeven-head { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+			.breakeven-bar { display: flex; height: 12px; border-radius: 6px; overflow: hidden; background: var(--border); margin: 8px 0; }
+			.breakeven-sold { background: #8ea2ff; }
+			.breakeven-value { background: #4a5594; }
+			.breakeven-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); }
+			.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
+			.dot.sold { background: #8ea2ff; }
+			.dot.value { background: #4a5594; }
+			.mover-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+			@media (max-width: 640px) { .mover-cols { grid-template-columns: 1fr; } }
+			.mover-total { font-size: 13px; margin-bottom: 10px; }
+			.pack-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
 			th.r, td.r { text-align: right; }
 			.fit-table td:first-child { white-space: normal; overflow-wrap: anywhere; }
 			#resultMoreBtn { display: block; margin: 12px auto 0; }
@@ -982,6 +995,11 @@
 							<div><div class="stat-label">Samlingens verdi</div><div class="stat-value-sm" id="statValue">0 kr</div><div class="stat-note"><span id="statCardsLeft">0</span> kort · priser fra <span id="statPriceDate">–</span></div></div>
 							<div><div class="stat-label">Kjøp</div><div class="stat-value-sm" id="statSpent">0 kr</div><div class="stat-note" id="statSpentNote"></div></div>
 						</div>
+						<div class="breakeven" id="breakeven">
+							<div class="breakeven-head"><span>Tjent inn av det du har brukt</span><strong id="breakevenPct">0 %</strong></div>
+							<div class="breakeven-bar"><div class="breakeven-sold" id="breakevenSold"></div><div class="breakeven-value" id="breakevenValue"></div></div>
+							<div class="breakeven-legend"><span><i class="dot sold"></i>Salg <b id="breakevenSoldTxt"></b></span><span><i class="dot value"></i>Samling <b id="breakevenValueTxt"></b></span><span id="breakevenLeft"></span></div>
+						</div>
 					</div>
 
 					<div class="stats-grid key-stats">
@@ -1014,6 +1032,17 @@
 					</div>
 					<div class="table-scroll"><table class="fit-table" id="resultTable"></table></div>
 					<button type="button" class="btn secondary hidden" id="resultMoreBtn">Vis alle</button>
+
+					<div class="section-title">Prisendringer i samlingen</div>
+					<div class="period-row" role="group" aria-label="Periode">
+						<button type="button" class="btn-sm period-btn mover-btn" data-days="1">Siden forrige import</button>
+						<button type="button" class="btn-sm period-btn mover-btn active" data-days="30">30 dager</button>
+						<button type="button" class="btn-sm period-btn mover-btn" data-days="0">Alt</button>
+					</div>
+					<div class="panel" id="moversPanel"></div>
+
+					<div class="section-title">30th Celebration: pakker mot utbytte</div>
+					<div class="panel" id="packPanel"></div>
 
 					<div class="section-title">Måned for måned</div>
 					<div class="panel">
@@ -1626,6 +1655,6 @@
 
 		<script src="js/csv.js?v=4"></script>
 		<script src="js/tcgdex.js?v=3"></script>
-		<script src="js/app.js?v=13"></script>
+		<script src="js/app.js?v=14"></script>
 	</body>
 </html>
