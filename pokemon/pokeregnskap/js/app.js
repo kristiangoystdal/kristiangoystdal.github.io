@@ -211,6 +211,7 @@
 			known = 0,
 			total = 0;
 		ovData().cards.forEach((c) => {
+			if (c.pf === OLD_PF) return; // gamle kort kostet ingenting: utenfor kostprisregnskapet
 			total += c.qty;
 			if (!hasCost(c)) return;
 			known += c.qty;
@@ -229,7 +230,7 @@
 			cost = 0,
 			known = 0;
 		s.items.forEach((i) => {
-			if (!hasCost(i)) return;
+			if (i.pf === OLD_PF || !hasCost(i)) return;
 			let sold;
 			if (i.soldPrice != null) sold = i.soldPrice * i.qty;
 			else if (market > 0) sold = (s.price * (i.price || 0) * i.qty) / market;
@@ -238,7 +239,8 @@
 			cost += i.cost * i.qty;
 			profit += sold - i.cost * i.qty;
 		});
-		return { profit, cost, known, total: units };
+		const counted = s.items.reduce((n, i) => n + (i.pf === OLD_PF ? 0 : i.qty), 0);
+		return { profit, cost, known, total: counted };
 	}
 
 	function salesCostTotals() {
