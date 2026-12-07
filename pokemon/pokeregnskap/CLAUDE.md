@@ -63,7 +63,10 @@ Older notes below about cost having been removed are historical.
 recent sales and extra stat cards are historical): a "Totalresultat" hero
 (sales + collection value − purchases), three key figures, a result table per
 portfolio or set, the monthly chart, platform bars (only with 2+ platforms),
-the profit chart and one "most valuable cards" list.
+the profit chart and one "most valuable cards" list. Also: a break-even bar
+(`renderBreakeven`), price movers from `priceHistory` (`renderMovers`, 1 /
+30 days / all), and a 30th Celebration pack result (`renderPackResult`,
+matches set or name containing "30th Celebration", known cost only).
 "Uten gamle kort" (`kortbok-hide-old`) filters every Oversikt figure through
 `ovData()`; purchases are not filtered. Chart tooltips go through
 `placeTooltip` so they stay inside the panel; no view should need sideways
