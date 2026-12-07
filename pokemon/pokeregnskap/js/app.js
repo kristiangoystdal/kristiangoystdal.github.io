@@ -413,6 +413,132 @@
 		return /30th Celebration/i.test(x.set || "") || /\(30th Celebration\)/i.test(x.name || "");
 	}
 
+	// ---------- mål (fremdrift) ----------
+	// Targets live in their own localStorage key, so the kortbok.v1 data model is untouched.
+	const GOALS_KEY = "kortbok-goals";
+	const GOALS = [
+		{ key: "t30", title: "30th Celebration Master", test: (c) => c.pf === "30th Celebration Master", def: 0 },
+		{ key: "pip", title: "Piplup, alle varianter", test: (c) => /^piplup\b/i.test(c.name), def: 0 },
+		{ key: "fp", title: "First Partner", test: (c) => /first partner/i.test(c.set + " " + c.rarity), def: 0 },
+	];
+
+	function goalTargets() {
+		try {
+			return JSON.parse(localStorage.getItem(GOALS_KEY) || "{}") || {};
+		} catch (e) {
+			return {};
+		}
+	}
+
+	function renderGoals() {
+		const panel = document.getElementById("goalsPanel");
+		if (!panel) return;
+		const targets = goalTargets();
+		const rows = [];
+		GOALS.forEach((g) => {
+			const cards = state.cards.filter(g.test);
+			const target = typeof targets[g.key] === "number" ? targets[g.key] : g.def;
+			if (!cards.length && !target) return;
+			const unique = new Set(cards.map((c) => [c.set, c.no, c.variant].join("|").toLowerCase())).size;
+			const value = cards.reduce((n, c) => n + cardValue(c), 0);
+			const pct = target ? Math.min(100, Math.round((unique / target) * 100)) : 0;
+			rows.push(`
+				<div class="goal-row">
+					<div class="goal-head"><span>${escapeHTML(g.title)}</span><strong>${unique}${target ? ` / ${target}` : ""} ${target ? `· ${pct} %` : "unike kort"}</strong></div>
+					${target ? `<div class="goal-bar"><i style="width:${pct}%"></i></div>` : ""}
+					<div class="goal-foot"><span>Verdi ${fmtMoney0(value)}${target && unique < target ? ` · ${target - unique} igjen` : ""}</span><button type="button" class="btn-sm goal-edit" data-key="${g.key}">${target ? "Endre mål" : "Sett mål"}</button></div>
+				</div>`);
+		});
+		panel.innerHTML = rows.length
+			? rows.join("")
+			: '<div class="muted">Ingen mål å vise ennå.</div>';
+	}
+
+	function initGoals() {
+		document.getElementById("goalsPanel").addEventListener("click", (e) => {
+			const b = e.target.closest(".goal-edit");
+			if (!b) return;
+			const g = GOALS.find((x) => x.key === b.dataset.key);
+			const cur = goalTargets()[g.key];
+			const v = window.prompt(`Antall unike kort i målet «${g.title}»`, cur != null ? cur : g.def || "");
+			if (v === null) return;
+			const n = parseInt(v, 10);
+			if (isNaN(n) || n < 0) return;
+			const t = goalTargets();
+			t[g.key] = n;
+			localStorage.setItem(GOALS_KEY, JSON.stringify(t));
+			renderGoals();
+		});
+	}
+
+	// ---------- kortbilde ----------
+	// Looks the card up on TCGdex on demand (name + number, set name to disambiguate).
+	const imgCache = new Map();
+
+	function findCardImage(c) {
+		if (imgCache.has(c.id)) return imgCache.get(c.id);
+		const num = String(c.no).split("/")[0].replace(/^0+/, "") || "0";
+		const setName = String(c.set || "").toLowerCase();
+		const p = window.KB.tcgdex.searchCards(c.name).then((rows) => {
+			const cand = rows.filter(
+				(r) => r.image && String(r.localId).replace(/^0+/, "") === num,
+			);
+			if (cand.length <= 1) return cand[0] || null;
+			return Promise.all(
+				cand.slice(0, 8).map((r) => window.KB.tcgdex.getCardDetail(r.id).catch(() => null)),
+			).then((det) => {
+				const hit = det.find((d) => d && d.set && String(d.set.name || "").toLowerCase() === setName)
+					|| det.find((d) => d && d.set && (setName.includes(String(d.set.name || "").toLowerCase()) || String(d.set.name || "").toLowerCase().includes(setName)));
+				return hit ? cand.find((r) => r.id === hit.id) : cand[0];
+			});
+		});
+		imgCache.set(c.id, p);
+		p.catch(() => imgCache.delete(c.id));
+		return p;
+	}
+
+	function showCardImage(id) {
+		const c = state.cards.find((x) => x.id === id);
+		if (!c) return;
+		const dlg = document.getElementById("cardImgDialog");
+		document.getElementById("cardImgTitle").textContent = `${c.name} · ${c.set} #${c.no}`;
+		const box = document.getElementById("cardImgBox");
+		box.textContent = "Henter bilde …";
+		if (!dlg.open) dlg.showModal();
+		findCardImage(c).then(
+			(r) => {
+				if (!dlg.open) return;
+				if (!r) {
+					box.textContent = "Fant ikke bilde for dette kortet.";
+					return;
+				}
+				const img = new Image();
+				img.alt = c.name;
+				img.onload = () => {
+					box.textContent = "";
+					box.appendChild(img);
+				};
+				img.onerror = () => {
+					box.textContent = "Kunne ikke laste bildet.";
+				};
+				img.src = `${r.image}/high.webp`;
+			},
+			() => {
+				box.textContent = "Kunne ikke hente bilde (ingen nett?).";
+			},
+		);
+	}
+
+	function initCardImages() {
+		document.getElementById("collectionBody").addEventListener("click", (e) => {
+			const n = e.target.closest(".card-img-link");
+			if (n) showCardImage(n.dataset.id);
+		});
+		document.getElementById("cardImgClose").addEventListener("click", () => {
+			document.getElementById("cardImgDialog").close();
+		});
+	}
+
 	// Everything bought in 30th Celebration packs (cards still owned and cards
 	// sold), only counting cards with a known cost.
 	function renderPackResult() {
@@ -1026,6 +1152,7 @@
 		renderBreakeven();
 		renderMovers();
 		renderPackResult();
+		renderGoals();
 		document.getElementById("hideOldLabel").classList.toggle(
 			"hidden",
 			!state.cards.some((c) => c.pf === OLD_PF) &&
@@ -1128,7 +1255,7 @@
 			<tr data-id="${escapeHTML(c.id)}">
 				<td class="c-chk"><input type="checkbox" class="row-chk" data-id="${escapeHTML(c.id)}" ${selectedIds.has(c.id) ? "checked" : ""}></td>
 				<td class="c-card">
-					<div class="cell-name">${escapeHTML(c.name)}</div>
+					<div class="cell-name card-img-link" data-id="${escapeHTML(c.id)}" title="Vis kortbilde">${escapeHTML(c.name)}</div>
 					<div class="cell-sub">${escapeHTML(c.set)} · #${escapeHTML(c.no)}</div>
 					<div class="cell-sub">${escapeHTML(c.pf)} · lagt til ${fmtDate(c.added)}</div>
 				</td>
@@ -3679,6 +3806,8 @@
 	initProfitModeButtons();
 	initOversiktControls();
 	initMoverButtons();
+	initGoals();
+	initCardImages();
 	initSamlingEvents();
 	initCardDialog();
 	initFindCardDialog();
