@@ -894,6 +894,16 @@
 			}
 			.breakeven { border-top: 1px solid var(--border); margin-top: 14px; padding-top: 14px; }
 			.breakeven-head { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+			.goal-row { padding: 10px 0; border-bottom: 1px solid var(--border); }
+			.goal-row:last-child { border-bottom: 0; }
+			.goal-head, .goal-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+			.goal-bar { height: 10px; border-radius: 5px; background: var(--border); overflow: hidden; margin: 6px 0; }
+			.goal-bar > i { display: block; height: 100%; background: var(--accent, #3b82f6); }
+			.goal-foot { font-size: 12px; color: var(--muted, #888); }
+			.card-img-link { cursor: pointer; text-decoration: underline dotted; }
+			.card-img-box { min-height: 120px; display: flex; align-items: center; justify-content: center; text-align: center; }
+			.card-img-box img { max-width: 100%; max-height: 70vh; border-radius: 8px; }
+			.img-dialog { max-width: min(92vw, 420px); }
 			.breakeven-bar { display: flex; height: 12px; border-radius: 6px; overflow: hidden; background: var(--border); margin: 8px 0; }
 			.breakeven-sold { background: #8ea2ff; }
 			.breakeven-value { background: #4a5594; }
@@ -1032,6 +1042,9 @@
 					</div>
 					<div class="table-scroll"><table class="fit-table" id="resultTable"></table></div>
 					<button type="button" class="btn secondary hidden" id="resultMoreBtn">Vis alle</button>
+
+					<div class="section-title">Mål</div>
+					<div class="panel" id="goalsPanel"></div>
 
 					<div class="section-title">Prisendringer i samlingen</div>
 					<div class="period-row" role="group" aria-label="Periode">
@@ -1446,6 +1459,12 @@
 			</form>
 		</dialog>
 
+		<dialog id="cardImgDialog" class="img-dialog">
+			<h2 id="cardImgTitle"></h2>
+			<div id="cardImgBox" class="card-img-box"></div>
+			<div class="dialog-actions"><button type="button" class="btn" id="cardImgClose">Lukk</button></div>
+		</dialog>
+
 		<dialog id="bulkCostDialog">
 			<h2>Sett kostpris</h2>
 			<form id="bulkCostForm">
@@ -1655,6 +1674,6 @@
 
 		<script src="js/csv.js?v=4"></script>
 		<script src="js/tcgdex.js?v=3"></script>
-		<script src="js/app.js?v=15"></script>
+		<script src="js/app.js?v=16"></script>
 	</body>
 </html>
