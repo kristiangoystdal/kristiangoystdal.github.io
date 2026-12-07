@@ -417,7 +417,8 @@
 	// Targets live in their own localStorage key, so the kortbok.v1 data model is untouched.
 	const GOALS_KEY = "kortbok-goals";
 	const GOALS = [
-		{ key: "t30", title: "30th Celebration Master", test: (c) => c.pf === "30th Celebration Master", def: 0 },
+		{ key: "t30", title: "30th Celebration", test: (c) => c.set === "30th Celebration", def: 161 },
+		{ key: "t30c", title: "30th Celebration: Classic Collection", test: (c) => c.set === "30th Celebration: Classic Collection", def: 30 },
 		{ key: "pip", title: "Piplup, alle varianter", test: (c) => /^piplup\b/i.test(c.name), def: 0 },
 		{ key: "fp", title: "First Partner", test: (c) => /first partner/i.test(c.set + " " + c.rarity), def: 0 },
 	];
