@@ -433,3 +433,6 @@ and nothing referenced the old dialog any more.
 
 Ask before changing the `kortbok.v1` data model — write a migration if it's
 needed.
+
+## Innsikt-seksjoner på Oversikt (`renderInnsikt`)
+Salgsmål, Samlingens verdi over tid (priceHistory × dagens beholdning), Salgskandidater, Konsentrasjon, Utbytte per produkt (30th-kort knyttes til siste pakkekjøp på/før `added`; julekalender = kort med kostpris ≈ 999/24 lagt til fra 1. des; anslag), Beste og svakeste kort (kostpris delvis fordelt, veiledende). Alle følger «skjul gamle kort» via `ovData()`.

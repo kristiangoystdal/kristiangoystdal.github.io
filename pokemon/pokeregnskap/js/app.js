@@ -593,6 +593,271 @@
 		</div>`;
 	}
 
+	// ---------- flere innsikter ----------
+
+	// What one sold item fetched: its own soldPrice, or its share of the sale total.
+	function soldAmount(s, i) {
+		if (i.soldPrice != null) return i.soldPrice * i.qty;
+		const market = saleMarketRevenue(s);
+		const units = s.items.reduce((n, x) => n + x.qty, 0);
+		if (market > 0) return (s.price * (i.price || 0) * i.qty) / market;
+		return units ? (s.price * i.qty) / units : 0;
+	}
+
+	function emptyNote(msg) {
+		return `<p class="muted">${msg}</p>`;
+	}
+
+	// Samlingens verdi over tid: today's holdings priced at each stored import.
+	function renderValueHistory() {
+		const panel = document.getElementById("valueHistPanel");
+		const hist = state.priceHistory || [];
+		const cards = ovData().cards;
+		const pts = hist
+			.map((h) => {
+				let v = 0,
+					hit = 0;
+				cards.forEach((c) => {
+					const p = h.prices[c.id];
+					if (p != null) {
+						v += p * c.qty;
+						hit += c.qty;
+					}
+				});
+				return { date: h.date, v, hit };
+			})
+			.filter((p) => p.hit > 0);
+		if (pts.length < 2) {
+			panel.innerHTML = emptyNote("Trenger minst to importer for å tegne verdien over tid.");
+			return;
+		}
+		const W = Math.max(280, CHART_W),
+			H = 150,
+			pad = 8;
+		const min = Math.min(...pts.map((p) => p.v)),
+			max = Math.max(...pts.map((p) => p.v));
+		const span = max - min || 1;
+		const xy = pts.map((p, i) => [
+			pad + (i / (pts.length - 1)) * (W - 2 * pad),
+			H - pad - ((p.v - min) / span) * (H - 2 * pad),
+		]);
+		const first = pts[0],
+			last = pts[pts.length - 1];
+		const diff = last.v - first.v;
+		panel.innerHTML = `
+			<div class="mover-total">Verdien av dagens samling, priset på hver import: <b class="${gainClass(Math.round(diff))}">${diff > 0 ? "+" : ""}${fmtMoney0(diff)}</b> siden ${fmtDate(first.date)}</div>
+			<svg viewBox="0 0 ${W} ${H}" class="hist-svg" role="img" aria-label="Samlingens verdi over tid">
+				<polyline fill="none" stroke="var(--accent)" stroke-width="2" points="${xy.map((p) => p.join(",")).join(" ")}"/>
+				${xy.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="var(--accent)"><title>${fmtDate(pts[i].date)}: ${fmtMoney0(pts[i].v)}</title></circle>`).join("")}
+			</svg>
+			<div class="hist-axis"><span>${fmtDate(first.date)} · ${fmtMoney0(first.v)}</span><span>${fmtDate(last.date)} · ${fmtMoney0(last.v)}</span></div>`;
+	}
+
+	// Salgsmål: how much is left to sell to break even, and how long at the current pace.
+	function renderSellGoal() {
+		const panel = document.getElementById("sellGoalPanel");
+		const spent = purchasesTotal();
+		if (!(spent > 0)) {
+			panel.innerHTML = emptyNote("Legg inn kjøp for å se salgsmål.");
+			return;
+		}
+		const sold = ovData().sales.filter(isSoldSale);
+		const revenue = sold.reduce((n, s) => n + s.price, 0);
+		const left = spent - revenue;
+		const value = collectionTotals().value;
+		const now = Date.now();
+		const since = (days) =>
+			sold
+				.filter((s) => now - new Date(s.date).getTime() <= days * 86400000)
+				.reduce((n, s) => n + s.price, 0);
+		const last30 = since(30);
+		const perWeek = (last30 / 30) * 7;
+		const box = (label, val, note, cls = "") =>
+			`<div><div class="stat-label">${label}</div><div class="stat-value-sm ${cls}">${val}</div><div class="stat-note">${note}</div></div>`;
+		let eta = "–",
+			etaNote = "Ingen salg siste 30 dager";
+		if (left <= 0) {
+			eta = "Nådd";
+			etaNote = "Salgene dekker alt du har brukt";
+		} else if (perWeek > 0) {
+			const weeks = left / perWeek;
+			eta = weeks < 9 ? `${Math.ceil(weeks)} uker` : `${Math.ceil(weeks / 4.345)} mnd`;
+			etaNote = `med dagens tempo (${fmtMoney0(perWeek)} i uka)`;
+		}
+		const cover = left > 0 ? Math.min(999, Math.round((value / left) * 100)) : 100;
+		panel.innerHTML = `<div class="pack-grid">
+			${box("Igjen å selge", left > 0 ? fmtMoney0(left) : "0 kr", `${fmtMoney0(revenue)} av ${fmtMoney0(spent)} solgt`)}
+			${box("Solgt siste 30 dager", fmtMoney0(last30), "tempo for salg")}
+			${box("Tid til break-even", eta, etaNote)}
+			${box("Samlingen dekker", `${cover} %`, `${fmtMoney0(value)} i verdi mot ${fmtMoney0(Math.max(left, 0))} igjen`)}
+		</div>`;
+	}
+
+	// Utbytte per produkt: pack purchases matched to the 30th Celebration cards
+	// added from the purchase date until the next one. Rough, so labelled as such.
+	function renderProductYield() {
+		const panel = document.getElementById("productPanel");
+		const d = ovData();
+		const packs = state.purchases
+			.filter((p) => /\b(ETB|bundle)\b/i.test(p.note || "") && /30th/i.test(p.note || ""))
+			.sort((a, b) => a.date.localeCompare(b.date));
+		const calendar = state.purchases.find((p) => /julekalender/i.test(p.note || ""));
+		const groups = packs.map((p) => ({ p, qty: 0, own: 0, sold: 0 }));
+		const cal = { qty: 0, own: 0, sold: 0 };
+		const calCost = calendar ? calendar.amount / 24 : 0;
+		const slot = (x) => {
+			if (calendar && hasCost(x) && Math.abs(x.cost - calCost) < 0.1 && (x.added || "") >= "2026-12-01")
+				return cal;
+			if (!isThirtieth(x)) return null;
+			let g = null;
+			groups.forEach((gr) => {
+				if (gr.p.date <= (x.added || "")) g = gr;
+			});
+			return g;
+		};
+		d.cards.forEach((c) => {
+			const g = slot(c);
+			if (!g) return;
+			g.qty += c.qty;
+			g.own += cardValue(c);
+		});
+		d.sales.filter(isSoldSale).forEach((s) =>
+			s.items.forEach((i) => {
+				const g = slot(i);
+				if (!g) return;
+				g.qty += i.qty;
+				g.sold += soldAmount(s, i);
+			}),
+		);
+		const rows = groups.map((g) => ({
+			name: g.p.note.replace(/\s*\(.*?\)\s*$/, "") + ` · ${fmtDate(g.p.date)}`,
+			paid: g.p.amount,
+			...g,
+		}));
+		if (calendar) rows.push({ name: "Julekalender (åpnede luker)", paid: cal.qty * calCost, ...cal });
+		const used = rows.filter((r) => r.qty > 0);
+		if (!used.length) {
+			panel.innerHTML = emptyNote("Fant ingen kjøp å knytte til kort ennå.");
+			return;
+		}
+		panel.innerHTML =
+			`<div class="table-scroll"><table class="data-table"><thead><tr><th>Produkt</th><th class="r">Betalt</th><th class="r">Tilbake</th><th class="r">Utbytte</th></tr></thead><tbody>` +
+			used
+				.map((r) => {
+					const back = r.own + r.sold;
+					const pct = r.paid > 0 ? Math.round((back / r.paid) * 100) : 0;
+					return `<tr><td><div class="cell-name">${escapeHTML(r.name)}</div><div class="cell-sub">${r.qty} kort</div></td><td class="r num">${fmtMoney0(r.paid)}</td><td class="r num">${fmtMoney0(back)}</td><td class="r num ${gainClass(pct - 100)}">${pct} %</td></tr>`;
+				})
+				.join("") +
+			`</tbody></table></div><p class="muted">Anslått: 30th-kort knyttes til siste pakkekjøp før kortet ble lagt til. Julekalenderen regnes per åpnet luke.</p>`;
+	}
+
+	// Salgskandidater: biggest gain against cost, plus how much bulk could go as bunches.
+	function renderSellCandidates() {
+		const panel = document.getElementById("candPanel");
+		const d = ovData();
+		const list = d.cards
+			.filter((c) => hasCost(c) && c.cost > 0 && c.pf !== OLD_PF)
+			.map((c) => ({ c, gain: cardGain(c), pct: c.cost > 0 ? ((c.price - c.cost) / c.cost) * 100 : 0 }))
+			.filter((x) => x.gain > 0 && x.c.price >= 15)
+			.sort((a, b) => b.gain - a.gain)
+			.slice(0, 8);
+		const bulk = d.cards.filter((c) => c.pf === "Bulk" && cardValue(c) / c.qty < 5);
+		const bulkQty = bulk.reduce((n, c) => n + c.qty, 0);
+		const bulkVal = bulk.reduce((n, c) => n + cardValue(c), 0);
+		const old = state.cards.filter((c) => c.pf === OLD_PF);
+		const oldVal = old.reduce((n, c) => n + cardValue(c), 0);
+		const rows = list
+			.map(
+				({ c, gain, pct }) => `
+			<div class="mini-sale">
+				<span class="mini-sale-title">${escapeHTML(c.name)} <span class="muted">#${escapeHTML(c.no)}${c.qty > 1 ? ` ×${c.qty}` : ""}</span></span>
+				<span class="mini-sale-date">${fmtMoney0(c.cost)} → ${fmtMoney0(c.price)}</span>
+				<span class="mini-sale-price ${gainClass(gain)}">+${fmtMoney0(gain)} (${Math.round(pct)} %)</span>
+			</div>`,
+			)
+			.join("");
+		panel.innerHTML =
+			(rows || emptyNote("Ingen kort over 15 kr med gevinst mot kostpris.")) +
+			`<div class="cand-foot">
+				<div><div class="stat-label">Bulk i bunker</div><div class="stat-value-sm">${bulkQty} kort</div><div class="stat-note">verdt ${fmtMoney0(bulkVal)} samlet (under 5 kr per kort)</div></div>
+				${old.length ? `<div><div class="stat-label">Gamle kort</div><div class="stat-value-sm">${old.reduce((n, c) => n + c.qty, 0)} kort</div><div class="stat-note">verdt ${fmtMoney0(oldVal)}, ingen kostpris</div></div>` : ""}
+			</div>`;
+	}
+
+	// Konsentrasjon: how much of the value sits in the top cards.
+	function renderConcentration() {
+		const panel = document.getElementById("concPanel");
+		const cards = ovData().cards.map((c) => ({ c, v: cardValue(c) })).sort((a, b) => b.v - a.v);
+		const total = cards.reduce((n, x) => n + x.v, 0);
+		if (!(total > 0)) {
+			panel.innerHTML = emptyNote("Ingen verdi i samlingen.");
+			return;
+		}
+		const share = (n) => Math.round((cards.slice(0, n).reduce((s, x) => s + x.v, 0) / total) * 100);
+		const stat = (label, n) =>
+			`<div><div class="stat-label">${label}</div><div class="stat-value-sm">${share(n)} %</div></div>`;
+		const top = cards.slice(0, 10);
+		const maxV = top[0].v || 1;
+		panel.innerHTML =
+			`<div class="pack-grid">${stat("Dyreste kort", 1)}${stat("Topp 5", 5)}${stat("Topp 10", 10)}${stat("Topp 25", 25)}</div>` +
+			top
+				.map(
+					({ c, v }) => `
+			<div class="conc-row">
+				<div class="conc-head"><span>${escapeHTML(c.name)} <span class="muted">#${escapeHTML(c.no)}${c.qty > 1 ? ` ×${c.qty}` : ""}</span></span><b>${fmtMoney0(v)} · ${((v / total) * 100).toFixed(1)} %</b></div>
+				<div class="goal-bar"><i style="width:${Math.max(2, (v / maxV) * 100)}%"></i></div>
+			</div>`,
+				)
+				.join("");
+	}
+
+	// Beste og verste trekk: biggest and smallest result per card against its cost.
+	function renderPulls() {
+		const panel = document.getElementById("pullsPanel");
+		const d = ovData();
+		const items = [];
+		d.cards.forEach((c) => {
+			if (hasCost(c) && c.cost > 0 && c.pf !== OLD_PF)
+				items.push({ x: c, now: c.price || 0, diff: ((c.price || 0) - c.cost) * c.qty, tag: "" });
+		});
+		d.sales.filter(isSoldSale).forEach((s) =>
+			s.items.forEach((i) => {
+				if (hasCost(i) && i.cost > 0 && i.pf !== OLD_PF)
+					items.push({ x: i, now: soldAmount(s, i) / (i.qty || 1), diff: soldAmount(s, i) - i.cost * i.qty, tag: "solgt" });
+			}),
+		);
+		if (!items.length) {
+			panel.innerHTML = emptyNote("Trenger kort med kostpris.");
+			return;
+		}
+		items.sort((a, b) => b.diff - a.diff);
+		const list = (arr) =>
+			arr
+				.map(
+					({ x, now, diff, tag }) => `
+			<div class="mini-sale">
+				<span class="mini-sale-title">${escapeHTML(x.name)} <span class="muted">#${escapeHTML(x.no)}${tag ? " · " + tag : ""}</span></span>
+				<span class="mini-sale-date">${fmtMoney0(x.cost)} → ${fmtMoney0(now)}</span>
+				<span class="mini-sale-price ${gainClass(Math.round(diff))}">${diff > 0 ? "+" : ""}${fmtMoney0(diff)}</span>
+			</div>`,
+				)
+				.join("");
+		panel.innerHTML = `<div class="mover-cols">
+			<div><div class="stat-label">Beste</div>${list(items.slice(0, 5))}</div>
+			<div><div class="stat-label">Svakeste</div>${list(items.slice(-5).reverse())}</div>
+		</div><p class="muted">Kostprisen per kort er delvis fordelt fra samlekjøp, så tallene er veiledende.</p>`;
+	}
+
+	function renderInnsikt() {
+		renderSellGoal();
+		renderValueHistory();
+		renderSellCandidates();
+		renderConcentration();
+		renderProductYield();
+		renderPulls();
+	}
+
 	function initMoverButtons() {
 		document.querySelectorAll(".mover-btn").forEach((btn) => {
 			btn.addEventListener("click", () => {
@@ -1154,6 +1419,7 @@
 		renderMovers();
 		renderPackResult();
 		renderGoals();
+		renderInnsikt();
 		document.getElementById("hideOldLabel").classList.toggle(
 			"hidden",
 			!state.cards.some((c) => c.pf === OLD_PF) &&
