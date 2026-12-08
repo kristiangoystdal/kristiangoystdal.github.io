@@ -812,50 +812,12 @@
 				.join("");
 	}
 
-	// Beste og verste trekk: biggest and smallest result per card against its cost.
-	function renderPulls() {
-		const panel = document.getElementById("pullsPanel");
-		const d = ovData();
-		const items = [];
-		d.cards.forEach((c) => {
-			if (hasCost(c) && c.cost > 0 && c.pf !== OLD_PF)
-				items.push({ x: c, now: c.price || 0, diff: ((c.price || 0) - c.cost) * c.qty, tag: "" });
-		});
-		d.sales.filter(isSoldSale).forEach((s) =>
-			s.items.forEach((i) => {
-				if (hasCost(i) && i.cost > 0 && i.pf !== OLD_PF)
-					items.push({ x: i, now: soldAmount(s, i) / (i.qty || 1), diff: soldAmount(s, i) - i.cost * i.qty, tag: "solgt" });
-			}),
-		);
-		if (!items.length) {
-			panel.innerHTML = emptyNote("Trenger kort med kostpris.");
-			return;
-		}
-		items.sort((a, b) => b.diff - a.diff);
-		const list = (arr) =>
-			arr
-				.map(
-					({ x, now, diff, tag }) => `
-			<div class="mini-sale">
-				<span class="mini-sale-title">${escapeHTML(x.name)} <span class="muted">#${escapeHTML(x.no)}${tag ? " · " + tag : ""}</span></span>
-				<span class="mini-sale-date">${fmtMoney0(x.cost)} → ${fmtMoney0(now)}</span>
-				<span class="mini-sale-price ${gainClass(Math.round(diff))}">${diff > 0 ? "+" : ""}${fmtMoney0(diff)}</span>
-			</div>`,
-				)
-				.join("");
-		panel.innerHTML = `<div class="mover-cols">
-			<div><div class="stat-label">Beste</div>${list(items.slice(0, 5))}</div>
-			<div><div class="stat-label">Svakeste</div>${list(items.slice(-5).reverse())}</div>
-		</div><p class="muted">Kostprisen per kort er delvis fordelt fra samlekjøp, så tallene er veiledende.</p>`;
-	}
-
 	function renderInnsikt() {
 		renderSellGoal();
 		renderValueHistory();
 		renderSellCandidates();
 		renderConcentration();
 		renderProductYield();
-		renderPulls();
 	}
 
 	function initMoverButtons() {
