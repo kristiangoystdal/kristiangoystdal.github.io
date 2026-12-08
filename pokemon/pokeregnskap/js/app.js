@@ -812,50 +812,12 @@
 				.join("");
 	}
 
-	// Beste og verste trekk: biggest and smallest result per card against its cost.
-	function renderPulls() {
-		const panel = document.getElementById("pullsPanel");
-		const d = ovData();
-		const items = [];
-		d.cards.forEach((c) => {
-			if (hasCost(c) && c.cost > 0 && c.pf !== OLD_PF)
-				items.push({ x: c, now: c.price || 0, diff: ((c.price || 0) - c.cost) * c.qty, tag: "" });
-		});
-		d.sales.filter(isSoldSale).forEach((s) =>
-			s.items.forEach((i) => {
-				if (hasCost(i) && i.cost > 0 && i.pf !== OLD_PF)
-					items.push({ x: i, now: soldAmount(s, i) / (i.qty || 1), diff: soldAmount(s, i) - i.cost * i.qty, tag: "solgt" });
-			}),
-		);
-		if (!items.length) {
-			panel.innerHTML = emptyNote("Trenger kort med kostpris.");
-			return;
-		}
-		items.sort((a, b) => b.diff - a.diff);
-		const list = (arr) =>
-			arr
-				.map(
-					({ x, now, diff, tag }) => `
-			<div class="mini-sale">
-				<span class="mini-sale-title">${escapeHTML(x.name)} <span class="muted">#${escapeHTML(x.no)}${tag ? " · " + tag : ""}</span></span>
-				<span class="mini-sale-date">${fmtMoney0(x.cost)} → ${fmtMoney0(now)}</span>
-				<span class="mini-sale-price ${gainClass(Math.round(diff))}">${diff > 0 ? "+" : ""}${fmtMoney0(diff)}</span>
-			</div>`,
-				)
-				.join("");
-		panel.innerHTML = `<div class="mover-cols">
-			<div><div class="stat-label">Beste</div>${list(items.slice(0, 5))}</div>
-			<div><div class="stat-label">Svakeste</div>${list(items.slice(-5).reverse())}</div>
-		</div><p class="muted">Kostprisen per kort er delvis fordelt fra samlekjøp, så tallene er veiledende.</p>`;
-	}
-
 	function renderInnsikt() {
 		renderSellGoal();
 		renderValueHistory();
 		renderSellCandidates();
 		renderConcentration();
 		renderProductYield();
-		renderPulls();
 	}
 
 	function initMoverButtons() {
@@ -3148,7 +3110,48 @@
 
 	// ---------- render: Import og data ----------
 
-	const PRICE_HISTORY_LIMIT = 12; // keep the last N import snapshots, oldest dropped first
+	// Price history: the last 14 days keep one snapshot per import; older ones are
+	// merged into one average snapshot per week and dropped after ~26 weeks.
+	const HISTORY_FULL_DAYS = 14;
+	const HISTORY_MAX_DAYS = 183;
+
+	function weekKey(iso) {
+		const d = new Date(iso + "T00:00:00Z");
+		d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); // Monday of that week
+		return d.toISOString().slice(0, 10);
+	}
+
+	function compactPriceHistory(list) {
+		if (!list.length) return list;
+		const sorted = [...list].sort((a, b) => a.date.localeCompare(b.date));
+		const DAY = 86400000;
+		const latest = new Date(sorted[sorted.length - 1].date).getTime();
+		const recent = [];
+		const weeks = new Map();
+		sorted.forEach((h) => {
+			const age = (latest - new Date(h.date).getTime()) / DAY;
+			if (age > HISTORY_MAX_DAYS) return;
+			if (age <= HISTORY_FULL_DAYS) return recent.push(h);
+			const k = weekKey(h.date);
+			if (!weeks.has(k)) weeks.set(k, []);
+			weeks.get(k).push(h);
+		});
+		const merged = [...weeks.values()].map((group) => {
+			if (group.length === 1) return group[0];
+			const sum = {},
+				n = {};
+			group.forEach((h) =>
+				Object.entries(h.prices).forEach(([id, p]) => {
+					sum[id] = (sum[id] || 0) + p;
+					n[id] = (n[id] || 0) + 1;
+				}),
+			);
+			const prices = {};
+			Object.keys(sum).forEach((id) => (prices[id] = Math.round((sum[id] / n[id]) * 10) / 10));
+			return { date: group[group.length - 1].date, prices };
+		});
+		return [...merged, ...recent];
+	}
 
 	// Diffs this import's rows against the most recent stored snapshot (one
 	// entry per past import, each a map of card id -> price at that time).
@@ -3445,7 +3448,7 @@
 			const snapshotDate = lastParsed.meta.priceDate || todayLocalISO();
 			const snapshotPrices = {};
 			lastParsed.rows.forEach((r) => {
-				snapshotPrices[r.id] = r.price;
+				snapshotPrices[r.id] = Math.round(r.price * 10) / 10;
 			});
 			const keepQty = new Set(
 				preview.conflicts.map((x) => x.row.id).filter((id) => !importUseCsvQty.has(id)),
@@ -3490,8 +3493,8 @@
 					lastSnapshot.prices = snapshotPrices;
 				} else {
 					s.priceHistory.push({ date: snapshotDate, prices: snapshotPrices });
-					if (s.priceHistory.length > PRICE_HISTORY_LIMIT) s.priceHistory.shift();
 				}
+				s.priceHistory = compactPriceHistory(s.priceHistory);
 			});
 			const resultBox = document.getElementById("importResult");
 			const added = preview.toAdd.length + preview.toAddAsNew.length;
