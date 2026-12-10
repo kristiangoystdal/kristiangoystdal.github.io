@@ -1,5 +1,6 @@
 // Spillene under /spill/ deler én app og ett rom. TV-en er verten, mobilene er spillerne på plass a–h.
 import * as S from './sync.js';
+import { askOvertake } from './overta.js';
 import { GAMES, TASKS } from './packs.js';
 import * as R from './rank.js';
 import * as F from './forms.js';
@@ -361,7 +362,9 @@ registrer(createApp({
           const has = val && (role === 'host' ? val.host === uid.value : S.seatsIn(c).some((s) => val.players && val.players[s] && val.players[s].uid === uid.value));
           if (!has) {
             leave();
-            error.value = !val && !S.isLocked(c) ? 'Rommet er avsluttet.' : 'Denne enheten har ikke lenger en plass i rommet.';
+            const norm = (x) => String(x || '').trim().toLowerCase();
+            const overtatt = role !== 'host' && val && Object.values(val.players || {}).some((p) => p && norm(p.name) === norm(name.value) && p.uid !== uid.value);
+            error.value = !val && !S.isLocked(c) ? 'Rommet er avsluttet.' : overtatt ? 'Plassen din ble overtatt av en annen enhet med samme navn.' : 'Denne enheten har ikke lenger en plass i rommet.';
             resolve(false);
             return;
           }
@@ -399,7 +402,7 @@ registrer(createApp({
       if (!n) { error.value = 'Skriv navnet ditt.'; return; }
       return busy('Kobler til', async () => {
         uid.value = await S.connect();
-        await S.takeSeat(c, n, params.get('plass'));
+        await S.takeSeat(c, n, params.get('plass'), askOvertake);
         save(NAME, n);
         await follow(c, 'player');
       });

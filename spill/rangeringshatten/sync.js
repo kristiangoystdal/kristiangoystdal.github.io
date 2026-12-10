@@ -134,15 +134,19 @@ export function watch(code, cb) {
 }
 
 export const writeState = (code, state) => withTimeout(set(room(code, 'state'), JSON.stringify(state)));
-export async function writePlayer(code, player) {
+export async function writePlayer(code, player, ask) {
   if (isLocked(code)) {
     // Låst rom: en ny mobil (tom cache) overtar plassen til gammel enhet med samme navn.
     const norm = (x) => String(x || '').trim().toLowerCase();
     const cur = (await readRoom(code)) || {};
+    const gamle = [];
     for (const [u, raw] of Object.entries(cur.players || {})) {
       let p = null; try { p = JSON.parse(raw); } catch (e) { /* ignorer */ }
-      if (u !== uid && p && norm(p.name) === norm(player.name)) await withTimeout(remove(room(code, 'players', u)));
+      if (u !== uid && p && norm(p.name) === norm(player.name)) gamle.push([u, p]);
     }
+    // En annen enhet har allerede dette navnet: spør før plassen overtas.
+    if (gamle.length && ask && !(await ask(gamle[0][1].name, gamle[0][1].at))) throw new Error('Avbrutt. Bruk et annet navn hvis du er en annen enn ' + gamle[0][1].name + '.');
+    for (const [u] of gamle) await withTimeout(remove(room(code, 'players', u)));
   }
   return withTimeout(set(room(code, 'players', uid), JSON.stringify(player)));
 }

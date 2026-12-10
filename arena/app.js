@@ -2,10 +2,11 @@
 // styrer og ser sine egne ting. Hovedmenyen er spillkortene i Hunger Games-blokken på forsiden, så det finnes ingen egen side.
 import { LISTE, SPILL } from './spill/index.js';
 import { esc } from './kjerne.js';
+import { askOvertake } from '../spill/felles/overta.js';
 
 const params = new URLSearchParams(location.search);
 let sync = null;
-try { sync = await import(params.has('mem') ? './sync-mem.js?v=17' : './sync.js?v=17'); } catch (e) { sync = null; }
+try { sync = await import(params.has('mem') ? './sync-mem.js?v=18' : './sync.js?v=18'); } catch (e) { sync = null; }
 
 const vert = document.getElementById('arenaApp');
 const strip = document.getElementById('arenaStrip');
@@ -82,7 +83,18 @@ async function bliMed(c, n) {
     const h = await sync.roomHost(c);
     if (!h) throw new Error(`Fant ikke rommet ${c}.`);
     kode = c; rolle = h === uid ? 'tv' : 'spiller'; vis = false; panel = true; sisteFase = null;
-    if (rolle === 'spiller') await sync.writePlayer(c, { navn: navn || 'Spiller' });
+    if (rolle === 'spiller') {
+      // Låst rom: heter noen allerede det samme, spør før plassen overtas.
+      if (sync.isLocked && sync.isLocked(c) && sync.roomState) {
+        try {
+          const rs = JSON.parse(await sync.roomState(c));
+          const nn = (navn || 'Spiller').trim().toLowerCase();
+          const sam = rs && rs.sete && ['a', 'b'].map((k) => rs.sete[k]).find((x) => x && x.uid !== uid && String(x.navn).trim().toLowerCase() === nn);
+          if (sam && !(await askOvertake(sam.navn, sam.at))) throw new Error('Avbrutt. Bruk et annet navn hvis du er en annen enn ' + sam.navn + '.');
+        } catch (e) { if (/Avbrutt/.test(e.message)) throw e; }
+      }
+      await sync.writePlayer(c, { navn: navn || 'Spiller', at: Date.now() });
+    }
     stopp = sync.watch(c, påRom);
     fulgNett(); fulgPoeng();
     husk();
@@ -106,6 +118,7 @@ function apneAlle(href) {
   else sendKmd({ kmd: 'apne', href });
 }
 let sisteFase = null;
+let hattSete = false;
 let frakoblet = false;
 function fulgNett() {
   if (!sync || !sync.watchConnection || nettStopp) return;
@@ -133,6 +146,8 @@ function påRom(val) {
   sisteFase = S.fase;
   if (S.apne && Date.now() - S.apne.t < 20000 && MAL.includes(S.apne.href)) gaTil(S.apne.href, S.apne.t);
   if (rolle === 'tv') { behandleSpillere(val.players || {}); behandleTrekk(val.moves || {}); }
+  else if (minSete()) hattSete = true;
+  else if (hattSete) { nullstill('Plassen din ble overtatt av en annen enhet med samme navn.'); return; }
   tegn();
 }
 function behandleSpillere(players) {
@@ -143,10 +158,17 @@ function behandleSpillere(players) {
     const n = String((p && p.navn) || 'Spiller').slice(0, 20);
     const s = ['a', 'b'].find((k) => S.sete[k] && S.sete[k].uid === u);
     if (s) { if (S.sete[s].navn !== n) { S.sete[s].navn = n; endret = true; } return; }
-    let ledig = ['a', 'b'].find((k) => !S.sete[k]);
-    // Låst rom: en ny mobil (tom cache) overtar plassen til den gamle med samme navn.
-    if (!ledig && sync.isLocked && sync.isLocked(kode)) ledig = ['a', 'b'].find((k) => String(S.sete[k].navn).trim().toLowerCase() === n.trim().toLowerCase());
-    if (ledig) { S.sete[ledig] = { uid: u, navn: n }; endret = true; }
+    // En mobil som er overtatt av en annen med samme navn, får ikke plassen tilbake av seg selv.
+    S.ute = S.ute || {};
+    if (S.ute[u] && ((p && p.at) || 0) <= S.ute[u]) return;
+    let ledig;
+    // Låst rom: en ny mobil (tom cache) overtar plassen til den gamle med samme navn. Mobilen har spurt først.
+    if (sync.isLocked && sync.isLocked(kode)) {
+      ledig = ['a', 'b'].find((k) => S.sete[k] && String(S.sete[k].navn).trim().toLowerCase() === n.trim().toLowerCase());
+      if (ledig) S.ute[S.sete[ledig].uid] = Date.now();
+    }
+    if (!ledig) ledig = ['a', 'b'].find((k) => !S.sete[k]);
+    if (ledig) { S.sete[ledig] = { uid: u, navn: n, at: (p && p.at) || Date.now() }; endret = true; }
   });
   // Alle i rommet, også de uten plass i Hunger Games (de blir med når et annet spill åpnes).
   const folk = Object.values(players).map((raw) => { try { return String(JSON.parse(raw).navn || 'Spiller').slice(0, 20); } catch (e) { return null; } }).filter(Boolean);
@@ -421,7 +443,7 @@ document.querySelectorAll('[data-spill]').forEach((a) => a.addEventListener('cli
       const h = await sync.roomHost(lagret.kode);
       if (!h) { glem(); return; }
       kode = lagret.kode; rolle = h === uid ? 'tv' : 'spiller'; vis = false; sisteFase = null;
-      if (rolle === 'spiller') await sync.writePlayer(kode, { navn: navn || 'Spiller' });
+      if (rolle === 'spiller') await sync.writePlayer(kode, { navn: navn || 'Spiller', at: Date.now() });
       stopp = sync.watch(kode, påRom);
       fulgNett(); fulgPoeng();
     });

@@ -111,7 +111,7 @@ export async function openLocked(code, state) {
 }
 
 /** Tar en ledig plass, eller går tilbake til plassen vi hadde. Returnerer plassen. */
-export async function takeSeat(code, name, pref) {
+export async function takeSeat(code, name, pref, ask) {
   const val = await readRoom(code);
   if (val === null) throw new Error(`Fant ikke rommet ${code}. Sjekk koden.`);
   if (val === false) throw new Error(`Fikk ikke tilgang til rommet ${code}.`);
@@ -121,14 +121,17 @@ export async function takeSeat(code, name, pref) {
   if (isLocked(code)) {
     // Låst rom: alle med passord kan ta plassene. En ny mobil (tom cache) overtar plassen med samme navn.
     const norm = (x) => String(x || '').trim().toLowerCase();
-    const target = mine || seats.find((s) => players[s] && norm(players[s].name) === norm(name)) || (pref && seats.includes(pref) && !players[pref] ? pref : null) || seats.find((s) => !players[s]);
+    const samme = seats.find((s) => players[s] && norm(players[s].name) === norm(name));
+    // En annen enhet har allerede dette navnet: spør før plassen overtas.
+    if (!mine && samme && ask && !(await ask(players[samme].name, players[samme].at))) throw new Error('Avbrutt. Bruk et annet navn hvis du er en annen enn ' + players[samme].name + '.');
+    const target = mine || samme || (pref && seats.includes(pref) && !players[pref] ? pref : null) || seats.find((s) => !players[s]);
     if (!target) throw new Error('Alle plassene er tatt. Skriv samme navn som den du overtar etter.');
-    await withTimeout(set(room(code, 'players', target), { uid, name }));
+    await withTimeout(set(room(code, 'players', target), { uid, name, at: (mine && players[mine].at) || Date.now() }));
     return target;
   }
   const order = pref && seats.includes(pref) ? [pref, ...seats.filter((x) => x !== pref)] : seats;
   for (const s of mine ? [mine] : order) {
-    if (await tryWrite(set(room(code, 'players', s), { uid, name }))) return s;
+    if (await tryWrite(set(room(code, 'players', s), { uid, name, at: Date.now() }))) return s;
   }
   throw new Error('Rommet er fullt.');
 }
