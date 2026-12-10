@@ -144,7 +144,9 @@
     <tv-runde v-else-if="game && task && motor" :class="{ compact: ['liste', 'kart', 'tegn'].includes(motor) }" :naar="'form' + st.round">
       <template #linje>
         <p v-if="motor === 'tegn' && st.phase === 'form'" class="duel-line">Tegn din del på mobilen. {{ tegnLeft }} sekunder igjen.</p>
+        <p v-else-if="st.gjetting && st.phase === 'form'" class="duel-line">Nå gjetter dere hva den andre svarte.</p>
         <p v-else-if="task.items && st.phase === 'form'" class="duel-line">{{ task.items.join(', ') }}</p>
+        <p v-else-if="parLinje && st.phase === 'formreveal'" class="duel-line">{{ parLinje }}</p>
       </template>
       <div v-if="st.phase === 'formreveal' && motor === 'hundre' && two" class="split-bars">
         <p class="who" :class="'t-' + active[0].seat">{{ active[0].name }}</p><span></span><p class="who" :class="'t-' + active[1].seat">{{ active[1].name }}</p>
@@ -169,6 +171,13 @@
           <template v-for="(s, k) in active" :key="s.seat"><b v-for="(p, i) in formSaid(s.seat)" :key="s.seat + i" class="dot" :class="['c-' + s.seat, { far: farthest === i }]" :style="{ left: p[0] + '%', bottom: p[1] + '%', '--k': k - (active.length - 1) / 2 }">{{ task.items[i] }}</b></template>
         </div>
         <p class="pips legend"><spiller-merker :spillere="active"></spiller-merker></p>
+      </div>
+      <div v-else-if="st.phase === 'form' && st.fkart && motor === 'kart'" class="map-wrap">
+        <div class="map" role="img" aria-label="Felles kart">
+          <span class="ax l">{{ task.left }}</span><span class="ax r">{{ task.right }}</span><span class="ax b">{{ task.bottom }}</span><span class="ax t">{{ task.top }}</span>
+          <b v-for="(p, i) in st.fkart.pos" :key="i" class="dot" :style="{ left: p[0] + '%', bottom: p[1] + '%' }">{{ task.items[i] }}</b>
+        </div>
+        <p class="hint">Flytt på mobilen til dere er enige. {{ st.fkart.klar.length }} av {{ players.length }} er enige.</p>
       </div>
       <spiller-sider v-else v-slot="{ s }">
           <svar-tekst v-if="st.phase === 'form'" :tekst="formAnswer(s.seat) !== null ? 'Klar' : 'Tenker …'" venter></svar-tekst>
@@ -297,6 +306,7 @@
       <button v-if="!['menu', 'vote'].includes(st.phase)" type="button" @click="menuCommand('stopp')">Til oversikten</button>
       <button v-if="!playing && st.phase !== 'score'" type="button" @click="menuCommand('stilling')">Vis stillingen</button>
       <button v-if="egen" type="button" @click="menuCommand('slutt', true)">{{ confirming === 'slutt' ? 'Trykk igjen' : 'Avslutt egen modus' }}</button>
+      <button v-if="two" type="button" @click="menuCommand('par')">{{ st.par === false ? 'Slå på gjett den andre og felles kart' : 'Slå av gjett den andre og felles kart' }}</button>
       <button type="button" @click="menuCommand('lyd')">{{ st.muted ? 'Slå på lyden på TV-en' : 'Slå av lyden på TV-en' }}</button>
       <button type="button" @click="menuCommand('igjen', true)">{{ confirming === 'igjen' ? 'Trykk igjen' : 'Glem hvilke oppgaver som er brukt' }}</button>
       <button type="button" @click="menuCommand('nullstill', true)">{{ confirming === 'nullstill' ? 'Trykk igjen' : 'Nullstill stillingen' }}</button>
@@ -408,7 +418,18 @@
       </form>
       <button v-if="hjerneSist" class="link" type="button" :disabled="sending" @click="command('likt')">Vi mente det samme sist</button>
     </mobil-runde>
+    <mobil-runde v-else-if="st.phase === 'form' && st.fkart && motor === 'kart' && task && mySeat" hoy :key="'fkart' + st.round">
+      <p class="lede">Flytt tingene på det felles kartet til dere er enige.</p>
+      <div class="map phone-map" @pointerdown.prevent="fkartTap($event)">
+        <span class="ax l">{{ task.left }}</span><span class="ax r">{{ task.right }}</span><span class="ax b">{{ task.bottom }}</span><span class="ax t">{{ task.top }}</span>
+        <b v-for="(p, i) in st.fkart.pos" :key="i" class="dot" :class="{ far: fspot === i }" :style="{ left: p[0] + '%', bottom: p[1] + '%' }">{{ task.items[i] }}</b>
+      </div>
+      <div class="chips"><button v-for="(item, i) in task.items" :key="i" type="button" :class="{ on: fspot === i }" :aria-pressed="fspot === i" @click="fspot = i">{{ item }}</button></div>
+      <button class="choice" type="button" :disabled="sending" @click="command('fkartenig')">{{ st.fkart.klar.includes(mySeat) ? 'Du er enig (angre)' : 'Jeg er enig' }}</button>
+      <p class="hint">Velg en ting og trykk på kartet for å flytte den. {{ st.fkart.klar.length }} av {{ players.length }} er enige. Flytter noen noe, må begge si seg enige på nytt.</p>
+    </mobil-runde>
     <mobil-runde v-else-if="st.phase === 'form' && motor && motor !== 'tegn' && task && mySeat && !mineSent" hoy :key="'form' + st.round">
+      <p v-if="st.gjetting" class="lede">Nå gjetter du hva {{ nameOf(gjetterPa(mySeat)) }} svarte.</p>
       <template v-if="motor === 'skala' || motor === 'kjenner'">
         <template v-for="f in ['own', 'guess']" :key="f">
           <p class="lede">{{ f === 'own' ? (motor === 'skala' ? 'Hvor enig er du?' : 'Hva svarer du?') : two || motor === 'kjenner' ? 'Hva svarer ' + nameOf(gjetterPa(mySeat)) + '?' : 'Hva blir snittet av de andre?' }}</p>
