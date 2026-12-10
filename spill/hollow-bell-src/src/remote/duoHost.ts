@@ -52,7 +52,7 @@ export async function createDuoRoom(events: DuoRoomEvents): Promise<DuoRoom> {
   const { db, uid } = await connect();
   // The Hollow Bell is only played in the fixed, locked room.
   const code = FIXED_ROOM;
-  const path = `${ROOT}/${code}`;
+  const path = `rom/${code}/${ROOT}`;
   const room = ref(db, path);
   const locked = isLocked(code);
   if (locked) await unlock(db, uid, code);

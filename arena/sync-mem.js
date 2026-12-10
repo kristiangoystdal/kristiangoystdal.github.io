@@ -35,3 +35,4 @@ export const isLocked = () => false;
 export const lockCode = async () => {};
 export const roomState = async (c) => (lesRom(c) ? lesRom(c).state : null);
 export const watchConnection = () => () => {};
+export const migrate1210 = async () => [];

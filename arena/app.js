@@ -5,7 +5,7 @@ import { esc } from './kjerne.js';
 
 const params = new URLSearchParams(location.search);
 let sync = null;
-try { sync = await import(params.has('mem') ? './sync-mem.js?v=15' : './sync.js?v=15'); } catch (e) { sync = null; }
+try { sync = await import(params.has('mem') ? './sync-mem.js?v=16' : './sync.js?v=16'); } catch (e) { sync = null; }
 
 const vert = document.getElementById('arenaApp');
 const strip = document.getElementById('arenaStrip');
@@ -64,6 +64,7 @@ async function lagRom(onsket) {
     S = ny;
     try { kode = await sync.createRoom(S, onsket); } catch (e) { S = null; kode = null; throw e; }
     if (onsket && sync.roomState) { try { const gammel = JSON.parse(await sync.roomState(kode)); if (gammel && gammel.sete) { S = gammel; S.apne = null; } } catch (e) { /* nytt rom */ } }
+    if (kode === '1210' && sync.migrate1210) { try { await sync.migrate1210(); } catch (e) { /* ingen gammel data, eller ikke tilgang */ } }
     rolle = 'tv'; vis = false; panel = true; sisteFase = null;
     stopp = sync.watch(kode, påRom);
     fulgNett();

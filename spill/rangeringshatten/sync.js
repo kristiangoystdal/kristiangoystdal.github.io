@@ -48,7 +48,7 @@ export async function connect() {
   return uid;
 }
 
-const room = (code, ...path) => ref(db, [ROOT, code, ...path].join('/'));
+const room = (code, ...path) => ref(db, ['rom', code, ROOT, ...path].join('/'));
 // ---------- Låste rom ----------
 // Et låst rom har et passord (pins/<KODE>, ingen kan lese det). Den som kan passordet, skriver uid-en sin til access/<KODE>/<uid>
 // og får lese og skrive i rommet. Passordene ligger på denne enheten (felles for alle spillene på siden), så mobilen slipper å spørre igjen.

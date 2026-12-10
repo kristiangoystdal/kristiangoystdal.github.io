@@ -45,10 +45,10 @@ async function join(code: string) {
   // A locked room: get access first, then take the seat that matches the name (a new phone takes over the old one's seat).
   if (isLocked(code)) {
     await unlock(db, uid, code);
-    const pl = ((await get(ref(db, `${ROOT}/${code}/players`))).val() ?? {}) as Partial<Record<'ingerid' | 'kristian', string>>;
+    const pl = ((await get(ref(db, `rom/${code}/${ROOT}/players`))).val() ?? {}) as Partial<Record<'ingerid' | 'kristian', string>>;
     const nm = (query.get('navn') ?? '').toLowerCase();
     const seat = nm.includes('inger') ? 'ingerid' : nm.includes('krist') ? 'kristian' : (['kristian', 'ingerid'] as const).find((s) => !pl[s]);
-    if (seat && pl[seat] !== uid) await set(ref(db, `${ROOT}/${code}/players/${seat}`), uid).catch(() => {});
+    if (seat && pl[seat] !== uid) await set(ref(db, `rom/${code}/${ROOT}/players/${seat}`), uid).catch(() => {});
   }
   let online = true;
   onValue(ref(db, '.info/connected'), (s) => {
@@ -56,7 +56,7 @@ async function join(code: string) {
     document.body.classList.toggle('offline', !online);
   });
   onValue(
-    ref(db, `${ROOT}/${code}`),
+    ref(db, `rom/${code}/${ROOT}`),
     (snap) => {
       const room = snap.val() as DuoRoom | null;
       if (!room || (!isLocked(code) && Date.now() - room.created > MAX_AGE_MS)) return void fill(app, h('p.status', {}, t().gone));
@@ -69,7 +69,7 @@ async function join(code: string) {
       if ((view as unknown as DuoRoomView).mode === 'duo') return renderDuo(room, view as unknown as DuoRoomView, db, uid, code);
       render(view, (choiceId) => {
         navigator.vibrate?.(15);
-        void set(ref(db, `${ROOT}/${code}/input`), { choiceId, rev: view.rev, from: uid, at: Date.now() });
+        void set(ref(db, `rom/${code}/${ROOT}/input`), { choiceId, rev: view.rev, from: uid, at: Date.now() });
       });
     },
     () => fill(app, h('p.status', {}, t().gone)),
@@ -128,7 +128,7 @@ function preview(seat: Seat, house: string, a: Appearance) {
 }
 
 function renderDuo(room: DuoRoom, v: DuoRoomView, db: Parameters<typeof ref>[0], uid: string, code: string) {
-  const base = `${ROOT}/${code}`;
+  const base = `rom/${code}/${ROOT}`;
   const mine = SEATS.find((p) => room.players?.[p] === uid);
   const send = (choiceId: string) => {
     navigator.vibrate?.(15);
