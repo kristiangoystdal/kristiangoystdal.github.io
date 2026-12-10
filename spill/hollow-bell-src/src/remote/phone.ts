@@ -41,6 +41,19 @@ async function join(code: string) {
   fill(app, h('p.status', {}, t().waiting));
   void keepAwake();
   const { db, uid } = await connect();
+  // The fixed room 1210 is private: take a seat first, then the room can be read.
+  if (code === '1210') {
+    const nm = (query.get('navn') ?? '').toLowerCase();
+    const order = nm.includes('inger') ? ['ingerid', 'kristian'] : ['kristian', 'ingerid'];
+    for (const s of order) {
+      try {
+        await set(ref(db, `${ROOT}/${code}/players/${s}`), uid);
+        break;
+      } catch {
+        /* taken or no room */
+      }
+    }
+  }
   let online = true;
   onValue(ref(db, '.info/connected'), (s) => {
     online = !!s.val();

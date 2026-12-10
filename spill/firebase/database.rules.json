@@ -36,8 +36,8 @@
     },
     "arena": {
       "$code": {
-        ".read": "auth != null && $code.matches(/^[A-Z0-9]{4}$/)",
-        ".write": "auth != null && $code.matches(/^[A-Z0-9]{4}$/) && ($code.matches(/^[0-9]{4}$/) || !data.exists() || data.child('host').val() === auth.uid)",
+        ".read": "auth != null && $code.matches(/^[A-Z0-9]{4}$/) && ($code !== '1210' || !data.exists() || data.child('host').val() === auth.uid || data.child('players/' + auth.uid).exists())",
+        ".write": "auth != null && $code.matches(/^[A-Z0-9]{4}$/) && ($code === '1210' ? (!data.exists() || data.child('host').val() === auth.uid || data.child('created').val() < now - 43200000) : ($code.matches(/^[0-9]{4}$/) || !data.exists() || data.child('host').val() === auth.uid))",
         ".validate": "newData.hasChildren(['host', 'created', 'state'])",
         "host": { ".validate": "newData.isString() && newData.val() === auth.uid" },
         "created": { ".validate": "newData.isNumber()" },
@@ -59,8 +59,8 @@
     },
     "hollowbell": {
       "$code": {
-        ".read": "auth != null && $code.matches(/^[A-Z0-9]{4}$/)",
-        ".write": "auth != null && $code.matches(/^[A-Z0-9]{4}$/) && ($code.matches(/^[0-9]{4}$/) || !data.exists() || data.child('host').val() === auth.uid)",
+        ".read": "auth != null && $code.matches(/^[A-Z0-9]{4}$/) && ($code !== '1210' || !data.exists() || data.child('host').val() === auth.uid || data.child('players/ingerid').val() === auth.uid || data.child('players/kristian').val() === auth.uid)",
+        ".write": "auth != null && $code.matches(/^[A-Z0-9]{4}$/) && ($code === '1210' ? (!data.exists() || data.child('host').val() === auth.uid || data.child('created').val() < now - 43200000) : ($code.matches(/^[0-9]{4}$/) || !data.exists() || data.child('host').val() === auth.uid))",
         ".validate": "newData.hasChildren(['host', 'created', 'state'])",
         "host": { ".validate": "newData.isString() && newData.val() === auth.uid" },
         "created": { ".validate": "newData.isNumber()" },

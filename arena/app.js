@@ -5,7 +5,7 @@ import { esc } from './kjerne.js';
 
 const params = new URLSearchParams(location.search);
 let sync = null;
-try { sync = await import(params.has('mem') ? './sync-mem.js?v=9' : './sync.js?v=9'); } catch (e) { sync = null; }
+try { sync = await import(params.has('mem') ? './sync-mem.js?v=10' : './sync.js?v=10'); } catch (e) { sync = null; }
 
 const vert = document.getElementById('arenaApp');
 const strip = document.getElementById('arenaStrip');
@@ -73,6 +73,8 @@ async function bliMed(c, n) {
     c = sync ? sync.cleanCode(c) : c;
     if (!sync || !sync.validCode(c)) throw new Error('Koden er fire tegn (bokstaver eller tall).');
     await kobl();
+    // Det faste rommet 1210 er privat: mobilen melder seg først, så kan den lese rommet.
+    if (c === '1210') { try { await sync.writePlayer(c, { navn: navn || 'Spiller' }); } catch (e) { /* uten vert finnes ikke rommet */ } }
     const h = await sync.roomHost(c);
     if (!h) throw new Error(`Fant ikke rommet ${c}.`);
     kode = c; rolle = h === uid ? 'tv' : 'spiller'; vis = true; panel = false;
