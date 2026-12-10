@@ -34,6 +34,29 @@
         "$other": { ".validate": false }
       }
     },
+    "arena": {
+      "$code": {
+        ".read": "auth != null && $code.matches(/^[A-HJKMNP-Z]{4}$/)",
+        ".write": "auth != null && $code.matches(/^[A-HJKMNP-Z]{4}$/) && (!data.exists() || data.child('host').val() === auth.uid)",
+        ".validate": "newData.hasChildren(['host', 'created', 'state'])",
+        "host": { ".validate": "newData.isString() && newData.val() === auth.uid" },
+        "created": { ".validate": "newData.isNumber()" },
+        "state": { ".validate": "newData.isString() && newData.val().length < 30000" },
+        "players": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && root.child('arena/' + $code + '/host').exists()",
+            ".validate": "newData.isString() && newData.val().length < 200"
+          }
+        },
+        "moves": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && root.child('arena/' + $code + '/host').exists()",
+            ".validate": "newData.isString() && newData.val().length < 400"
+          }
+        },
+        "$other": { ".validate": false }
+      }
+    },
     "hollowbell": {
       "$code": {
         ".read": "auth != null && $code.matches(/^[A-HJKMNP-Z2-9]{6}$/)",

@@ -1,0 +1,32 @@
+// Samme grensesnitt som sync.js, men rommene ligger i localStorage. Brukes med ?mem i adressen, så to faner i samme
+// nettleser kan spille mot hverandre uten Firebase (til testing).
+const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ';
+export const CODE_LENGTH = 4;
+export const cleanCode = (t) => String(t || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, CODE_LENGTH);
+export const validCode = (t) => new RegExp('^[' + ALPHABET + ']{' + CODE_LENGTH + '}$').test(t);
+const KEY = (c) => 'arena-mem-' + c;
+const lesRom = (c) => { try { return JSON.parse(localStorage.getItem(KEY(c))); } catch { return null; } };
+const lagre = (c, v) => { if (v) localStorage.setItem(KEY(c), JSON.stringify(v)); else localStorage.removeItem(KEY(c)); };
+let uid = null;
+const lyttere = [];
+export const myUid = () => uid;
+export async function connect() {
+  uid = uid || sessionStorage.getItem('arena-mem-uid') || 'u' + Math.random().toString(36).slice(2, 10);
+  sessionStorage.setItem('arena-mem-uid', uid);
+  return uid;
+}
+const varsle = (c) => lyttere.forEach((l) => l.c === c && l.cb(lesRom(c)));
+window.addEventListener('storage', (e) => { if (e.key && e.key.startsWith('arena-mem-') && !e.key.endsWith('uid')) varsle(e.key.slice(10)); });
+const endre = (c, f) => { const r = lesRom(c); if (!r) return; f(r); lagre(c, r); varsle(c); };
+export async function createRoom(state) {
+  const c = Array.from({ length: 4 }, () => ALPHABET[Math.floor(Math.random() * ALPHABET.length)]).join('');
+  lagre(c, { host: uid, created: Date.now(), state: JSON.stringify(state) });
+  return c;
+}
+export const roomHost = async (c) => (lesRom(c) ? lesRom(c).host : null);
+export function watch(c, cb) { const l = { c, cb }; lyttere.push(l); setTimeout(() => cb(lesRom(c)), 0); return () => lyttere.splice(lyttere.indexOf(l), 1); }
+export const writeState = async (c, s) => endre(c, (r) => { r.state = JSON.stringify(s); });
+export const writePlayer = async (c, p) => endre(c, (r) => { (r.players = r.players || {})[uid] = JSON.stringify(p); });
+export const writeMove = async (c, r0, m) => endre(c, (r) => { (r.moves = r.moves || {})[uid] = JSON.stringify({ r: r0, m }); });
+export const clearMoves = async (c) => endre(c, (r) => { delete r.moves; });
+export const deleteRoom = async (c) => { lagre(c, null); varsle(c); };

@@ -236,7 +236,7 @@ jobs:
       - name: Videresendinger fra de gamle adressene
         run: node homepage/redirects.mjs _site
 
-      - name: Firebase-nøkkelen inn i Rangeringshatten og Spillkveld
+      - name: Firebase-nøkkelen inn i Rangeringshatten, Spillkveld og Arena
         env:
           # Firebase-prosjektet for spillene, minigames-tv.
           KEY: ${{ secrets.SPILL_FIREBASE_API_KEY }}
@@ -248,6 +248,9 @@ jobs:
             sed -i "s|__FIREBASE_API_KEY__|$KEY|; s|__FIREBASE_APP_ID__|$APP_ID|" "$FILE"
             if grep -q "__FIREBASE_" "$FILE"; then echo "Mangler Firebase-nøkkelen i $APP"; exit 1; fi
           done
+          FILE=_site/arena/firebase-config.js
+          sed -i "s|__FIREBASE_API_KEY__|$KEY|; s|__FIREBASE_APP_ID__|$APP_ID|" "$FILE"
+          if grep -q "__FIREBASE_" "$FILE"; then echo "Mangler Firebase-nøkkelen i arena"; exit 1; fi
 
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
