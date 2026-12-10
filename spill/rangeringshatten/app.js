@@ -1,6 +1,7 @@
 // Rangeringshatten: Mac-en (TV-en) er verten, telefonene er spillerne.
 // TV-en styres ikke. Verten går videre når alle er klare, og telefonene sender beskjeder for resten.
 import * as S from './sync.js';
+import { askOvertake } from '../felles/overta.js';
 
 const { createApp, ref, computed, watch, nextTick, onMounted, onBeforeUnmount } = Vue;
 
@@ -287,7 +288,9 @@ createApp({
             save(SESSION, null);
             data.value = null;
             screen.value = 'start';
-            error.value = S.isLocked(c) ? 'Denne enheten har ikke lenger en plass i rommet.' : seen ? 'Rommet er avsluttet.' : `Fant ikke rommet ${c}. Sjekk koden.`;
+            const norm = (x) => String(x || '').trim().toLowerCase();
+            const overtatt = role !== 'host' && val && Object.values(val.players || {}).some((raw) => { try { return norm(JSON.parse(raw).name) === norm(name.value); } catch (e) { return false; } });
+            error.value = S.isLocked(c) ? (overtatt ? 'Plassen din ble overtatt av en annen enhet med samme navn.' : 'Denne enheten har ikke lenger en plass i rommet.') : seen ? 'Rommet er avsluttet.' : `Fant ikke rommet ${c}. Sjekk koden.`;
             resolve(false);
             return;
           }
@@ -331,7 +334,7 @@ createApp({
         else if (!await S.roomHost(c)) throw new Error(`Fant ikke rommet ${c}. Sjekk koden.`);
         save(NAME, n);
         const at = me.value && code.value === c ? me.value.at : Date.now();
-        await S.writePlayer(c, { name: n, at });
+        await S.writePlayer(c, { name: n, at }, askOvertake);
         await follow(c, 'player');
       });
     }
@@ -367,7 +370,7 @@ createApp({
       if (n) {
         name.value = n;
         let tries = 0;
-        const retry = async () => { await join(); if (screen.value === 'start' && tries++ < 8) setTimeout(retry, 1500); };
+        const retry = async () => { await join(); if (screen.value === 'start' && !/Avbrutt/.test(error.value || '') && tries++ < 8) setTimeout(retry, 1500); };
         return retry();
       }
     }

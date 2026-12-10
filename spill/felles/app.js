@@ -1,5 +1,6 @@
 // Spillene under /spill/ deler én app og ett rom. TV-en er verten, mobilene er spillerne på plass a–h.
 import * as S from './sync.js';
+import { askOvertake } from './overta.js';
 import { GAMES, TASKS } from './packs.js';
 import * as R from './rank.js';
 import * as F from './forms.js';
@@ -361,7 +362,9 @@ registrer(createApp({
           const has = val && (role === 'host' ? val.host === uid.value : S.seatsIn(c).some((s) => val.players && val.players[s] && val.players[s].uid === uid.value));
           if (!has) {
             leave();
-            error.value = !val && !S.isLocked(c) ? 'Rommet er avsluttet.' : 'Denne enheten har ikke lenger en plass i rommet.';
+            const norm = (x) => String(x || '').trim().toLowerCase();
+            const overtatt = role !== 'host' && val && Object.values(val.players || {}).some((p) => p && norm(p.name) === norm(name.value) && p.uid !== uid.value);
+            error.value = !val && !S.isLocked(c) ? 'Rommet er avsluttet.' : overtatt ? 'Plassen din ble overtatt av en annen enhet med samme navn.' : 'Denne enheten har ikke lenger en plass i rommet.';
             resolve(false);
             return;
           }
@@ -399,7 +402,7 @@ registrer(createApp({
       if (!n) { error.value = 'Skriv navnet ditt.'; return; }
       return busy('Kobler til', async () => {
         uid.value = await S.connect();
-        await S.takeSeat(c, n, params.get('plass'));
+        await S.takeSeat(c, n, params.get('plass'), askOvertake);
         save(NAME, n);
         await follow(c, 'player');
       });
@@ -932,11 +935,18 @@ registrer(createApp({
     const onHost = (get, fn) => watch(() => (screen.value === 'host' ? get() : null), (now2, before) => { if (now2 !== null && before !== null && before !== undefined) fn(now2, before); });
     const more = (get, name) => onHost(get, (a, b) => { if (a > b) sfx(name); });
     watch(() => st.value.muted, (v) => setMuted(v), { immediate: true });
-    // Poengene i rommet samles på forsiden: verten skriver summen per navn.
-    onHost(() => JSON.stringify(players.value.map((x) => [x.name, Object.values(st.value.points).reduce((t, p) => t + (p[x.seat] || 0), 0)])), (now2) => {
-      const tabell = Object.fromEntries(JSON.parse(now2).filter(([n, p]) => n && p > 0));
-      if (Object.keys(tabell).length && code.value) S.writePoints(code.value, tabell).catch(() => {});
-    });
+    // Poengene i rommet samles på forsiden. Verten skriver en tabell per spill (navn -> poeng).
+    const skrevet = {};
+    watch(() => (screen.value === 'host' && code.value ? JSON.stringify([players.value.map((x) => [x.seat, x.name]), st.value.points]) : ''), (v) => {
+      if (!v) return;
+      Object.entries(st.value.points).forEach(([g, per]) => {
+        if (!/^[a-z]{2,20}$/.test(g)) return;
+        const tabell = {};
+        players.value.forEach((x) => { if ((per[x.seat] || 0) > 0 && x.name) tabell[x.name] = per[x.seat]; });
+        const k = code.value + g + JSON.stringify(tabell);
+        if (Object.keys(tabell).length && skrevet[code.value + g] !== k) { skrevet[code.value + g] = k; S.writePoints(code.value, g, tabell).catch(() => {}); }
+      });
+    }, { immediate: true });
     more(() => players.value.length, 'join');
     more(() => readyCount.value, 'ready');
     more(() => voteCount.value, 'vote');

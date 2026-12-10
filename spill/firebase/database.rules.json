@@ -103,6 +103,9 @@
               "name": {
                 ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20"
               },
+              "at": {
+                ".validate": "newData.isNumber()"
+              },
               "$other": {
                 ".validate": false
               }
