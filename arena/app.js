@@ -5,7 +5,7 @@ import { esc } from './kjerne.js';
 
 const params = new URLSearchParams(location.search);
 let sync = null;
-try { sync = await import(params.has('mem') ? './sync-mem.js?v=13' : './sync.js?v=13'); } catch (e) { sync = null; }
+try { sync = await import(params.has('mem') ? './sync-mem.js?v=14' : './sync.js?v=14'); } catch (e) { sync = null; }
 
 const vert = document.getElementById('arenaApp');
 const strip = document.getElementById('arenaStrip');
@@ -64,7 +64,7 @@ async function lagRom(onsket) {
     S = ny;
     try { kode = await sync.createRoom(S, onsket); } catch (e) { S = null; kode = null; throw e; }
     if (onsket && sync.roomState) { try { const gammel = JSON.parse(await sync.roomState(kode)); if (gammel && gammel.sete) { S = gammel; S.apne = null; } } catch (e) { /* nytt rom */ } }
-    rolle = 'tv'; vis = true; panel = false;
+    rolle = 'tv'; vis = false; panel = true; sisteFase = null;
     stopp = sync.watch(kode, påRom);
     husk();
   });
@@ -77,7 +77,7 @@ async function bliMed(c, n) {
     await kobl();
     const h = await sync.roomHost(c);
     if (!h) throw new Error(`Fant ikke rommet ${c}.`);
-    kode = c; rolle = h === uid ? 'tv' : 'spiller'; vis = true; panel = false;
+    kode = c; rolle = h === uid ? 'tv' : 'spiller'; vis = false; panel = true; sisteFase = null;
     if (rolle === 'spiller') await sync.writePlayer(c, { navn: navn || 'Spiller' });
     stopp = sync.watch(c, påRom);
     husk();
@@ -100,9 +100,13 @@ function apneAlle(href) {
   }
   else sendKmd({ kmd: 'apne', href });
 }
+let sisteFase = null;
 function påRom(val) {
   if (!val) { if (kode) nullstill('Rommet ble lukket.'); return; }
   try { S = JSON.parse(val.state); } catch (e) { return; }
+  // Starter noen et Hunger Games-spill, åpnes det på alle enheter i rommet.
+  if (sisteFase === 'hub' && S.fase && S.fase !== 'hub') vis = true;
+  sisteFase = S.fase;
   if (S.apne && Date.now() - S.apne.t < 20000 && MAL.includes(S.apne.href)) gaTil(S.apne.href, S.apne.t);
   if (rolle === 'tv') { behandleSpillere(val.players || {}); behandleTrekk(val.moves || {}); }
   else if (!minSete() && S.sete.a && S.sete.b) { nullstill('Rommet er fullt.'); return; }
@@ -267,7 +271,7 @@ function stripHtml() {
 }
 function kortKlikk(id) {
   if (!S) { feil = 'Koble til et rom først.'; panel = true; tegn(); const k = document.getElementById('arenaKode'); if (k) k.focus(); return; }
-  if (!(S.sete.a && S.sete.b)) { vis = true; tegn(); return; }
+  if (!(S.sete.a && S.sete.b)) { feil = 'Venter på to mobiler i rommet før et Hunger Games-spill kan starte.'; panel = true; tegn(); return; }
   if (rolle === 'tv') startSpill(id); else sendKmd({ kmd: 'start', id, mentor: valgMentor });
   vis = true; tegn();
 }
@@ -353,7 +357,7 @@ document.querySelectorAll('[data-spill]').forEach((a) => a.addEventListener('cli
       await kobl();
       const h = await sync.roomHost(lagret.kode);
       if (!h) { glem(); return; }
-      kode = lagret.kode; rolle = h === uid ? 'tv' : 'spiller'; vis = true;
+      kode = lagret.kode; rolle = h === uid ? 'tv' : 'spiller'; vis = false; sisteFase = null;
       if (rolle === 'spiller') await sync.writePlayer(kode, { navn: navn || 'Spiller' });
       stopp = sync.watch(kode, påRom);
     });
