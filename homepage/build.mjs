@@ -45,11 +45,19 @@ const card = (p) =>
     `\t\t\t\t\t</a>`,
   ].join('\n');
 
+const CHIP = { spill: '#3d6bff', potter: '#d9a45a', jetlag: '#d9530b', pokemon: '#ffcb3d', arena: '#ff7a1a' };
+const visible = THEMES.filter(([id]) => shown.some((p) => p.theme === id));
+const chips = [
+  `\t\t\t<nav class="chips" aria-label="Hopp til">`,
+  ...visible.map(([id, name]) => `\t\t\t\t<a href="#${id}" style="--c: ${CHIP[id]}">${esc(name)}</a>`),
+  `\t\t\t</nav>`,
+].join('\n');
+
 const cards = THEMES.map(([id, name, line]) => [id, name, line, shown.filter((p) => p.theme === id)])
   .filter(([, , , list]) => list.length)
   .map(([id, name, line, list]) =>
     [
-      `\t\t\t<section class="world ${id}" aria-labelledby="w-${id}">`,
+      `\t\t\t<section class="world ${id}" id="${id}" aria-labelledby="w-${id}">`,
       `\t\t\t\t<div class="head"><h2 id="w-${id}">${esc(name)}</h2><p>${esc(line)}</p></div>`,
       `\t\t\t\t<div class="cards">`,
       list.map(card).join('\n'),
@@ -58,6 +66,7 @@ const cards = THEMES.map(([id, name, line]) => [id, name, line, shown.filter((p)
     ].join('\n'),
   )
   .join('\n\n');
+const allCards = chips + '\n\n' + cards;
 
 // The countdown card fills in its title and date from countdown/config.json.
 const countdownScript = shown.some((p) => p.countdown)
@@ -82,7 +91,7 @@ const replace = (text, name, body) => {
   if (!re.test(text)) throw new Error(`index.html is missing the ${name} markers`);
   return text.replace(re, block(name, body));
 };
-let next = replace(html, 'pages', `\n${cards}\n\t\t\t`);
+let next = replace(html, 'pages', `\n${allCards}\n\t\t\t`);
 next = replace(next, 'scripts', `${countdownScript}\n\t\t`);
 
 if (process.argv.includes('--check')) {
