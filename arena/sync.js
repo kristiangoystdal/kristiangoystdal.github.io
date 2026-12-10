@@ -138,3 +138,12 @@ export async function migrate1210() {
     return flyttet;
   });
 }
+
+/** Poengene i rommet: hvert spill skriver sin egen del (navn -> poeng som JSON), og forsiden summerer. */
+const poengRef = (code, ...p) => ref(db, ['rom', code, 'poeng', ...p].join('/'));
+export const writePoints = (code, spill, tabell) => guarded(code, () => withTimeout(set(poengRef(code, spill), JSON.stringify(tabell))));
+export const watchPoints = (code, cb) => onValue(poengRef(code), (snap) => {
+  const ut = {};
+  Object.entries(snap.val() || {}).forEach(([k, v]) => { try { ut[k] = JSON.parse(v); } catch (e) {} });
+  cb(ut);
+}, () => cb({}));

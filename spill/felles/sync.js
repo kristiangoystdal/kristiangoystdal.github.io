@@ -154,6 +154,8 @@ export const freeHost = (code) => withTimeout(set(room(code, 'host'), ''));
 export const deleteRoom = async (code) => { if (isLocked(code)) return; await withTimeout(remove(room(code))); };
 
 /* ---------- Brukte oppgaver, 👍/👎, egen modus og pakker ---------- */
+/** Poengtabellen til dette spillet i rommet (navn -> poeng). Forsiden summerer alle spillene. */
+export const writePoints = (code, tabell) => guarded(code, () => withTimeout(set(ref(db, `rom/${code}/poeng/spillkveld`), JSON.stringify(tabell))));
 export const writeUsed = (code, spill, list) => withTimeout(set(room(code, 'brukt', spill), JSON.stringify(list)));
 export const writeBlocked = (code, spill, list) => withTimeout(set(room(code, 'sperret', spill), JSON.stringify(list)));
 export const clearUsed = (code) => withTimeout(remove(room(code, 'brukt')));

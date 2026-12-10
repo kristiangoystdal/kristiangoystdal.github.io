@@ -5,7 +5,7 @@ import { esc } from './kjerne.js';
 
 const params = new URLSearchParams(location.search);
 let sync = null;
-try { sync = await import(params.has('mem') ? './sync-mem.js?v=16' : './sync.js?v=16'); } catch (e) { sync = null; }
+try { sync = await import(params.has('mem') ? './sync-mem.js?v=17' : './sync.js?v=17'); } catch (e) { sync = null; }
 
 const vert = document.getElementById('arenaApp');
 const strip = document.getElementById('arenaStrip');
@@ -50,6 +50,8 @@ const glem = () => { try { localStorage.removeItem('arena-rom'); } catch (e) {} 
 
 function nullstill(melding) {
   if (stopp) { try { stopp(); } catch (e) {} }
+  if (poengStopp) { try { poengStopp(); } catch (e) {} poengStopp = null; }
+  poeng = {};
   stopp = null; S = null; kode = null; rolle = null; sendt = -1; vis = false;
   glem();
   feil = melding || '';
@@ -67,7 +69,7 @@ async function lagRom(onsket) {
     if (kode === '1210' && sync.migrate1210) { try { await sync.migrate1210(); } catch (e) { /* ingen gammel data, eller ikke tilgang */ } }
     rolle = 'tv'; vis = false; panel = true; sisteFase = null;
     stopp = sync.watch(kode, påRom);
-    fulgNett();
+    fulgNett(); fulgPoeng();
     husk();
   });
 }
@@ -82,7 +84,7 @@ async function bliMed(c, n) {
     kode = c; rolle = h === uid ? 'tv' : 'spiller'; vis = false; panel = true; sisteFase = null;
     if (rolle === 'spiller') await sync.writePlayer(c, { navn: navn || 'Spiller' });
     stopp = sync.watch(c, påRom);
-    fulgNett();
+    fulgNett(); fulgPoeng();
     husk();
   });
 }
@@ -185,9 +187,37 @@ function avgjør(got) {
   S.logg = [{ t: S.tick, l: r.hendelser }].concat(S.logg || []).filter((x) => x.l.length).slice(0, 2);
   S.tick++; S.klar = [];
   const slutt = sp.ferdig(S.g);
-  if (slutt) { S.fase = 'slutt'; S.slutt = slutt; }
+  if (slutt) { S.fase = 'slutt'; S.slutt = slutt; giPoeng(slutt); }
   publiser();
   sync.clearMoves(kode).catch(() => {});
+}
+/** Poeng når et spill er over: seier 3, uavgjort 1 hver, felles seier 2 hver. */
+function giPoeng(r) {
+  const p = { a: 0, b: 0 };
+  if (r.vinner === 'a' || r.vinner === 'b') p[r.vinner] = 3;
+  else if (r.vinner === 'uavgjort') { p.a = 1; p.b = 1; } else if (r.vinner === 'begge') { p.a = 2; p.b = 2; }
+  S.poeng = S.poeng || {};
+  ['a', 'b'].forEach((k) => { if (p[k] && S.sete[k]) S.poeng[S.sete[k].navn] = (S.poeng[S.sete[k].navn] || 0) + p[k]; });
+  r.poeng = p.a || p.b ? ['a', 'b'].filter((k) => p[k] && S.sete[k]).map((k) => `${S.sete[k].navn} +${p[k]}`).join(', ') : 'Ingen poeng denne gangen.';
+  if (sync.writePoints) sync.writePoints(kode, 'arena', S.poeng).catch(() => {});
+}
+// Poengtavlen for hele rommet: summen av alle spillene (Hunger Games, Spillkveld og flere).
+let poeng = {}, poengStopp = null;
+const NAVN_SPILL = { arena: 'Hunger Games', spillkveld: 'Spillkveld', jetlag: 'Jetlag' };
+function poengRader() {
+  const t = {};
+  Object.entries(poeng).forEach(([sp, tab]) => Object.entries(tab || {}).forEach(([n, p]) => { (t[n] = t[n] || { sum: 0, del: {} }); t[n].sum += p; t[n].del[sp] = p; }));
+  return Object.entries(t).sort((x, y) => y[1].sum - x[1].sum);
+}
+function poengHtml() {
+  const rader = poengRader();
+  if (!rader.length) return '';
+  return `<h3>Poengtavle</h3><ol>${rader.map(([n, o]) => `<li><b>${o.sum}</b> <span>${esc(n)}</span> <small>${Object.entries(o.del).map(([sp, p]) => `${esc(NAVN_SPILL[sp] || sp)} ${p}`).join(' · ')}</small></li>`).join('')}</ol>`;
+}
+function fulgPoeng() {
+  if (poengStopp) { poengStopp(); poengStopp = null; }
+  poeng = {};
+  if (kode && sync && sync.watchPoints) poengStopp = sync.watchPoints(kode, (p) => { poeng = p; sistStrip = ''; tegn(); });
 }
 function startSpill(id) {
   if (!S.sete.a || !S.sete.b) return;
@@ -245,7 +275,7 @@ function tvVisning() {
   if (S.fase === 'slutt') {
     const r = S.slutt;
     const tittel = r.vinner === 'uavgjort' ? 'Uavgjort' : r.vinner === 'begge' ? 'Dere overlevde sammen' : r.vinner === 'ingen' ? 'Dere tapte' : `${navnPå(r.vinner)} vant`;
-    return `<div class="inn tv">${topp(sp.info.navn)}<main class="spillside"><section class="panel midt resultat"><h2>${esc(r.tittel || tittel)}</h2>${r.tittel ? `<p class="liten">${esc(tittel)}</p>` : ''}<p>${esc(r.tekst)}</p></section>
+    return `<div class="inn tv">${topp(sp.info.navn)}<main class="spillside"><section class="panel midt resultat"><h2>${esc(r.tittel || tittel)}</h2>${r.tittel ? `<p class="liten">${esc(tittel)}</p>` : ''}<p>${esc(r.tekst)}</p>${r.poeng ? `<p class="liten">Poeng: ${esc(r.poeng)}</p>` : ''}</section>
       <div class="tvspill"><section class="brettboks">${sp.brett(S.g, 'tv')}</section><aside class="tvside">${loggHtml()}</aside></div>
       <footer class="bunn"><button class="knapp stor" data-h="igjen">Spill igjen</button><button class="knapp lys" data-h="meny">Hovedmeny</button><p class="tvbunn">Det går også an å velge på mobilen.</p></footer></main></div>`;
   }
@@ -271,7 +301,7 @@ function mobilVisning() {
   if (S.fase === 'slutt') {
     const r = S.slutt;
     const tittel = r.vinner === 'uavgjort' ? 'Uavgjort' : r.vinner === 'begge' ? 'Dere overlevde sammen' : r.vinner === 'ingen' ? 'Dere tapte' : r.vinner === me ? 'Du vant' : `${navnPå(r.vinner)} vant`;
-    return `<div class="inn">${topp(sp.info.navn, rom)}<main class="spillside"><section class="panel midt resultat"><h2>${esc(r.tittel || tittel)}</h2>${r.tittel ? `<p class="liten">${esc(tittel)}</p>` : ''}<p>${esc(r.tekst)}</p></section>${loggHtml()}
+    return `<div class="inn">${topp(sp.info.navn, rom)}<main class="spillside"><section class="panel midt resultat"><h2>${esc(r.tittel || tittel)}</h2>${r.tittel ? `<p class="liten">${esc(tittel)}</p>` : ''}<p>${esc(r.tekst)}</p>${r.poeng ? `<p class="liten">Poeng: ${esc(r.poeng)}</p>` : ''}</section>${loggHtml()}
       <footer class="bunn"><button class="knapp stor" data-h="igjen">Spill igjen</button><button class="knapp lys" data-h="meny">Hovedmeny</button></footer></main></div>`;
   }
   const forv = sp.hvem(S.g);
@@ -309,6 +339,8 @@ function kortKlikk(id) {
 function tegn() {
   const sh = strip ? stripHtml() : '';
   if (strip && sh !== sistStrip) { sistStrip = sh; strip.innerHTML = sh; }
+  const tavle = document.getElementById('poengtavle');
+  if (tavle) { const ph = S ? poengHtml() : ''; tavle.hidden = !ph; if (tavle.dataset.h !== ph) { tavle.dataset.h = ph; tavle.innerHTML = ph; } }
   document.querySelectorAll('.arena .cards').forEach((c) => c.classList.toggle('arena-av', !S));
   if (strip) strip.hidden = !panel;
   if (knapp) { knapp.classList.toggle('tilkoblet', !!S); knapp.setAttribute('aria-expanded', String(panel)); document.getElementById('romTekst').textContent = S ? (frakoblet ? `Rom ${kode} · frakoblet` : `Rom ${kode}`) : 'Koble til'; knapp.classList.toggle('frakoblet', !!S && frakoblet); }
@@ -391,7 +423,7 @@ document.querySelectorAll('[data-spill]').forEach((a) => a.addEventListener('cli
       kode = lagret.kode; rolle = h === uid ? 'tv' : 'spiller'; vis = false; sisteFase = null;
       if (rolle === 'spiller') await sync.writePlayer(kode, { navn: navn || 'Spiller' });
       stopp = sync.watch(kode, påRom);
-      fulgNett();
+      fulgNett(); fulgPoeng();
     });
     if (!kode) feil = '';
   }

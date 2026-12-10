@@ -290,7 +290,7 @@ registrer(createApp({
       return { n, pct: n ? Math.round(sum / n) : null };
     });
     const likeness = computed(() => GAMES.filter((g) => ((g.motor && g.motor !== 'tegn') || g.hjerne || g.midt) && st.value.stats[g.id]).map((g) => ({ id: g.id, navn: g.navn, hva: g.hjerne ? 'klart' : g.motor === 'kjenner' || g.midt ? 'treff' : 'likhet', pct: Math.round(st.value.stats[g.id].sum / st.value.stats[g.id].n) })));
-    const hasPoints = computed(() => !!st.value.stats.forsvarer || !!st.value.stats.enig || !!st.value.stats.kjenner);
+    const hasPoints = computed(() => Object.keys(st.value.points).length > 0);
     const pointSum = (seat) => Object.values(st.value.points).reduce((t, p) => t + (p[seat] || 0), 0);
     const home = computed(() => menu.value.find((g) => g.id === st.value.home) || null);
     /** Stillingen i spillet dere er inne i, i én setning. */
@@ -503,6 +503,8 @@ registrer(createApp({
       for (const x of ids.value) next[x] = (next[x] || 0) + (gained[x] || 0);
       return { ...s.points, [s.game]: next };
     }
+    /** Poeng til alle som er med, like mye til hver (samarbeid). */
+    const allePoeng = (s, n) => (n > 0 ? addPointsTo(s, Object.fromEntries(ids.value.map((x) => [x, n]))) : s.points);
     function reveal() {
       if (st.value.phase !== 'ask' || !allIn.value) return;
       const s = st.value, a = { ...answers.value };
@@ -511,7 +513,7 @@ registrer(createApp({
       const won = s.duel ? all.filter((x) => x === '0').length > all.length / 2 : undefined;
       const old = s.stats[s.game] || { n: 0, agree: 0 };
       const stats = { ...s.stats, [s.game]: { n: old.n + 1, agree: old.agree + (agree ? 1 : 0) } };
-      const points = won ? addPointsTo(s, { [s.duel.seat]: 1 }) : s.points;
+      const points = won ? addPointsTo(s, { [s.duel.seat]: 1 }) : s.duel ? s.points : allePoeng(s, agree ? 2 : 1);
       setState({ phase: 'reveal', av: avNaa(), result: won === undefined ? { answers: a, agree } : { answers: a, agree, won }, stats, points });
     }
     const toMenu = () => {
@@ -527,7 +529,7 @@ registrer(createApp({
     function midtNeste() {
       if (!midtAllIn.value) return;
       const s = st.value, m = M.neste(midt.value, Object.fromEntries(midtSvarer.value.map((x) => [x, midtSvar(x)]))), old = s.stats[s.game] || { n: 0, sum: 0 };
-      return setState(m.steg === 'ferdig' ? { midt: m, phase: 'midtferdig', stats: { ...s.stats, [s.game]: { n: old.n + 1, sum: old.sum + M.fasit(m).pct } } } : { midt: m });
+      return setState(m.steg === 'ferdig' ? { midt: m, phase: 'midtferdig', points: allePoeng(s, Math.max(1, Math.round(M.fasit(m).pct / 25))), stats: { ...s.stats, [s.game]: { n: old.n + 1, sum: old.sum + M.fasit(m).pct } } } : { midt: m });
     }
     /** Alle har svart på dette forsøket i Samme hjerne. */
     function hjerneNeste() {
@@ -538,13 +540,13 @@ registrer(createApp({
       const s = st.value, old = s.stats[s.game] || { n: 0, sum: 0 };
       // Var runden alt talt som ikke klart, rettes tellingen.
       const n = s.phase === 'hjerneferdig' ? 0 : 1;
-      return setState(h.ferdig ? { hjerne: h, phase: 'hjerneferdig', stats: { ...s.stats, [s.game]: { n: old.n + n, sum: old.sum + (h.klart ? 100 : 0) } } } : { hjerne: h });
+      return setState(h.ferdig ? { hjerne: h, phase: 'hjerneferdig', points: n ? allePoeng(s, h.klart ? 3 : 1) : s.points, stats: { ...s.stats, [s.game]: { n: old.n + n, sum: old.sum + (h.klart ? 100 : 0) } } } : { hjerne: h });
     }
     function showForm(slutt) {
       if (motor.value === 'tegn') {
         if (!formAllIn.value && slutt !== true) return;
         const s = st.value, n = (s.stats[s.game] || { n: 0 }).n + 1;
-        return setState({ phase: 'formreveal', result: { answers: {}, sim: 100 }, stats: { ...s.stats, [s.game]: { n } } });
+        return setState({ phase: 'formreveal', result: { answers: {}, sim: 100 }, points: allePoeng(s, 2), stats: { ...s.stats, [s.game]: { n } } });
       }
       if (!formAllIn.value) return;
       const s = st.value, ans = Object.fromEntries(ids.value.map((x) => [x, formAnswer(x)]));
@@ -557,7 +559,7 @@ registrer(createApp({
       setState({
         phase: 'formreveal', av: avNaa(), result: { answers: ans, sim, gained },
         stats: { ...s.stats, [s.game]: { n: old.n + 1, sum: old.sum + sim } },
-        points: gained ? addPointsTo(s, gained) : s.points
+        points: gained ? addPointsTo(s, gained) : allePoeng(s, Math.max(1, Math.round(sim / 25)))
       });
     }
     /** Alle har rangert, byttet eller rangert på nytt: regn ut og vis listene. */
@@ -586,7 +588,7 @@ registrer(createApp({
       }
       if (k.step === 'swap' || k.step === 'again') k.done = [...k.done, k.step];
       k.sims = [...k.sims, simNow];
-      setState({ phase: 'lists', rank: k, stats });
+      setState({ phase: 'lists', rank: k, stats, points: first ? allePoeng(s, Math.max(1, Math.round(simNow / 25))) : s.points });
     }
     /** Ett bytte eller Ny sjanse: mobilene svarer på nytt, i en ny runde. */
     async function twist(step) {
@@ -854,6 +856,11 @@ registrer(createApp({
     const onHost = (get, fn) => watch(() => (screen.value === 'host' ? get() : null), (now2, before) => { if (now2 !== null && before !== null && before !== undefined) fn(now2, before); });
     const more = (get, name) => onHost(get, (a, b) => { if (a > b) sfx(name); });
     watch(() => st.value.muted, (v) => setMuted(v), { immediate: true });
+    // Poengene i rommet samles på forsiden: verten skriver summen per navn.
+    onHost(() => JSON.stringify(players.value.map((x) => [x.name, Object.values(st.value.points).reduce((t, p) => t + (p[x.seat] || 0), 0)])), (now2) => {
+      const tabell = Object.fromEntries(JSON.parse(now2).filter(([n, p]) => n && p > 0));
+      if (Object.keys(tabell).length && code.value) S.writePoints(code.value, tabell).catch(() => {});
+    });
     more(() => players.value.length, 'join');
     more(() => readyCount.value, 'ready');
     more(() => voteCount.value, 'vote');
@@ -912,7 +919,7 @@ registrer(createApp({
       const high = t.free && t.high, old0 = st.value.turn;
       t = { ...t, until: !high ? null : old0 && old0.until && old0.high && old0.turn === t.turn && old0.high.amount === high.amount ? old0.until : Date.now() + SOLD_SECONDS * 1000 };
       const s = st.value, old = s.stats[s.game] || { n: 0 };
-      return setState(done ? { turn: t, phase: 'turndone', stats: { ...s.stats, [s.game]: { n: old.n + 1 } } } : { turn: t });
+      return setState(done ? { turn: t, phase: 'turndone', points: allePoeng(s, 2), stats: { ...s.stats, [s.game]: { n: old.n + 1 } } } : { turn: t });
     }
     function stepTurn() {
       if (screen.value !== 'host' || !['auction'].includes(st.value.phase) || !turn.value) return;

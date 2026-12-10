@@ -298,6 +298,54 @@
 				gap: clamp(14px, 2vw, 22px);
 				padding-bottom: 28px;
 			}
+			.gruppe {
+				grid-column: span 12;
+				margin-top: 10px;
+			}
+			.gruppe h2 {
+				font-size: 0.95rem;
+				letter-spacing: 0.14em;
+				text-transform: uppercase;
+				color: #aebfff;
+			}
+			.gruppe p {
+				margin-top: 0.3rem;
+				opacity: 0.75;
+			}
+			.poengtavle {
+				grid-column: span 12;
+				border-radius: 22px;
+				padding: 18px 24px 22px;
+				background: #1f2230;
+				box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06);
+			}
+			.poengtavle[hidden] {
+				display: none;
+			}
+			.poengtavle h3 {
+				font-size: 1.1rem;
+				margin-bottom: 10px;
+			}
+			.poengtavle ol {
+				list-style: none;
+				padding: 0;
+				display: grid;
+				gap: 8px;
+			}
+			.poengtavle li {
+				display: flex;
+				align-items: baseline;
+				gap: 12px;
+				flex-wrap: wrap;
+			}
+			.poengtavle li b {
+				font-size: 1.5rem;
+				min-width: 2ch;
+				color: #7c9cff;
+			}
+			.poengtavle li small {
+				opacity: 0.65;
+			}
 			.world {
 				position: relative;
 				isolation: isolate;
@@ -527,6 +575,8 @@
 				<a href="#arena" style="--c: #ff7a1a">Hunger Games</a>
 			</nav>
 
+			<header class="gruppe" id="g-tv"><h2>Spill med TV og mobil</h2><p>Én romkode gjelder alle spillene her. Poengene teller sammen.</p></header>
+			<section class="poengtavle" id="poengtavle" aria-label="Poengtavle" hidden></section>
 			<section class="world spill" id="spill" aria-labelledby="w-spill">
 				<div class="head"><h2 id="w-spill">Spillkveld</h2><p>For TV-en og mobilene.</p></div>
 				<div class="cards">
@@ -550,28 +600,6 @@
 						<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><path d="M14 36c5-1 9-12 13-20s9-10 12-9c-2 4-1 9 1 14s5 11 10 15z" class="hi"/><path d="M8 38c8 3 40 3 48 0"/><rect x="25" y="44" width="14" height="14" rx="1"/><rect x="11" y="49" width="14" height="9" rx="1"/><rect x="39" y="52" width="14" height="6" rx="1"/><path d="M32 48v5"/></svg>
 						<span class="card-title">Rangeringshatten</span>
 						<span class="card-desc">Rangér i hemmelighet på hver deres mobil, og sammenlign listene på TV-en.</span>
-					</a>
-				</div>
-			</section>
-
-			<section class="world jetlag" id="jetlag" aria-labelledby="w-jetlag">
-				<div class="head"><h2 id="w-jetlag">Jetlag</h2><p>Ute i byen.</p></div>
-				<div class="cards">
-					<a class="card" href="jetlag/hide-and-seek/">
-						<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><path d="M8 50c8 0 10-12 18-12s9 10 17 10 8-22 13-30" class="dash"/><circle cx="8" cy="50" r="4"/><circle cx="26" cy="38" r="4"/><circle cx="43" cy="48" r="4"/><path d="M38 15c3-5 8-7 12-7s9 2 12 7c-3 5-8 7-12 7s-9-2-12-7z" class="hi"/><circle cx="50" cy="15" r="3" class="dot"/></svg>
-						<span class="card-title">Hide and Seek Norge</span>
-						<span class="card-desc">Spørsmålstracker for Jetlag Hide and Seek i Oslo, Bergen, Stavanger og Trondheim: kart, spørsmålslogg og mulige stasjoner.</span>
-					</a>
-				</div>
-			</section>
-
-			<section class="world pokemon" id="pokemon" aria-labelledby="w-pokemon">
-				<div class="head"><h2 id="w-pokemon">Pokémon</h2><p>Permen og tallene.</p></div>
-				<div class="cards">
-					<a class="card" href="pokemon/pokeregnskap/">
-						<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><rect x="10" y="8" width="44" height="50" rx="5"/><path d="M18 8v50"/><circle cx="14" cy="18" r="1.6" class="dot"/><circle cx="14" cy="33" r="1.6" class="dot"/><circle cx="14" cy="48" r="1.6" class="dot"/><rect x="24" y="15" width="11" height="15" rx="2"/><rect x="39" y="15" width="11" height="15" rx="2" class="hi"/><rect x="24" y="35" width="11" height="15" rx="2"/><rect x="39" y="35" width="11" height="15" rx="2"/><path d="M44.5 19.5l1.3 2.7 3 .4-2.2 2 .5 2.9-2.6-1.4-2.6 1.4.5-2.9-2.2-2 3-.4z" class="spark"/></svg>
-						<span class="card-title">Pokéregnskap</span>
-						<span class="card-desc">Spor Pokémon-kortsamlingen din og hvor mye du har tjent på salg, importert fra en Collectr-eksport.</span>
 					</a>
 				</div>
 			</section>
@@ -611,6 +639,29 @@
 					</a>
 				</div>
 			</section>
+
+			<header class="gruppe" id="g-annet"><h2>Andre</h2><p>Ute i byen og på kortene.</p></header>
+			<section class="world jetlag" id="jetlag" aria-labelledby="w-jetlag">
+				<div class="head"><h2 id="w-jetlag">Jetlag</h2><p>Ute i byen.</p></div>
+				<div class="cards">
+					<a class="card" href="jetlag/hide-and-seek/">
+						<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><path d="M8 50c8 0 10-12 18-12s9 10 17 10 8-22 13-30" class="dash"/><circle cx="8" cy="50" r="4"/><circle cx="26" cy="38" r="4"/><circle cx="43" cy="48" r="4"/><path d="M38 15c3-5 8-7 12-7s9 2 12 7c-3 5-8 7-12 7s-9-2-12-7z" class="hi"/><circle cx="50" cy="15" r="3" class="dot"/></svg>
+						<span class="card-title">Hide and Seek Norge</span>
+						<span class="card-desc">Spørsmålstracker for Jetlag Hide and Seek i Oslo, Bergen, Stavanger og Trondheim: kart, spørsmålslogg og mulige stasjoner.</span>
+					</a>
+				</div>
+			</section>
+
+			<section class="world pokemon" id="pokemon" aria-labelledby="w-pokemon">
+				<div class="head"><h2 id="w-pokemon">Pokémon</h2><p>Permen og tallene.</p></div>
+				<div class="cards">
+					<a class="card" href="pokemon/pokeregnskap/">
+						<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><rect x="10" y="8" width="44" height="50" rx="5"/><path d="M18 8v50"/><circle cx="14" cy="18" r="1.6" class="dot"/><circle cx="14" cy="33" r="1.6" class="dot"/><circle cx="14" cy="48" r="1.6" class="dot"/><rect x="24" y="15" width="11" height="15" rx="2"/><rect x="39" y="15" width="11" height="15" rx="2" class="hi"/><rect x="24" y="35" width="11" height="15" rx="2"/><rect x="39" y="35" width="11" height="15" rx="2"/><path d="M44.5 19.5l1.3 2.7 3 .4-2.2 2 .5 2.9-2.6-1.4-2.6 1.4.5-2.9-2.2-2 3-.4z" class="spark"/></svg>
+						<span class="card-title">Pokéregnskap</span>
+						<span class="card-desc">Spor Pokémon-kortsamlingen din og hvor mye du har tjent på salg, importert fra en Collectr-eksport.</span>
+					</a>
+				</div>
+			</section>
 			<!-- pages:end -->
 		</main>
 
@@ -626,6 +677,6 @@
 		<div class="arena-rom" id="arenaStrip" role="dialog" aria-label="Rom: koble til TV eller mobil" hidden></div>
 		<div id="arenaApp"></div>
 		<script src="arena/firebase-config.js"></script>
-		<script type="module" src="arena/app.js?v=16"></script>
+		<script type="module" src="arena/app.js?v=17"></script>
 	</body>
 </html>
