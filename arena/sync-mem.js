@@ -34,3 +34,4 @@ export const deleteRoom = async (c) => { lagre(c, null); varsle(c); };
 export const isLocked = () => false;
 export const lockCode = async () => {};
 export const roomState = async (c) => (lesRom(c) ? lesRom(c).state : null);
+export const watchConnection = () => () => {};

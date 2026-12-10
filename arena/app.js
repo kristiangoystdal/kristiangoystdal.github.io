@@ -5,7 +5,7 @@ import { esc } from './kjerne.js';
 
 const params = new URLSearchParams(location.search);
 let sync = null;
-try { sync = await import(params.has('mem') ? './sync-mem.js?v=14' : './sync.js?v=14'); } catch (e) { sync = null; }
+try { sync = await import(params.has('mem') ? './sync-mem.js?v=15' : './sync.js?v=15'); } catch (e) { sync = null; }
 
 const vert = document.getElementById('arenaApp');
 const strip = document.getElementById('arenaStrip');
@@ -66,6 +66,7 @@ async function lagRom(onsket) {
     if (onsket && sync.roomState) { try { const gammel = JSON.parse(await sync.roomState(kode)); if (gammel && gammel.sete) { S = gammel; S.apne = null; } } catch (e) { /* nytt rom */ } }
     rolle = 'tv'; vis = false; panel = true; sisteFase = null;
     stopp = sync.watch(kode, påRom);
+    fulgNett();
     husk();
   });
 }
@@ -80,6 +81,7 @@ async function bliMed(c, n) {
     kode = c; rolle = h === uid ? 'tv' : 'spiller'; vis = false; panel = true; sisteFase = null;
     if (rolle === 'spiller') await sync.writePlayer(c, { navn: navn || 'Spiller' });
     stopp = sync.watch(c, påRom);
+    fulgNett();
     husk();
   });
 }
@@ -88,7 +90,7 @@ function gaTil(href, t) {
   const sist = (() => { try { return Number(sessionStorage.getItem('arena-apnet')) || 0; } catch (e) { return 0; } })();
   if (!kode || !t || t <= sist) return;
   try { sessionStorage.setItem('arena-apnet', String(t)); } catch (e) {}
-  const q = rolle === 'tv' ? `?rom=${kode}&vert=1` : `?rom=${kode}&navn=${encodeURIComponent(navn || 'Spiller')}`;
+  const q = rolle === 'tv' ? `?rom=${kode}&vert=1` : `?rom=${kode}&navn=${encodeURIComponent(navn || 'Spiller')}${minSete() ? '&plass=' + minSete() : ''}`;
   // The Hollow Bell har egen mobilside; mobilene går dit, TV-en til selve spillet.
   location.href = (href === 'spill/hollow-bell/' && rolle !== 'tv' ? href + 'remote.html' : href) + q;
 }
@@ -101,6 +103,25 @@ function apneAlle(href) {
   else sendKmd({ kmd: 'apne', href });
 }
 let sisteFase = null;
+let frakoblet = false;
+function fulgNett() {
+  if (!sync || !sync.watchConnection || nettStopp) return;
+  nettStopp = sync.watchConnection((ok) => { if (frakoblet === !ok) return; frakoblet = !ok; tegn(); });
+}
+let nettStopp = null;
+let qrSvg = '', qrFor = '';
+async function lagQr() {
+  if (!kode || rolle !== 'tv' || qrFor === kode) return;
+  qrFor = kode;
+  try {
+    const m = await import('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/+esm');
+    const q = (m.default || m)(0, 'M');
+    q.addData(`${location.origin}${location.pathname}?rom=${kode}`);
+    q.make();
+    qrSvg = q.createSvgTag({ cellSize: 3, margin: 2, scalable: true });
+    sistStrip = ''; tegn();
+  } catch (e) { qrSvg = ''; }
+}
 function påRom(val) {
   if (!val) { if (kode) nullstill('Rommet ble lukket.'); return; }
   try { S = JSON.parse(val.state); } catch (e) { return; }
@@ -109,7 +130,6 @@ function påRom(val) {
   sisteFase = S.fase;
   if (S.apne && Date.now() - S.apne.t < 20000 && MAL.includes(S.apne.href)) gaTil(S.apne.href, S.apne.t);
   if (rolle === 'tv') { behandleSpillere(val.players || {}); behandleTrekk(val.moves || {}); }
-  else if (!minSete() && S.sete.a && S.sete.b) { nullstill('Rommet er fullt.'); return; }
   tegn();
 }
 function behandleSpillere(players) {
@@ -120,9 +140,14 @@ function behandleSpillere(players) {
     const n = String((p && p.navn) || 'Spiller').slice(0, 20);
     const s = ['a', 'b'].find((k) => S.sete[k] && S.sete[k].uid === u);
     if (s) { if (S.sete[s].navn !== n) { S.sete[s].navn = n; endret = true; } return; }
-    const ledig = ['a', 'b'].find((k) => !S.sete[k]);
+    let ledig = ['a', 'b'].find((k) => !S.sete[k]);
+    // Låst rom: en ny mobil (tom cache) overtar plassen til den gamle med samme navn.
+    if (!ledig && sync.isLocked && sync.isLocked(kode)) ledig = ['a', 'b'].find((k) => String(S.sete[k].navn).trim().toLowerCase() === n.trim().toLowerCase());
     if (ledig) { S.sete[ledig] = { uid: u, navn: n }; endret = true; }
   });
+  // Alle i rommet, også de uten plass i Hunger Games (de blir med når et annet spill åpnes).
+  const folk = Object.values(players).map((raw) => { try { return String(JSON.parse(raw).navn || 'Spiller').slice(0, 20); } catch (e) { return null; } }).filter(Boolean);
+  if (JSON.stringify(folk) !== JSON.stringify(S.folk || [])) { S.folk = folk; endret = true; }
   if (endret) publiser();
 }
 function behandleTrekk(m) {
@@ -235,7 +260,7 @@ function tvVisning() {
 function mobilVisning() {
   const me = minSete();
   const rom = `<span class="runde">${esc(kode)}</span>`;
-  if (!me) return `<div class="inn">${topp('Hunger Games', rom)}<main class="midtskjerm"><div class="snurr" aria-hidden="true"></div><p>Venter på plass i rommet …</p></main></div>`;
+  if (!me) return `<div class="inn">${topp('Hunger Games', rom)}<main class="midtskjerm"><div class="snurr" aria-hidden="true"></div><p>${S.sete.a && S.sete.b ? 'Hunger Games har to plasser, og de er tatt. Du er med i rommet og blir med når et annet spill åpnes.' : 'Venter på plass i rommet …'}</p></main></div>`;
   if (S.fase === 'hub') {
     return `<div class="inn">${topp('Fjernkontroll', rom)}<main class="hjem"><section class="panel">${seter()}<p class="liten">Brettet vises på TV-en eller PC-en. Velg spill her.</p></section>
       <section class="spill">${LISTE.map((sp) => menyKort(sp, true)).join('')}</section>${feil ? `<p class="feil" role="alert">${esc(feil)}</p>` : ''}
@@ -267,7 +292,11 @@ function stripHtml() {
       <p class="rs-info">Eller <button type="button" class="rs-lenke" data-a="lag"${sync ? '' : ' disabled'}>lag rom på denne skjermen</button> (TV eller PC). Skriv en fast kode i feltet først hvis du vil bruke den, eller <button type="button" class="rs-lenke" data-a="las"${sync ? '' : ' disabled'}>lag et låst rom med passord</button>.</p>${feil ? `<p class="rs-feil" role="alert">${esc(feil)}</p>` : ''}`;
   }
   const folk = ['a', 'b'].map((s) => `<span class="rs-p${S.sete[s] ? ' inne' : ''}">${S.sete[s] ? esc(S.sete[s].navn) : 'venter …'}</span>`).join('');
-  return `<div class="rs-tilkoblet"><span class="rs-kode">${esc(kode)}</span><span class="rs-folk">${rolle === 'tv' ? 'Brett' : 'Fjernkontroll'}: ${folk}</span><span class="rs-knapper"><button type="button" data-a="apne">Åpne</button><button type="button" class="rs-lenke" data-a="koble">Koble fra</button></span></div>${feil ? `<p class="rs-feil" role="alert">${esc(feil)}</p>` : ''}`;
+  const ekstra = (S.folk || []).length > 2 ? `<span class="rs-p">+ ${S.folk.length - 2} til</span>` : '';
+  if (rolle === 'tv') lagQr();
+  const qr = rolle === 'tv' && qrSvg ? `<div class="rs-qr" title="Skann med mobilen for å bli med">${qrSvg}</div>` : '';
+  const brudd = frakoblet ? `<p class="rs-feil" role="alert">Mistet kontakten med rommet. Kobler til igjen automatisk. <button type="button" class="rs-lenke" data-a="igjen">Prøv nå</button></p>` : '';
+  return `${brudd}<div class="rs-tilkoblet">${qr}<span class="rs-kode">${esc(kode)}</span><span class="rs-folk">${rolle === 'tv' ? 'Brett' : 'Fjernkontroll'}: ${folk}${ekstra}</span><span class="rs-knapper"><button type="button" data-a="apne">Åpne</button><button type="button" class="rs-lenke" data-a="koble">Koble fra</button></span></div>${feil ? `<p class="rs-feil" role="alert">${esc(feil)}</p>` : ''}`;
 }
 function kortKlikk(id) {
   if (!S) { feil = 'Koble til et rom først.'; panel = true; tegn(); const k = document.getElementById('arenaKode'); if (k) k.focus(); return; }
@@ -281,7 +310,7 @@ function tegn() {
   if (strip && sh !== sistStrip) { sistStrip = sh; strip.innerHTML = sh; }
   document.querySelectorAll('.arena .cards').forEach((c) => c.classList.toggle('arena-av', !S));
   if (strip) strip.hidden = !panel;
-  if (knapp) { knapp.classList.toggle('tilkoblet', !!S); knapp.setAttribute('aria-expanded', String(panel)); document.getElementById('romTekst').textContent = S ? `Rom ${kode}` : 'Koble til'; }
+  if (knapp) { knapp.classList.toggle('tilkoblet', !!S); knapp.setAttribute('aria-expanded', String(panel)); document.getElementById('romTekst').textContent = S ? (frakoblet ? `Rom ${kode} · frakoblet` : `Rom ${kode}`) : 'Koble til'; knapp.classList.toggle('frakoblet', !!S && frakoblet); }
   const aktiv = !!S && vis;
   rot.hidden = !aktiv;
   document.documentElement.style.overflow = aktiv ? 'hidden' : '';
@@ -328,6 +357,7 @@ if (strip) {
     } else if (k.dataset.a === 'lag') { const kk = document.getElementById('arenaKode'); lagRom(kk && sync && sync.validCode(sync.cleanCode(kk.value)) ? sync.cleanCode(kk.value) : undefined); }
     else if (k.dataset.a === 'apne') { vis = true; panel = false; tegn(); }
     else if (k.dataset.a === 'koble') koble();
+    else if (k.dataset.a === 'igjen') { if (kode) { const c = kode; stopp && stopp(); stopp = sync.watch(c, påRom); } }
   });
   strip.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -360,6 +390,7 @@ document.querySelectorAll('[data-spill]').forEach((a) => a.addEventListener('cli
       kode = lagret.kode; rolle = h === uid ? 'tv' : 'spiller'; vis = false; sisteFase = null;
       if (rolle === 'spiller') await sync.writePlayer(kode, { navn: navn || 'Spiller' });
       stopp = sync.watch(kode, påRom);
+      fulgNett();
     });
     if (!kode) feil = '';
   }

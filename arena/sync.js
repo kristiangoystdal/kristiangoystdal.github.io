@@ -114,3 +114,6 @@ export const writePlayer = (code, p) => withTimeout(set(room(code, 'players', ui
 export const writeMove = (code, r, m) => withTimeout(set(room(code, 'moves', uid), JSON.stringify({ r, m })));
 export const clearMoves = (code) => withTimeout(remove(room(code, 'moves')));
 export const deleteRoom = async (code) => { if (isLocked(code)) return; await withTimeout(remove(room(code))); };
+
+/** Gir beskjed når kontakten med databasen går og kommer. */
+export const watchConnection = (cb) => onValue(ref(db, '.info/connected'), (snap) => cb(!!snap.val()));

@@ -111,7 +111,7 @@ export async function openLocked(code, state) {
 }
 
 /** Tar en ledig plass, eller går tilbake til plassen vi hadde. Returnerer plassen. */
-export async function takeSeat(code, name) {
+export async function takeSeat(code, name, pref) {
   const val = await readRoom(code);
   if (val === null) throw new Error(`Fant ikke rommet ${code}. Sjekk koden.`);
   if (val === false) throw new Error(`Fikk ikke tilgang til rommet ${code}.`);
@@ -121,12 +121,13 @@ export async function takeSeat(code, name) {
   if (isLocked(code)) {
     // Låst rom: alle med passord kan ta plassene. En ny mobil (tom cache) overtar plassen med samme navn.
     const norm = (x) => String(x || '').trim().toLowerCase();
-    const target = mine || seats.find((s) => players[s] && norm(players[s].name) === norm(name)) || seats.find((s) => !players[s]);
+    const target = mine || seats.find((s) => players[s] && norm(players[s].name) === norm(name)) || (pref && seats.includes(pref) && !players[pref] ? pref : null) || seats.find((s) => !players[s]);
     if (!target) throw new Error('Alle plassene er tatt. Skriv samme navn som den du overtar etter.');
     await withTimeout(set(room(code, 'players', target), { uid, name }));
     return target;
   }
-  for (const s of mine ? [mine] : seats) {
+  const order = pref && seats.includes(pref) ? [pref, ...seats.filter((x) => x !== pref)] : seats;
+  for (const s of mine ? [mine] : order) {
     if (await tryWrite(set(room(code, 'players', s), { uid, name }))) return s;
   }
   throw new Error('Rommet er fullt.');
