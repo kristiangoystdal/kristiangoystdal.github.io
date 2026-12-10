@@ -20,6 +20,7 @@ const ICONS = {
   book: `<path d="M32 14c-6-4-14-5-22-4v40c8-1 16 0 22 4 6-4 14-5 22-4V10c-8-1-16 0-22 4z"/><path d="M32 14v40"/><circle cx="44" cy="30" r="7" class="hi"/><path d="M37 30h14"/><circle cx="44" cy="30" r="2" class="dot"/>`,
   train: `<rect x="14" y="8" width="36" height="40" rx="8" class="hi"/><rect x="19" y="14" width="26" height="12" rx="2"/><circle cx="23" cy="37" r="2.5" class="dot"/><circle cx="41" cy="37" r="2.5" class="dot"/><path d="M20 48l-6 10M44 48l6 10M17 54h30"/>`,
   split: `<path d="M8 12h20l-3 34H15l-7 8z"/><path d="M36 12h20v42l-7-8H33z" class="hi"/><path d="M14 22h8M14 30h7M42 22h8M41 30h9"/>`,
+  arena: `<circle cx="32" cy="32" r="24"/><circle cx="32" cy="32" r="16"/><path d="M32 14c5 9 12 11 12 22a12 12 0 01-24 0c0-7 4-9 6-14 1 4 3 5 5 6-1-5-1-9 1-14z" class="hi"/><path d="M32 52v6M32 6v6M6 32h6M52 32h6"/>`,
   coins: `<ellipse cx="24" cy="46" rx="14" ry="5"/><path d="M10 46v-8c0 3 6 5 14 5s14-2 14-5v8"/><ellipse cx="24" cy="38" rx="14" ry="5" class="hi"/><ellipse cx="42" cy="26" rx="13" ry="5"/><path d="M29 26v8M55 26v10c0 3-6 5-13 5"/><path d="M42 12v6M38 15h8" class="spark"/>`,
 };
 const icon = (name) => `<svg class="icon" viewBox="0 0 64 64" aria-hidden="true">${ICONS[name] ?? ICONS.book}</svg>`;
@@ -30,6 +31,7 @@ const THEMES = [
   ['potter', 'Harry Potter', 'Når det er mørkt ute.'],
   ['jetlag', 'Jetlag', 'Ute i byen.'],
   ['pokemon', 'Pokémon', 'Permen og tallene.'],
+  ['arena', 'Arena', 'Kun én kan vinne.'],
 ];
 const unknown = shown.find((p) => !THEMES.some(([id]) => id === p.theme));
 if (unknown) throw new Error(`${unknown.href} has an unknown theme: ${unknown.theme}`);

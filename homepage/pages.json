@@ -65,6 +65,14 @@
       "show": false,
       "icon": "coins",
       "theme": "pokemon"
+    },
+    {
+      "href": "arena/",
+      "title": "Arena",
+      "desc": "Tre spill for to, med en arena som slår tilbake: flytt hemmelig, by på gaver og coach hverandre gjennom ti dager.",
+      "show": true,
+      "icon": "arena",
+      "theme": "arena"
     }
   ]
 }

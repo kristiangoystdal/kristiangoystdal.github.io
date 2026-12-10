@@ -28,6 +28,36 @@
 			}
 			.top,
 			.world,
+			/* Arena: charcoal, ember and a ring of fire */
+			.arena {
+				--hi: rgba(255, 122, 26, 0.5);
+				color: #f5ebe0;
+				font-family: Overpass, system-ui, sans-serif;
+				background:
+					radial-gradient(60% 100% at 90% 110%, rgba(214, 58, 47, 0.32), transparent 70%),
+					radial-gradient(50% 90% at 10% -10%, rgba(255, 122, 26, 0.3), transparent 70%),
+					#14100e;
+			}
+			.arena h2,
+			.arena .card-title {
+				font-weight: 800;
+				text-transform: uppercase;
+				letter-spacing: 0.08em;
+			}
+			.arena h2 {
+				color: #f2b84b;
+				text-shadow: 0 0 22px rgba(255, 122, 26, 0.5);
+			}
+			.arena .card {
+				background: #231a16;
+				border: 1px solid #4a352a;
+				border-left: 6px solid #ff7a1a;
+				border-radius: 6px 18px 18px 6px;
+			}
+			.arena .icon {
+				stroke: #f2b84b;
+			}
+
 			footer {
 				padding-inline: max(20px, calc((100vw - 1120px) / 2));
 			}
@@ -296,6 +326,17 @@
 						<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><rect x="10" y="8" width="44" height="50" rx="5"/><path d="M18 8v50"/><circle cx="14" cy="18" r="1.6" class="dot"/><circle cx="14" cy="33" r="1.6" class="dot"/><circle cx="14" cy="48" r="1.6" class="dot"/><rect x="24" y="15" width="11" height="15" rx="2"/><rect x="39" y="15" width="11" height="15" rx="2" class="hi"/><rect x="24" y="35" width="11" height="15" rx="2"/><rect x="39" y="35" width="11" height="15" rx="2"/><path d="M44.5 19.5l1.3 2.7 3 .4-2.2 2 .5 2.9-2.6-1.4-2.6 1.4.5-2.9-2.2-2 3-.4z" class="spark"/></svg>
 						<span class="card-title">Pokéregnskap</span>
 						<span class="card-desc">Spor Pokémon-kortsamlingen din og hvor mye du har tjent på salg, importert fra en Collectr-eksport.</span>
+					</a>
+				</div>
+			</section>
+
+			<section class="world arena" aria-labelledby="w-arena">
+				<div class="head"><h2 id="w-arena">Arena</h2><p>Kun én kan vinne.</p></div>
+				<div class="cards">
+					<a class="card" href="arena/">
+						<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="24"/><circle cx="32" cy="32" r="16"/><path d="M32 14c5 9 12 11 12 22a12 12 0 01-24 0c0-7 4-9 6-14 1 4 3 5 5 6-1-5-1-9 1-14z" class="hi"/><path d="M32 52v6M32 6v6M6 32h6M52 32h6"/></svg>
+						<span class="card-title">Arena</span>
+						<span class="card-desc">Tre spill for to, med en arena som slår tilbake: flytt hemmelig, by på gaver og coach hverandre gjennom ti dager.</span>
 					</a>
 				</div>
 			</section>
