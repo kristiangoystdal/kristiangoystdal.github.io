@@ -16,7 +16,6 @@ const ROOT = 'rangeringshatten';
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 export const CODE_LENGTH = 4;
 export const cleanCode = (t) => String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE_LENGTH);
-export const isLocked = (c) => c === '1210';
 export const validCode = (t) => /^[A-Z0-9]{4}$/.test(t);
 const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(CODE_LENGTH)), (b) => ALPHABET[b % ALPHABET.length]).join('');
 
@@ -50,6 +49,39 @@ export async function connect() {
 }
 
 const room = (code, ...path) => ref(db, [ROOT, code, ...path].join('/'));
+// ---------- Låste rom ----------
+// Et låst rom har et passord (pins/<KODE>, ingen kan lese det). Den som kan passordet, skriver uid-en sin til access/<KODE>/<uid>
+// og får lese og skrive i rommet. Passordene ligger på denne enheten (felles for alle spillene på siden), så mobilen slipper å spørre igjen.
+const PWKEY = 'fast-rom';
+const pws = () => { try { return JSON.parse(localStorage.getItem(PWKEY)) || {}; } catch (e) { return {}; } };
+const setPw = (c, p) => { try { const m = pws(); if (p) m[c] = p; else delete m[c]; localStorage.setItem(PWKEY, JSON.stringify(m)); } catch (e) {} };
+const denied = (e) => /permission|denied/i.test(String((e && (e.code || e.message)) || ''));
+/** Rommet har et passord her, eller er det faste rommet. */
+export const isLocked = (c) => c === '1210' || !!pws()[c];
+const claimed = new Set();
+async function claim(code, ask) {
+  let pw = pws()[code];
+  if (!pw && ask) pw = (typeof prompt === 'function' ? prompt(`Rommet ${code} er låst. Passord:`) : '') || '';
+  if (!pw) throw new Error(`Rommet ${code} er låst. Trenger passord.`);
+  try { await withTimeout(set(ref(db, `access/${code}/${uid}`), pw)); } catch (e) { setPw(code, ''); claimed.delete(code); throw new Error(`Feil passord for rommet ${code}.`); }
+  setPw(code, pw); claimed.add(code);
+}
+/** Kjører fn mot et rom. Er rommet låst, får enheten tilgang først (spør om passord om det trengs). */
+async function guarded(code, fn) {
+  if (pws()[code] && !claimed.has(code)) await claim(code, false);
+  try { return await fn(); } catch (e) {
+    if (!denied(e) || claimed.has(code)) throw e;
+    await claim(code, true);
+    return fn();
+  }
+}
+/** Lager et låst rom: første som velger passord for en kode, eier koden. */
+export async function lockCode(code, pw) {
+  setPw(code, pw);
+  try { await withTimeout(set(ref(db, 'pins/' + code), pw)); } catch (e) { /* koden hadde passord fra før: da må det stemme */ }
+  await claim(code, false);
+}
+
 
 /** Lager et nytt rom med en ledig kode. */
 export async function createRoom(state, onsket) {
@@ -65,10 +97,10 @@ export async function createRoom(state, onsket) {
 
 /** Rommet, null om det ikke finnes, eller false om vi ikke har lov til å se det. */
 async function readRoom(code) {
-  try { return (await withTimeout(get(room(code)))).val(); } catch (e) { if (isDenied(e)) return false; throw e; }
+  try { return await guarded(code, async () => (await withTimeout(get(room(code)))).val()); } catch (e) { if (isDenied(e)) return false; throw e; }
 }
 
-const NO_SEAT = (code) => new Error(`Denne enheten har ingen plass i rommet ${code}. Ta plassen i Spillkveld først.`);
+const NO_SEAT = (code) => new Error(`Fikk ikke tilgang til rommet ${code}. Sjekk passordet.`);
 
 /** Åpner det faste rommet på TV-en: fortsett som vert, lag det første gang, eller ta over når TV-en er byttet i Spillkveld. */
 export async function openLocked(code, state) {
@@ -93,15 +125,31 @@ export async function roomHost(code) {
 
 /** Følger hele rommet. cb får rommet (eller null når det er borte). Returnerer en funksjon som stopper. */
 export function watch(code, cb) {
-  return onValue(room(code), (snap) => cb(snap.val()), () => cb(null));
+  let stop = null, dead = false;
+  (async () => {
+    try { if (pws()[code] && !claimed.has(code)) await claim(code, false); } catch (e) { /* feil passord: onValue gir avslag */ }
+    if (!dead) stop = onValue(room(code), (snap) => cb(snap.val()), () => cb(null));
+  })();
+  return () => { dead = true; if (stop) stop(); };
 }
 
 export const writeState = (code, state) => withTimeout(set(room(code, 'state'), JSON.stringify(state)));
-export const writePlayer = (code, player) => withTimeout(set(room(code, 'players', uid), JSON.stringify(player)));
+export async function writePlayer(code, player) {
+  if (isLocked(code)) {
+    // Låst rom: en ny mobil (tom cache) overtar plassen til gammel enhet med samme navn.
+    const norm = (x) => String(x || '').trim().toLowerCase();
+    const cur = (await readRoom(code)) || {};
+    for (const [u, raw] of Object.entries(cur.players || {})) {
+      let p = null; try { p = JSON.parse(raw); } catch (e) { /* ignorer */ }
+      if (u !== uid && p && norm(p.name) === norm(player.name)) await withTimeout(remove(room(code, 'players', u)));
+    }
+  }
+  return withTimeout(set(room(code, 'players', uid), JSON.stringify(player)));
+}
 export const kickPlayer = (code, who) => withTimeout(remove(room(code, 'players', who)));
 export const writeRanking = (code, round, order) => withTimeout(set(room(code, 'rankings', 'r' + round, uid), order ? JSON.stringify(order) : null));
 export const writeNote = (code, round, text) => withTimeout(set(room(code, 'rankings', 'r' + round, uid), text));
 /** Verten fjerner listene for en runde (når kategorien byttes eller spillet starter på nytt). */
 export const clearRankings = (code, rounds) => withTimeout(update(room(code, 'rankings'), Object.fromEntries(rounds.map((r) => ['r' + r, null]))));
 export const clearAllRankings = (code) => withTimeout(remove(room(code, 'rankings')));
-export const deleteRoom = (code) => withTimeout(remove(room(code)));
+export const deleteRoom = async (code) => { if (isLocked(code)) return; await withTimeout(remove(room(code))); };

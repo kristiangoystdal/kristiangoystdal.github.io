@@ -5,7 +5,7 @@ import { esc } from './kjerne.js';
 
 const params = new URLSearchParams(location.search);
 let sync = null;
-try { sync = await import(params.has('mem') ? './sync-mem.js?v=9' : './sync.js?v=9'); } catch (e) { sync = null; }
+try { sync = await import(params.has('mem') ? './sync-mem.js?v=12' : './sync.js?v=12'); } catch (e) { sync = null; }
 
 const vert = document.getElementById('arenaApp');
 const strip = document.getElementById('arenaStrip');
@@ -62,6 +62,7 @@ async function lagRom(onsket) {
     await kobl();
     S = nyttRom();
     kode = await sync.createRoom(S, onsket);
+    if (onsket && sync.roomState) { try { const gammel = JSON.parse(await sync.roomState(kode)); if (gammel && gammel.sete) { S = gammel; S.apne = null; } } catch (e) { /* nytt rom */ } }
     rolle = 'tv'; vis = true; panel = false;
     stopp = sync.watch(kode, påRom);
     husk();
@@ -258,7 +259,7 @@ function stripHtml() {
   if (opptatt) return `<p class="rs-info">${esc(opptatt)}</p>`;
   if (!S) {
     return `<form class="rs-rad" data-a="bli"><input id="arenaNavn" maxlength="20" autocomplete="nickname" placeholder="Navnet ditt (mobil)" value="${esc(navn)}" aria-label="Navn"><input id="arenaKode" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="KODE" value="${esc(rom)}" aria-label="Romkode"><button type="submit"${sync ? '' : ' disabled'}>Koble til</button></form>
-      <p class="rs-info">Eller <button type="button" class="rs-lenke" data-a="lag"${sync ? '' : ' disabled'}>lag rom på denne skjermen</button> (TV eller PC). Skriv en fast kode i feltet først hvis du vil bruke den.</p>${feil ? `<p class="rs-feil" role="alert">${esc(feil)}</p>` : ''}`;
+      <p class="rs-info">Eller <button type="button" class="rs-lenke" data-a="lag"${sync ? '' : ' disabled'}>lag rom på denne skjermen</button> (TV eller PC). Skriv en fast kode i feltet først hvis du vil bruke den, eller <button type="button" class="rs-lenke" data-a="las"${sync ? '' : ' disabled'}>lag et låst rom med passord</button>.</p>${feil ? `<p class="rs-feil" role="alert">${esc(feil)}</p>` : ''}`;
   }
   const folk = ['a', 'b'].map((s) => `<span class="rs-p${S.sete[s] ? ' inne' : ''}">${S.sete[s] ? esc(S.sete[s].navn) : 'venter …'}</span>`).join('');
   return `<div class="rs-tilkoblet"><span class="rs-kode">${esc(kode)}</span><span class="rs-folk">${rolle === 'tv' ? 'Brett' : 'Fjernkontroll'}: ${folk}</span><span class="rs-knapper"><button type="button" data-a="apne">Åpne</button><button type="button" class="rs-lenke" data-a="koble">Koble fra</button></span></div>${feil ? `<p class="rs-feil" role="alert">${esc(feil)}</p>` : ''}`;
@@ -313,7 +314,13 @@ if (strip) {
   strip.addEventListener('click', (e) => {
     const k = e.target.closest('[data-a]');
     if (!k || k.tagName === 'FORM' || k.disabled) return;
-    if (k.dataset.a === 'lag') { const kk = document.getElementById('arenaKode'); lagRom(kk && sync && sync.validCode(sync.cleanCode(kk.value)) ? sync.cleanCode(kk.value) : undefined); }
+    if (k.dataset.a === 'las') {
+      const kk = sync && sync.cleanCode(document.getElementById('arenaKode').value);
+      if (!kk || !sync.validCode(kk)) { feil = 'Skriv en kode på fire tegn først.'; tegn(); return; }
+      const pw = prompt(`Velg passord for det låste rommet ${kk} (minst 4 tegn). Rommet og alt i det blir bevart.`) || '';
+      if (pw.length < 4) return;
+      kjør('Låser rommet …', async () => { await kobl(); await sync.lockCode(kk, pw); }).then(() => { if (!feil) lagRom(kk); });
+    } else if (k.dataset.a === 'lag') { const kk = document.getElementById('arenaKode'); lagRom(kk && sync && sync.validCode(sync.cleanCode(kk.value)) ? sync.cleanCode(kk.value) : undefined); }
     else if (k.dataset.a === 'apne') { vis = true; panel = false; tegn(); }
     else if (k.dataset.a === 'koble') koble();
   });
@@ -330,7 +337,9 @@ document.addEventListener('click', (e) => {
   if (!a || !S || !sync || e.defaultPrevented || e.metaKey || e.ctrlKey) return;
   const h = a.getAttribute('href');
   if (!MAL.includes(h)) return;
-  e.preventDefault(); apneAlle(h);
+  e.preventDefault();
+  if (h === 'spill/hollow-bell/' && kode !== '1210') { feil = 'The Hollow Bell kan bare spilles i det låste rommet 1210.'; panel = true; tegn(); return; }
+  apneAlle(h);
 });
 document.querySelectorAll('[data-spill]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); kortKlikk(a.dataset.spill); }));
 

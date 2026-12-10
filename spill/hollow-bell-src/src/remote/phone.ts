@@ -1,8 +1,8 @@
 // The phone page (remote.html): joins a room by code and shows the choices as big buttons.
-import { onValue, ref, set } from 'firebase/database';
+import { get, onValue, ref, set } from 'firebase/database';
 import { fill, h } from '../ui/dom';
 import { T as UI } from '../ui/i18n';
-import { cleanCode, CODE_LENGTH, connect, firebaseConfigured, MAX_AGE_MS, ROOT } from './firebase';
+import { cleanCode, CODE_LENGTH, connect, FIXED_ROOM, firebaseConfigured, isLocked, MAX_AGE_MS, ROOT, unlock } from './firebase';
 import type { RemoteView } from './host';
 import type { DuoRoomView } from './duoHost';
 import { drawRig, HOUSE_COLORS, POSES, rig } from '../visuals/actors';
@@ -27,7 +27,7 @@ document.addEventListener('visibilitychange', () => document.visibilityState ===
 
 function joinForm(prefill = '') {
   if (!firebaseConfigured()) return void fill(app, h('p.status', {}, t().notSetUp));
-  const input = h('input', { inputmode: 'text', autocapitalize: 'characters', maxlength: CODE_LENGTH, value: prefill, 'aria-label': t().code, placeholder: 'K7QM' }) as HTMLInputElement;
+  const input = h('input', { inputmode: 'text', autocapitalize: 'characters', maxlength: CODE_LENGTH, value: prefill, 'aria-label': t().code, placeholder: FIXED_ROOM }) as HTMLInputElement;
   const go = () => {
     const code = cleanCode(input.value);
     if (code.length === CODE_LENGTH) void join(code);
@@ -37,10 +37,19 @@ function joinForm(prefill = '') {
 }
 
 async function join(code: string) {
+  if (code !== FIXED_ROOM) return void fill(app, h('p.status', {}, `The Hollow Bell is only played in room ${FIXED_ROOM}.`));
   history.replaceState(null, '', '?room=' + code);
   fill(app, h('p.status', {}, t().waiting));
   void keepAwake();
   const { db, uid } = await connect();
+  // A locked room: get access first, then take the seat that matches the name (a new phone takes over the old one's seat).
+  if (isLocked(code)) {
+    await unlock(db, uid, code);
+    const pl = ((await get(ref(db, `${ROOT}/${code}/players`))).val() ?? {}) as Partial<Record<'ingerid' | 'kristian', string>>;
+    const nm = (query.get('navn') ?? '').toLowerCase();
+    const seat = nm.includes('inger') ? 'ingerid' : nm.includes('krist') ? 'kristian' : (['kristian', 'ingerid'] as const).find((s) => !pl[s]);
+    if (seat && pl[seat] !== uid) await set(ref(db, `${ROOT}/${code}/players/${seat}`), uid).catch(() => {});
+  }
   let online = true;
   onValue(ref(db, '.info/connected'), (s) => {
     online = !!s.val();
@@ -50,7 +59,7 @@ async function join(code: string) {
     ref(db, `${ROOT}/${code}`),
     (snap) => {
       const room = snap.val() as DuoRoom | null;
-      if (!room || Date.now() - room.created > MAX_AGE_MS) return void fill(app, h('p.status', {}, t().gone));
+      if (!room || (!isLocked(code) && Date.now() - room.created > MAX_AGE_MS)) return void fill(app, h('p.status', {}, t().gone));
       let view: RemoteView;
       try {
         view = JSON.parse(room.state);
@@ -144,7 +153,7 @@ function renderDuo(room: DuoRoom, v: DuoRoomView, db: Parameters<typeof ref>[0],
         'div.seats',
         {},
         SEATS.map((p) =>
-          h('button.big', { disabled: !!room.players?.[p], onclick: () => void set(ref(db, `${base}/players/${p}`), uid).catch(() => {}) }, room.players?.[p] ? `${SEAT_NAMES[p]} (taken)` : SEAT_NAMES[p]),
+          h('button.big', { disabled: !!room.players?.[p] && !isLocked(code), onclick: () => void set(ref(db, `${base}/players/${p}`), uid).catch(() => {}) }, room.players?.[p] && !isLocked(code) ? `${SEAT_NAMES[p]} (taken)` : SEAT_NAMES[p]),
         ),
       ),
     );

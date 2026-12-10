@@ -30,3 +30,7 @@ export const writePlayer = async (c, p) => endre(c, (r) => { (r.players = r.play
 export const writeMove = async (c, r0, m) => endre(c, (r) => { (r.moves = r.moves || {})[uid] = JSON.stringify({ r: r0, m }); });
 export const clearMoves = async (c) => endre(c, (r) => { delete r.moves; });
 export const deleteRoom = async (c) => { lagre(c, null); varsle(c); };
+
+export const isLocked = () => false;
+export const lockCode = async () => {};
+export const roomState = async (c) => (lesRom(c) ? lesRom(c).state : null);
