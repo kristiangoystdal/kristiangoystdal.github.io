@@ -3,7 +3,7 @@
 import { get, onDisconnect, onValue, ref, remove, set, update, type Unsubscribe } from 'firebase/database';
 import qrcode from 'qrcode-generator';
 import type { PlayerId } from '../engine/duo';
-import { cleanCode, CODE_LENGTH, connect, firebaseConfigured, isLocked, newCode, ROOT, unlock } from './firebase';
+import { connect, firebaseConfigured, FIXED_ROOM, isLocked, ROOT, unlock } from './firebase';
 
 export type DuoPhoneChoice = { id: string; n: number; label: string; locked: boolean; lockedHint: string | null };
 
@@ -48,10 +48,10 @@ export type DuoRoom = {
 
 export const duoRoomAvailable = firebaseConfigured;
 
-export async function createDuoRoom(events: DuoRoomEvents, wanted = ''): Promise<DuoRoom> {
+export async function createDuoRoom(events: DuoRoomEvents): Promise<DuoRoom> {
   const { db, uid } = await connect();
-  const pick = cleanCode(wanted);
-  const code = pick.length === CODE_LENGTH ? pick : newCode();
+  // The Hollow Bell is only played in the fixed, locked room.
+  const code = FIXED_ROOM;
   const path = `${ROOT}/${code}`;
   const room = ref(db, path);
   const locked = isLocked(code);

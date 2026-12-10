@@ -2,7 +2,7 @@
 import { get, onValue, ref, set } from 'firebase/database';
 import { fill, h } from '../ui/dom';
 import { T as UI } from '../ui/i18n';
-import { cleanCode, CODE_LENGTH, connect, firebaseConfigured, isLocked, MAX_AGE_MS, ROOT, unlock } from './firebase';
+import { cleanCode, CODE_LENGTH, connect, FIXED_ROOM, firebaseConfigured, isLocked, MAX_AGE_MS, ROOT, unlock } from './firebase';
 import type { RemoteView } from './host';
 import type { DuoRoomView } from './duoHost';
 import { drawRig, HOUSE_COLORS, POSES, rig } from '../visuals/actors';
@@ -27,7 +27,7 @@ document.addEventListener('visibilitychange', () => document.visibilityState ===
 
 function joinForm(prefill = '') {
   if (!firebaseConfigured()) return void fill(app, h('p.status', {}, t().notSetUp));
-  const input = h('input', { inputmode: 'text', autocapitalize: 'characters', maxlength: CODE_LENGTH, value: prefill, 'aria-label': t().code, placeholder: 'K7QM' }) as HTMLInputElement;
+  const input = h('input', { inputmode: 'text', autocapitalize: 'characters', maxlength: CODE_LENGTH, value: prefill, 'aria-label': t().code, placeholder: FIXED_ROOM }) as HTMLInputElement;
   const go = () => {
     const code = cleanCode(input.value);
     if (code.length === CODE_LENGTH) void join(code);
@@ -37,6 +37,7 @@ function joinForm(prefill = '') {
 }
 
 async function join(code: string) {
+  if (code !== FIXED_ROOM) return void fill(app, h('p.status', {}, `The Hollow Bell is only played in room ${FIXED_ROOM}.`));
   history.replaceState(null, '', '?room=' + code);
   fill(app, h('p.status', {}, t().waiting));
   void keepAwake();

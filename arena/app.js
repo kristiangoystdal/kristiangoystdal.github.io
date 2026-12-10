@@ -5,7 +5,7 @@ import { esc } from './kjerne.js';
 
 const params = new URLSearchParams(location.search);
 let sync = null;
-try { sync = await import(params.has('mem') ? './sync-mem.js?v=11' : './sync.js?v=11'); } catch (e) { sync = null; }
+try { sync = await import(params.has('mem') ? './sync-mem.js?v=12' : './sync.js?v=12'); } catch (e) { sync = null; }
 
 const vert = document.getElementById('arenaApp');
 const strip = document.getElementById('arenaStrip');
@@ -337,7 +337,9 @@ document.addEventListener('click', (e) => {
   if (!a || !S || !sync || e.defaultPrevented || e.metaKey || e.ctrlKey) return;
   const h = a.getAttribute('href');
   if (!MAL.includes(h)) return;
-  e.preventDefault(); apneAlle(h);
+  e.preventDefault();
+  if (h === 'spill/hollow-bell/' && kode !== '1210') { feil = 'The Hollow Bell kan bare spilles i det låste rommet 1210.'; panel = true; tegn(); return; }
+  apneAlle(h);
 });
 document.querySelectorAll('[data-spill]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); kortKlikk(a.dataset.spill); }));
 

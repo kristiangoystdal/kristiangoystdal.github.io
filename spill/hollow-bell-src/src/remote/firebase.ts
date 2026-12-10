@@ -25,6 +25,8 @@ export const CODE_LENGTH = 4;
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 export const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(CODE_LENGTH)), (b) => ALPHABET[b % ALPHABET.length]).join('');
 export const cleanCode = (t: string) => t.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE_LENGTH);
+/** The Hollow Bell is only played in this room (locked, with a password). */
+export const FIXED_ROOM = '1210';
 export const MAX_AGE_MS = 12 * 60 * 60 * 1000;
 
 export const firebaseConfigured = () => !!CONFIG.apiKey;
