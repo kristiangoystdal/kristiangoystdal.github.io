@@ -384,7 +384,7 @@ registrer(createApp({
     });
     function openLocked() {
       const c = S.cleanCode(pin.value);
-      if (!S.isLocked(c)) { error.value = 'Koden til et fast rom er fire tall.'; return; }
+      if (!S.isLocked(c)) { error.value = 'Det faste rommet har koden 1210.'; return; }
       return busy('Åpner rommet', async () => {
         uid.value = await S.connect();
         await S.openLocked(c, freshState(PRESET));

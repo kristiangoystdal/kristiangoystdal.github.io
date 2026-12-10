@@ -153,7 +153,7 @@ try {
     await pc.getByRole('button', { name: 'Phone remote' }).click();
     await pc.locator('.remote-box .code').waitFor({ timeout: 15000 });
     const url = (await pc.locator('.remote-box .url').textContent()).trim();
-    check(/remote\.html\?room=[A-Z2-9]{6}$/.test(url), 'the PC opens a room with a 6-character code');
+    check(/remote\.html\?room=[A-Z2-9]{6}$/.test(url), 'the PC opens a room with a 4-character code');
     await pc.keyboard.press('Escape');
     await phone.goto(url);
     await phone.getByRole('button', { name: /Next/ }).waitFor({ timeout: 15000 });

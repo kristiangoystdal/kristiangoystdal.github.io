@@ -2,8 +2,8 @@
   "rules": {
     "rangeringshatten": {
       "$code": {
-        ".read": "$code.matches(/^[A-HJKMNP-Z]{4}$/) || ($code === '1210' && auth != null && (root.child('spillkveld/1210/host').val() === auth.uid || root.child('spillkveld/1210/players/a/uid').val() === auth.uid || root.child('spillkveld/1210/players/b/uid').val() === auth.uid))",
-        ".write": "auth != null && (($code.matches(/^[A-HJKMNP-Z]{4}$/) && (!data.exists() || data.child('host').val() === auth.uid)) || ($code === '1210' && !data.exists() && root.child('spillkveld/1210/host').val() === auth.uid))",
+        ".read": "($code !== '1210' && $code.matches(/^[A-Z0-9]{4}$/)) || ($code === '1210' && auth != null && (root.child('spillkveld/1210/host').val() === auth.uid || root.child('spillkveld/1210/players/a/uid').val() === auth.uid || root.child('spillkveld/1210/players/b/uid').val() === auth.uid))",
+        ".write": "auth != null && ((($code !== '1210' && $code.matches(/^[A-Z0-9]{4}$/)) && (!data.exists() || data.child('host').val() === auth.uid)) || ($code === '1210' && !data.exists() && root.child('spillkveld/1210/host').val() === auth.uid))",
         ".validate": "newData.hasChildren(['host', 'created', 'state'])",
         "host": {
           ".write": "auth != null && $code === '1210' && root.child('spillkveld/1210/host').val() === auth.uid && newData.exists()",
@@ -59,14 +59,14 @@
     },
     "hollowbell": {
       "$code": {
-        ".read": "auth != null && $code.matches(/^[A-HJKMNP-Z2-9]{6}$/)",
-        ".write": "auth != null && $code.matches(/^[A-HJKMNP-Z2-9]{6}$/) && (!data.exists() || data.child('host').val() === auth.uid)",
+        ".read": "auth != null && $code.matches(/^[A-Z0-9]{4}$/)",
+        ".write": "auth != null && $code.matches(/^[A-Z0-9]{4}$/) && ($code.matches(/^[0-9]{4}$/) || !data.exists() || data.child('host').val() === auth.uid)",
         ".validate": "newData.hasChildren(['host', 'created', 'state'])",
         "host": { ".validate": "newData.isString() && newData.val() === auth.uid" },
         "created": { ".validate": "newData.isNumber()" },
         "state": { ".validate": "newData.isString() && newData.val().length < 20000" },
         "input": {
-          ".write": "auth != null && $code.matches(/^[A-HJKMNP-Z2-9]{6}$/) && root.child('hollowbell/' + $code + '/host').exists()",
+          ".write": "auth != null && $code.matches(/^[A-Z0-9]{4}$/) && root.child('hollowbell/' + $code + '/host').exists()",
           ".validate": "newData.hasChildren(['choiceId', 'rev', 'from', 'at'])",
           "choiceId": { ".validate": "newData.isString() && newData.val().length <= 12" },
           "rev": { ".validate": "newData.isNumber()" },
@@ -102,8 +102,8 @@
     },
     "spillkveld": {
       "$code": {
-        ".read": "auth != null && ($code.matches(/^[A-HJKMNP-Z]{4}$/) || ($code === '1210' && (data.child('host').val() === auth.uid || data.child('players/a/uid').val() === auth.uid || data.child('players/b/uid').val() === auth.uid)))",
-        ".write": "auth != null && (($code.matches(/^[A-HJKMNP-Z]{4}$/) && (!data.exists() || data.child('host').val() === auth.uid)) || ($code === '1210' && !data.exists()))",
+        ".read": "auth != null && (($code !== '1210' && $code.matches(/^[A-Z0-9]{4}$/)) || ($code === '1210' && (data.child('host').val() === auth.uid || data.child('players/a/uid').val() === auth.uid || data.child('players/b/uid').val() === auth.uid)))",
+        ".write": "auth != null && ((($code !== '1210' && $code.matches(/^[A-Z0-9]{4}$/)) && (!data.exists() || data.child('host').val() === auth.uid)) || ($code === '1210' && !data.exists()))",
         ".validate": "newData.hasChildren(['host', 'created', 'state'])",
         "host": {
           ".write": "auth != null && $code === '1210' && data.exists() && ((data.val() === '' && newData.val() === auth.uid) || (newData.val() === '' && (root.child('spillkveld/' + $code + '/players/a/uid').val() === auth.uid || root.child('spillkveld/' + $code + '/players/b/uid').val() === auth.uid)))",

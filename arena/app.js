@@ -5,7 +5,7 @@ import { esc } from './kjerne.js';
 
 const params = new URLSearchParams(location.search);
 let sync = null;
-try { sync = await import(params.has('mem') ? './sync-mem.js?v=8' : './sync.js?v=8'); } catch (e) { sync = null; }
+try { sync = await import(params.has('mem') ? './sync-mem.js?v=9' : './sync.js?v=9'); } catch (e) { sync = null; }
 
 const vert = document.getElementById('arenaApp');
 const strip = document.getElementById('arenaStrip');
@@ -30,7 +30,7 @@ const knapp = document.getElementById('romKnapp');
 let navn = localStorage.getItem('arena-navn') || '';
 
 const lagreNavn = (n) => { navn = (n || '').trim().slice(0, 20); try { localStorage.setItem('arena-navn', navn); } catch (e) {} };
-const MAL = ['spill/', 'spill/rangeringshatten/'];
+const MAL = ['spill/', 'spill/rangeringshatten/', 'spill/hollow-bell/'];
 const nyttRom = () => ({ apne: null, fase: 'hub', sete: { a: null, b: null }, tick: 0, spill: null, g: null, logg: [], klar: [], slutt: null });
 const navnPå = (s) => (S && S.sete[s] ? S.sete[s].navn : 'Spiller');
 const minSete = () => (!S || rolle === 'tv' ? 'tv' : S.sete.a && S.sete.a.uid === uid ? 'a' : S.sete.b && S.sete.b.uid === uid ? 'b' : null);
@@ -87,7 +87,8 @@ function gaTil(href, t) {
   if (!kode || !t || t <= sist) return;
   try { sessionStorage.setItem('arena-apnet', String(t)); } catch (e) {}
   const q = rolle === 'tv' ? `?rom=${kode}&vert=1` : `?rom=${kode}&navn=${encodeURIComponent(navn || 'Spiller')}`;
-  location.href = href + q;
+  // The Hollow Bell har egen mobilside; mobilene går dit, TV-en til selve spillet.
+  location.href = (href === 'spill/hollow-bell/' && rolle !== 'tv' ? href + 'remote.html' : href) + q;
 }
 function apneAlle(href) {
   if (!MAL.includes(href)) return;

@@ -16,8 +16,8 @@ const ROOT = 'rangeringshatten';
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 export const CODE_LENGTH = 4;
 export const cleanCode = (t) => String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE_LENGTH);
-export const isLocked = (c) => /^\d{4}$/.test(c);
-export const validCode = (t) => isLocked(t) || new RegExp('^[' + ALPHABET + ']{' + CODE_LENGTH + '}$').test(t);
+export const isLocked = (c) => c === '1210';
+export const validCode = (t) => /^[A-Z0-9]{4}$/.test(t);
 const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(CODE_LENGTH)), (b) => ALPHABET[b % ALPHABET.length]).join('');
 
 const TIMEOUT = 12000;

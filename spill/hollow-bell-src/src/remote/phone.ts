@@ -27,7 +27,7 @@ document.addEventListener('visibilitychange', () => document.visibilityState ===
 
 function joinForm(prefill = '') {
   if (!firebaseConfigured()) return void fill(app, h('p.status', {}, t().notSetUp));
-  const input = h('input', { inputmode: 'text', autocapitalize: 'characters', maxlength: CODE_LENGTH, value: prefill, 'aria-label': t().code, placeholder: 'K7QM2P' }) as HTMLInputElement;
+  const input = h('input', { inputmode: 'text', autocapitalize: 'characters', maxlength: CODE_LENGTH, value: prefill, 'aria-label': t().code, placeholder: 'K7QM' }) as HTMLInputElement;
   const go = () => {
     const code = cleanCode(input.value);
     if (code.length === CODE_LENGTH) void join(code);
@@ -85,7 +85,8 @@ function render(v: RemoteView, send: (id: string) => void) {
   );
 }
 
-const code = cleanCode(new URLSearchParams(location.search).get('room') ?? '');
+const query = new URLSearchParams(location.search);
+const code = cleanCode(query.get('room') ?? query.get('rom') ?? '');
 if (code.length === CODE_LENGTH && firebaseConfigured()) void join(code).catch(() => joinForm(code));
 else joinForm(code);
 
@@ -98,6 +99,7 @@ const SEAT_NAMES: Record<Seat, string> = { ingerid: 'Ingerid', kristian: 'Kristi
 const STATS = ['courage', 'wit', 'kindness', 'cunning'] as const;
 let draftBonus: Record<string, number> = { courage: 0, wit: 0, kindness: 0, cunning: 0 };
 let draftHouse = '';
+let autoSeatTried = false;
 let draftLook: Appearance | null = null;
 
 /** A small painted preview of how the player will look. */
@@ -126,6 +128,14 @@ function renderDuo(room: DuoRoom, v: DuoRoomView, db: Parameters<typeof ref>[0],
   const header = h('header', {}, h('p.code', {}, code), h('h1', {}, mine ? SEAT_NAMES[mine] : 'The Other Side of the Glass'), h('p.reconnect', {}, t().reconnect));
 
   if (!mine) {
+    // Sent here from the room on the front page: take the seat that matches the name, or the first free one.
+    const nm = (query.get('navn') ?? '').toLowerCase();
+    if (nm && !autoSeatTried) {
+      autoSeatTried = true;
+      const free = SEATS.filter((p) => !room.players?.[p]);
+      const seat = (nm.includes('inger') ? 'ingerid' : nm.includes('krist') ? 'kristian' : null) ?? free[0];
+      if (seat && free.includes(seat)) void set(ref(db, `${base}/players/${seat}`), uid).catch(() => {});
+    }
     return void fill(
       app,
       header,
