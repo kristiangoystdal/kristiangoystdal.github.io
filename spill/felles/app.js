@@ -505,15 +505,15 @@ registrer(createApp({
     }
     /** Poeng til alle som er med, like mye til hver (samarbeid). */
     const allePoeng = (s, n) => (n > 0 ? addPointsTo(s, Object.fromEntries(ids.value.map((x) => [x, n]))) : s.points);
-    /** Rangering: med to spillere får begge poeng etter hvor like listene er. Fra tre og opp gis poengene først når alle er enige om en felles liste (se fellesEnig). */
+    /** Rangering: poengene gis først når alle er enige om en felles liste (se fellesEnig). */
     function rankPoeng(s, k, simNow) {
-      return ids.value.length < 3 ? allePoeng(s, Math.max(1, Math.round(simNow / 25))) : s.points;
+      return s.points;
     }
-    /** Felles liste (fra tre spillere): alle flytter på den samme listen fra mobilen til alle er enige. Poeng etter hvor nær egen liste var. */
+    /** Felles liste: alle flytter på den samme listen fra mobilen til alle er enige. Poeng etter hvor nær egen liste var. */
     let cmdSeat = null;
     function fellesStart() {
       const r = st.value.rank;
-      if (st.value.phase !== 'lists' || !r || r.felles || ids.value.length < 3) return;
+      if (st.value.phase !== 'lists' || !r || r.felles || ids.value.length < 2) return;
       setState({ rank: { ...r, felles: { order: R.consensus(ids.value.map((x) => r.lists[x])), klar: [], ferdig: false } } });
     }
     function fellesFlytt(arg) {

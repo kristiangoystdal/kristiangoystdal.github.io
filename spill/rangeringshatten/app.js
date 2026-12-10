@@ -48,13 +48,10 @@ function consensus(lists) {
   const avg = (item) => lists.reduce((t, o) => t + o.indexOf(item), 0) / lists.length;
   return [...Array(SIZE).keys()].sort((x, y) => avg(x) - avg(y) || lists[0].indexOf(x) - lists[0].indexOf(y));
 }
-/** Poeng for en runde, når alle har blitt enige om en felles liste. Med to spillere deler de poengene (snittet av hvor nær hver var). Fra tre og opp får hver poeng etter hvor nær sin egen liste var den felles listen (0–4). */
+/** Poeng for en runde, når alle har blitt enige om en felles liste: hver får 0–4 etter hvor nær sin egen liste var den felles listen. */
 function roundPoints(lists, felles) {
   if (lists.length < 2 || !isOrder(felles)) return null;
-  const delt = lists.length === 2;
-  const sims = lists.map((x) => similarity(x.o, felles));
-  const mean = Math.round(sims.reduce((t, x) => t + x, 0) / sims.length / 25);
-  return { felles, delt, pts: lists.map((x, i) => ({ p: x.p, pts: delt ? mean : Math.round(sims[i] / 25) })) };
+  return { felles, delt: false, pts: lists.map((x) => ({ p: x.p, pts: Math.round(similarity(x.o, felles) / 25) })) };
 }
 /** Fargen til hver ting i sammenligningen. */
 const ITEM_COLORS = ['#f5b941', '#e8604f', '#4fa6e8', '#5cc483', '#b583ea', '#ea7fb9', '#47d2c6', '#e8924f'];
