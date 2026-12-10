@@ -1,9 +1,9 @@
 // The PC side of a two-player room: each phone claims a seat (Ingerid or Kristian), sends its setup
 // (house and qualities), and later its own choices. The PC publishes what each phone should show.
-import { onDisconnect, onValue, ref, remove, set, update, type Unsubscribe } from 'firebase/database';
+import { get, onDisconnect, onValue, ref, remove, set, update, type Unsubscribe } from 'firebase/database';
 import qrcode from 'qrcode-generator';
 import type { PlayerId } from '../engine/duo';
-import { cleanCode, CODE_LENGTH, connect, firebaseConfigured, newCode, ROOT } from './firebase';
+import { cleanCode, CODE_LENGTH, connect, firebaseConfigured, isLocked, newCode, ROOT, unlock } from './firebase';
 
 export type DuoPhoneChoice = { id: string; n: number; label: string; locked: boolean; lockedHint: string | null };
 
@@ -54,8 +54,13 @@ export async function createDuoRoom(events: DuoRoomEvents, wanted = ''): Promise
   const code = pick.length === CODE_LENGTH ? pick : newCode();
   const path = `${ROOT}/${code}`;
   const room = ref(db, path);
-  await set(room, { host: uid, created: Date.now(), state: JSON.stringify({ rev: 0, mode: 'duo', screen: 'lobby' }) });
-  await onDisconnect(room).remove();
+  const locked = isLocked(code);
+  if (locked) await unlock(db, uid, code);
+  const fresh = { host: uid, created: Date.now(), state: JSON.stringify({ rev: 0, mode: 'duo', screen: 'lobby' }) };
+  // A locked room is never wiped: if it exists, this screen takes over as host and everything else stays.
+  if (locked && (await get(ref(db, `${path}/created`))).exists()) await update(room, { host: uid, state: fresh.state });
+  else await set(room, fresh);
+  if (!locked) await onDisconnect(room).remove();
 
   const unsubs: Unsubscribe[] = [];
   unsubs.push(

@@ -4,7 +4,7 @@
 // They end up in the published page, as intended: access is controlled by the database rules.
 import { initializeApp, type FirebaseApp } from 'firebase/app';
 import { connectAuthEmulator, getAuth, signInAnonymously } from 'firebase/auth';
-import { connectDatabaseEmulator, getDatabase, type Database } from 'firebase/database';
+import { connectDatabaseEmulator, getDatabase, ref, set, type Database } from 'firebase/database';
 
 const CONFIG = {
   databaseURL: 'https://minigames-tv-default-rtdb.firebaseio.com',
@@ -44,4 +44,41 @@ export async function connect(): Promise<{ db: Database; uid: string }> {
   }
   const cred = auth.currentUser ? { user: auth.currentUser } : await signInAnonymously(auth);
   return { db, uid: cred.user.uid };
+}
+
+// ---------- Locked rooms ----------
+// A locked room has a password (pins/<CODE>, nobody can read it). Whoever knows it writes their uid to access/<CODE>/<uid>
+// and may then read and write the room. Passwords are kept on this device, shared with the other games on the site.
+const PWKEY = 'fast-rom';
+const pws = (): Record<string, string> => {
+  try {
+    return JSON.parse(localStorage.getItem(PWKEY) ?? '{}') ?? {};
+  } catch {
+    return {};
+  }
+};
+const setPw = (c: string, p: string) => {
+  try {
+    const m = pws();
+    if (p) m[c] = p;
+    else delete m[c];
+    localStorage.setItem(PWKEY, JSON.stringify(m));
+  } catch {
+    /* storage unavailable */
+  }
+};
+/** The room has a password here, or is the fixed room. */
+export const isLocked = (c: string) => c === '1210' || !!pws()[c];
+/** Gets access to a locked room, asking for the password when this device does not know it. */
+export async function unlock(db: Database, uid: string, code: string, ask = true): Promise<void> {
+  let pw = pws()[code];
+  if (!pw && ask) pw = (typeof prompt === 'function' ? prompt(`Rommet ${code} er låst. Passord:`) : '') || '';
+  if (!pw) throw new Error(`Room ${code} is locked.`);
+  try {
+    await set(ref(db, `access/${code}/${uid}`), pw);
+  } catch {
+    setPw(code, '');
+    throw new Error(`Wrong password for ${code}.`);
+  }
+  setPw(code, pw);
 }
