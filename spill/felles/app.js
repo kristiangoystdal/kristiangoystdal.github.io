@@ -505,12 +505,31 @@ registrer(createApp({
     }
     /** Poeng til alle som er med, like mye til hver (samarbeid). */
     const allePoeng = (s, n) => (n > 0 ? addPointsTo(s, Object.fromEntries(ids.value.map((x) => [x, n]))) : s.points);
-    /** Rangering: med to spillere får begge poeng etter hvor like listene er. Fra tre og opp får hver poeng etter hvor nær den felles listen man var. */
+    /** Rangering: med to spillere får begge poeng etter hvor like listene er. Fra tre og opp gis poengene først når alle er enige om en felles liste (se fellesEnig). */
     function rankPoeng(s, k, simNow) {
-      if (ids.value.length < 3) return allePoeng(s, Math.max(1, Math.round(simNow / 25)));
-      const felles = R.consensus(ids.value.map((x) => k.lists[x]));
-      k.felles = felles;
-      return addPointsTo(s, Object.fromEntries(ids.value.map((x) => [x, Math.round(R.similarity(k.lists[x], felles) / 25)])));
+      return ids.value.length < 3 ? allePoeng(s, Math.max(1, Math.round(simNow / 25))) : s.points;
+    }
+    /** Felles liste (fra tre spillere): alle flytter på den samme listen fra mobilen til alle er enige. Poeng etter hvor nær egen liste var. */
+    let cmdSeat = null;
+    function fellesStart() {
+      const r = st.value.rank;
+      if (st.value.phase !== 'lists' || !r || r.felles || ids.value.length < 3) return;
+      setState({ rank: { ...r, felles: { order: R.consensus(ids.value.map((x) => r.lists[x])), klar: [], ferdig: false } } });
+    }
+    function fellesFlytt(arg) {
+      const r = st.value.rank, f = r && r.felles, [from, to] = String(arg).split('-').map(Number);
+      if (!f || f.ferdig || !Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < 0 || from >= f.order.length || to >= f.order.length) return;
+      const o = f.order.slice();
+      o.splice(to, 0, o.splice(from, 1)[0]);
+      setState({ rank: { ...r, felles: { ...f, order: o, klar: [] } } });
+    }
+    function fellesEnig() {
+      const s = st.value, r = s.rank, f = r && r.felles, seat = cmdSeat;
+      if (!f || f.ferdig || !seat) return;
+      const klar = f.klar.includes(seat) ? f.klar.filter((x) => x !== seat) : [...f.klar, seat];
+      if (!ids.value.every((x) => klar.includes(x))) return setState({ rank: { ...r, felles: { ...f, klar } } });
+      const gained = Object.fromEntries(ids.value.map((x) => [x, Math.round(R.similarity(r.lists[x], f.order) / 25)]));
+      setState({ rank: { ...r, felles: { ...f, klar, ferdig: true, gained } }, points: addPointsTo(s, gained) });
     }
     function reveal() {
       if (st.value.phase !== 'ask' || !allIn.value) return;
@@ -562,7 +581,10 @@ registrer(createApp({
       // Med to gjettes den andres tall, med flere snittet av de andre.
       const meanOfOthers = (seat) => { const o = ids.value.filter((x) => x !== seat).map((x) => ans[x].own); return o.reduce((t, x) => t + x, 0) / o.length; };
       const old = s.stats[s.game] || { n: 0, sum: 0 };
-      const gained = motor.value === 'skala' ? Object.fromEntries(ids.value.map((x) => [x, F.guessPoints(ans[x].guess, meanOfOthers(x))])) : treff ? Object.fromEntries(ids.value.map((x) => [x, treff[x] ? 1 : 0])) : null;
+      // Fra tre spillere gir lik tanke poeng for seg selv: poeng etter hvor like du var de andre (0–4).
+      const nearOthers = (x) => Math.round(ids.value.filter((y) => y !== x).reduce((t, y) => t + F.similarity(motor.value, ans[x], ans[y]), 0) / (ids.value.length - 1) / 25);
+      const alone = !treff && motor.value !== 'skala' && motor.value !== 'tegn' && ids.value.length >= 3 ? Object.fromEntries(ids.value.map((x) => [x, nearOthers(x)])) : null;
+      const gained = motor.value === 'skala' ? Object.fromEntries(ids.value.map((x) => [x, F.guessPoints(ans[x].guess, meanOfOthers(x))])) : treff ? Object.fromEntries(ids.value.map((x) => [x, treff[x] ? 1 : 0])) : alone;
       setState({
         phase: 'formreveal', av: avNaa(), result: { answers: ans, sim, gained },
         stats: { ...s.stats, [s.game]: { n: old.n + 1, sum: old.sum + sim } },
@@ -826,6 +848,9 @@ registrer(createApp({
     /* ---------- Beskjeder fra mobilene ---------- */
     const playing = computed(() => PAGAR.includes(st.value.phase));
     const COMMAND = {
+      fstart: () => fellesStart(),
+      fflytt: (arg) => fellesFlytt(arg),
+      fenig: () => fellesEnig(),
       hopp: () => { if (playing.value) next(); },
       stopp: () => { if (st.value.phase !== 'menu') toMenu(); },
       stilling: () => { if (!playing.value) toScore(); },
@@ -855,6 +880,7 @@ registrer(createApp({
         const [n, what, ...args] = String(answersIn(COMMANDS)[x.seat] || '').split(' ');
         if (n !== String(st.value.cmd) || !COMMAND[what]) continue;
         setState({ cmd: st.value.cmd + 1 });
+        cmdSeat = x.seat;
         Promise.resolve(COMMAND[what](...args)).catch((e) => { error.value = e.message; });
         return;
       }

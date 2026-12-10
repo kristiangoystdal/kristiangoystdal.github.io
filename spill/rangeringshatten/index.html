@@ -173,11 +173,18 @@
               <p class="cmp-item">{{ now.split.name }}</p>
               <p><b :style="{ color: now.split.hi.p.color }">{{ now.split.hi.p.name }}</b> satte den på {{ now.split.hi.pos }}. plass, <b :style="{ color: now.split.lo.p.color }">{{ now.split.lo.p.name }}</b> på {{ now.split.lo.pos }}.</p>
             </div>
-            <div v-if="now.poeng" class="cmp-card" style="--n: 4">
+            <div class="cmp-card" style="--n: 4">
               <p class="cmp-label">Felles liste</p>
-              <ol class="felles"><li v-for="item in now.poeng.felles" :key="item">{{ now.cat.items[item] }}</li></ol>
-              <p class="cmp-label">{{ now.poeng.delt ? 'Poeng (like for begge)' : 'Poeng etter hvor nær den felles listen' }}</p>
-              <p><span v-for="x in now.poeng.pts" :key="x.p.id" class="chip" :style="{ '--c': x.p.color }"><span class="dot"></span>{{ x.p.name }} +{{ x.pts }}</span></p>
+              <template v-if="now.poeng">
+                <ol class="felles"><li v-for="item in now.poeng.felles" :key="item">{{ cat.items[item] }}</li></ol>
+                <p class="cmp-label">{{ now.poeng.delt ? 'Poeng (like for begge)' : 'Poeng etter hvor nær dere var' }}</p>
+                <p><span v-for="x in now.poeng.pts" :key="x.p.id" class="chip" :style="{ '--c': x.p.color }"><span class="dot"></span>{{ x.p.name }} +{{ x.pts }}</span></p>
+              </template>
+              <template v-else-if="felles">
+                <ol class="felles"><li v-for="item in felles.order" :key="item">{{ cat.items[item] }}</li></ol>
+                <p>Flytt på mobilen og snakk dere til enighet. {{ felles.klar.length }} av {{ players.length }} er enige.</p>
+              </template>
+              <p v-else>Snakk om listene og lag én felles liste på mobilen. Poengene går etter hvor nær egen liste var.</p>
             </div>
             <div class="cmp-card" style="--n: 3">
               <p class="cmp-label">Alle enige om</p>
@@ -309,6 +316,16 @@
         </Sorter>
       </template>
       <p v-else class="hint">Du sendte ikke inn en liste denne runden. Se på TV-en.</p>
+      <div class="cmp-card" v-if="now.lists.length > 1">
+        <p class="cmp-label">Felles liste</p>
+        <template v-if="now.poeng"><p>Dere ble enige. Du fikk <b>+{{ (now.poeng.pts.find((x) => x.p.id === uid) || { pts: 0 }).pts }}</b> poeng.</p></template>
+        <template v-else-if="felles">
+          <Sorter :order="felles.order" :items="cat.items" label="Felles liste" @move="(f, t) => command('flytt ' + f + '-' + t)"></Sorter>
+          <button class="btn gold big" type="button" :class="{ on: felles.klar.includes(uid) }" :disabled="sending" @click="command('enig')">{{ felles.klar.includes(uid) ? 'Du er enig (trykk for å angre)' : 'Jeg er enig' }}</button>
+          <p class="hint">{{ felles.klar.length }} av {{ players.length }} er enige. Flytter noen noe, må alle si seg enige på nytt.</p>
+        </template>
+        <button v-else class="btn ghost" type="button" :disabled="sending" @click="command('felles')">Lag felles liste</button>
+      </div>
       <div class="follow"><button v-for="(it, i) in cat.items" :key="i" class="btn small ghost" type="button" :disabled="sending" @click="command('fokus ' + i)">{{ it }}</button></div>
       <button class="btn gold big ready" type="button" :class="{ on: isReady(uid) }" :aria-pressed="isReady(uid)" :disabled="sending" @click="toggleReady">{{ isReady(uid) ? 'Du er klar' : 'Klar for neste' }}</button>
     </section>

@@ -262,7 +262,7 @@
           <p v-else class="badge" aria-live="polite"><b>{{ sim }} %</b><span>like</span><small v-if="simBefore !== null">før {{ simBefore }} %</small></p>
         </div>
       </div>
-      <p v-if="rank.felles && st.phase === 'lists' && task.items" class="ends"><b>Felles liste:</b> {{ rank.felles.map((i) => task.items[i]).join(', ') }}. Poeng etter hvor nær den dere var.</p>
+      <p v-if="!two && rank.felles && st.phase === 'lists' && task.items" class="ends"><b>Felles liste:</b> {{ rank.felles.order.map((i) => task.items[i]).join(' · ') }}. <template v-if="rank.felles.ferdig">Dere ble enige. Poeng etter hvor nær dere var.</template><template v-else>{{ rank.felles.klar.length }} av {{ players.length }} er enige. Flytt på mobilen.</template></p>
       <p class="ends"><template v-if="!two && rank.lists && st.phase === 'lists'"><b>{{ sim }} % like{{ simBefore !== null ? ' (før ' + simBefore + ' %)' : '' }}.</b>&nbsp;<template v-if="rank.fight !== null">{{ fightLeft }} sekunder. </template></template><template v-if="st.phase === 'rank' && rank.step === 'swap'">Flytt én ting hos den andre, og begrunn det.</template><template v-else-if="st.phase === 'rank' && rank.step === 'again'">Ranger på nytt.</template><template v-else-if="rank.fight !== null">Største krangel: {{ task.items[rank.fight] }}</template><template v-else-if="movedText">{{ movedText }}</template><template v-else-if="rank.lists">Øverst: {{ task.top.toLowerCase() }}. Nederst: {{ task.bottom.toLowerCase() }}.</template></p>
     </tv-runde>
 
@@ -514,6 +514,19 @@
         <button v-else type="button" :disabled="sending" @click="command('ferdigkrangel')">Ferdig kranglet</button>
         <button v-if="two && !did('swap')" type="button" :disabled="sending" @click="command('bytte')">Ett bytte</button>
         <button v-if="!did('again')" type="button" :disabled="sending" @click="command('sjanse')">Ny sjanse</button>
+      </div>
+      <div v-if="!two && task && task.items" class="felles">
+        <button v-if="!rank.felles" type="button" :disabled="sending" @click="command('fstart')">Lag felles liste</button>
+        <template v-else>
+          <p class="hint">Felles liste. Flytt til alle er enige.</p>
+          <ol>
+            <li v-for="(item, pos) in rank.felles.order" :key="item"><b>{{ pos + 1 }}</b> <span>{{ task.items[item] }}</span>
+              <button type="button" :disabled="sending || rank.felles.ferdig || pos === 0" aria-label="Opp" @click="command('fflytt ' + pos + '-' + (pos - 1))">↑</button>
+              <button type="button" :disabled="sending || rank.felles.ferdig || pos === rank.felles.order.length - 1" aria-label="Ned" @click="command('fflytt ' + pos + '-' + (pos + 1))">↓</button></li>
+          </ol>
+          <button v-if="!rank.felles.ferdig" type="button" :disabled="sending" @click="command('fenig')">{{ rank.felles.klar.includes(mySeat) ? 'Du er enig (angre)' : 'Jeg er enig' }}</button>
+          <p v-else class="hint">Du fikk +{{ (rank.felles.gained || {})[mySeat] || 0 }} poeng.</p>
+        </template>
       </div>
     </mobil-dom>
     <section v-else-if="(st.phase === 'argue' || st.phase === 'ask') && st.duel && task" class="ask">

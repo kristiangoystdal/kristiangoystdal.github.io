@@ -43,18 +43,18 @@ function similarity(a, b) {
   const max = SIZE * SIZE / 2;
   return Math.round(100 * (1 - d / max));
 }
-/** Den felles listen: tingene sortert etter snittplasseringen. Likt snitt avgjøres av den første listen. */
+/** Den felles listen: tingene sortert etter snittplasseringen. Brukes bare som utgangspunkt for samtalen. */
 function consensus(lists) {
   const avg = (item) => lists.reduce((t, o) => t + o.indexOf(item), 0) / lists.length;
   return [...Array(SIZE).keys()].sort((x, y) => avg(x) - avg(y) || lists[0].indexOf(x) - lists[0].indexOf(y));
 }
-/** Poeng for en runde. Med to spillere finnes ingen flertall, så begge får like mange poeng etter hvor like listene er. Fra tre og opp får hver poeng etter hvor nær den felles listen man var (0–4). */
-function roundPoints(lists) {
-  if (lists.length < 2) return null;
-  const felles = consensus(lists.map((x) => x.o));
+/** Poeng for en runde, når alle har blitt enige om en felles liste. Med to spillere deler de poengene (snittet av hvor nær hver var). Fra tre og opp får hver poeng etter hvor nær sin egen liste var den felles listen (0–4). */
+function roundPoints(lists, felles) {
+  if (lists.length < 2 || !isOrder(felles)) return null;
   const delt = lists.length === 2;
-  const pts = lists.map((x) => ({ p: x.p, pts: Math.round((delt ? similarity(lists[0].o, lists[1].o) : similarity(x.o, felles)) / 25) }));
-  return { felles, delt, pts };
+  const sims = lists.map((x) => similarity(x.o, felles));
+  const mean = Math.round(sims.reduce((t, x) => t + x, 0) / sims.length / 25);
+  return { felles, delt, pts: lists.map((x, i) => ({ p: x.p, pts: delt ? mean : Math.round(sims[i] / 25) })) };
 }
 /** Fargen til hver ting i sammenligningen. */
 const ITEM_COLORS = ['#f5b941', '#e8604f', '#4fa6e8', '#5cc483', '#b583ea', '#ea7fb9', '#47d2c6', '#e8924f'];
@@ -207,7 +207,7 @@ createApp({
       });
       const split = items.slice().sort((x, y) => y.spread - x.spread)[0];
       return {
-        r, cat: c, lists, pairs: pairsOf(lists), poeng: roundPoints(lists),
+        r, cat: c, lists, pairs: pairsOf(lists), poeng: roundPoints(lists, (st.value.avtalt || {})[r]),
         split: lists.length > 1 && split.spread >= 2 ? split : null,
         same: lists.length > 1 ? items.filter((x) => x.spread <= 1).map((x) => x.name) : [],
         top3: lists.length > 1 ? items.filter((x) => x.top3).map((x) => x.name) : [],
@@ -299,7 +299,7 @@ createApp({
         });
       });
     }
-    const freshState = (phase = 'lobby', used = []) => ({ cmd: 0, phase, round: 0, cats: [nextCat(used)], used });
+    const freshState = (phase = 'lobby', used = []) => ({ cmd: 0, phase, round: 0, cats: [nextCat(used)], used, felles: null, avtalt: {} });
     /** Kategoriene dere har hatt, også tidligere kvelder i det faste rommet. */
     const usedCats = (cats) => [...(st.value.used || []), ...cats];
 
@@ -403,7 +403,7 @@ createApp({
     /** Alle kan endre listen sin. Utkastet ligger igjen på telefonen. */
     async function backToRank() {
       await S.clearRankings(code.value, [round.value, READY]).catch(() => {});
-      setState({ phase: 'rank' });
+      setState({ phase: 'rank', felles: null, avtalt: Object.fromEntries(Object.entries(st.value.avtalt || {}).filter(([r]) => Number(r) !== round.value)) });
     }
     /** Neste runde med en ny kategori. */
     function nextRound() {
@@ -436,7 +436,30 @@ createApp({
       const go = { lobby: allReady.value && startGame, rank: allDone.value && reveal, talk: allReady.value && nextRoundBtn, final: allReady.value && keepPlaying }[st.value.phase];
       if (go) autoTimer = setTimeout(go, wait);
     });
+    /** Den felles listen: alle flytter på den samme listen fra mobilen til alle er enige. */
+    const felles = computed(() => (st.value.felles && st.value.felles.r === round.value ? st.value.felles : null));
+    function fellesStart() {
+      if (st.value.phase !== 'talk' || felles.value || !now.value || now.value.lists.length < 2) return;
+      setState({ felles: { r: round.value, order: consensus(now.value.lists.map((x) => x.o)), klar: [] } });
+    }
+    function fellesFlytt(arg) {
+      const f = felles.value, [from, to] = String(arg).split('-').map(Number);
+      if (!f || f.ferdig || !Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < 0 || from >= SIZE || to >= SIZE) return;
+      const o = f.order.slice();
+      o.splice(to, 0, o.splice(from, 1)[0]);
+      setState({ felles: { ...f, order: o, klar: [] } });
+    }
+    function fellesEnig(id) {
+      const f = felles.value;
+      if (!f || f.ferdig) return;
+      const klar = f.klar.includes(id) ? f.klar.filter((x) => x !== id) : [...f.klar, id];
+      const alle = players.value.length > 0 && players.value.every((p) => klar.includes(p.id));
+      setState(alle ? { felles: { ...f, klar, ferdig: true }, avtalt: { ...(st.value.avtalt || {}), [f.r]: f.order } } : { felles: { ...f, klar } });
+    }
     const COMMAND = {
+      felles: () => fellesStart(),
+      flytt: (arg) => fellesFlytt(arg),
+      enig: (arg, id) => fellesEnig(id),
       vis: () => { if (st.value.phase === 'rank' && ranked.value.length) reveal(); },
       bytt: () => { if (st.value.phase === 'rank') swapCategory(); },
       endre: () => { if (st.value.phase === 'talk') backToRank(); },
@@ -453,7 +476,7 @@ createApp({
         const [n, what, arg] = String(notes(NOTES)[p.id] || '').split(' ');
         if (n !== String(st.value.cmd || 0) || !COMMAND[what]) continue;
         setState({ cmd: (st.value.cmd || 0) + 1 });
-        Promise.resolve(COMMAND[what](arg)).catch((e) => { error.value = e.message; });
+        Promise.resolve(COMMAND[what](arg, p.id)).catch((e) => { error.value = e.message; });
         return;
       }
     });
@@ -629,7 +652,7 @@ createApp({
     return {
       screen, error, busyText, uid, code, name, joinCode, st, round, cat, players, me, submitted, ranked, allDone,
       placeOf, confirming, menuOpen, canReady, isReady, readyCount, allReady, toggleReady, command, menuCommand, goOut, joinUrl, shortUrl, qrSvg, draft, mine, sending,
-      scores, createRoom, openLocked, pin, locked, alltime, join, leave, startGame, swapCategory, reveal, backToRank, finish, keepPlaying, newGame, kick, endRoom, now, playedRounds, evening, myPairs, myEvening, focus, ITEM_COLORS, bumpPath, nextRoundBtn,
+      felles, scores, createRoom, openLocked, pin, locked, alltime, join, leave, startGame, swapCategory, reveal, backToRank, finish, keepPlaying, newGame, kick, endRoom, now, playedRounds, evening, myPairs, myEvening, focus, ITEM_COLORS, bumpPath, nextRoundBtn,
       RHT: RH.THEMES, fullscreen, moveDraft, theme, themeVars, icon, catIcon, muted, toggleMute, opener, introStage, openerClick, showOpener, submit, unsubmit, myPlace,
       cleanCode: S.cleanCode
     };
