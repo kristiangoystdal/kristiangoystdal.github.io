@@ -151,3 +151,15 @@ input:focus-visible, button:focus-visible, label.valg:focus-within, a:focus-visi
 .klarliste span { padding: 6px 12px; border-radius: 99px; border: 1px solid var(--kant); font-size: 0.95rem; }
 .klarliste .ok { border-color: #6fd47a; color: #6fd47a; }
 .lukk { background: none; border: 0; color: var(--dempet); font: inherit; font-size: 0.9rem; cursor: pointer; padding: 6px 0; }
+
+/* Valg med forklaring, og spor etter faren på brettet */
+.valg span small { display: block; margin-top: 3px; font-weight: 400; font-size: 0.82rem; color: var(--dempet); }
+.rute.gjorme { background: #3a2c1f; }
+.rute.aske { background: #2b2623; }
+.rute.stein { background: #3b3835; }
+.rute.barr { background: #4a3322; }
+.rute.fare.gjorme, .rute.fare.aske, .rute.fare.stein { background: repeating-linear-gradient(45deg, rgba(214, 58, 47, 0.55) 0 6px, rgba(214, 58, 47, 0.3) 6px 12px); }
+.rute .spor { color: var(--dempet); opacity: 0.7; }
+.brikke.rival.alliert { color: #6fd47a; }
+.stat span + span { display: block; }
+.stater > .stat:only-child { grid-column: 1 / -1; }

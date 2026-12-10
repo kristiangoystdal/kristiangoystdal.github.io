@@ -69,7 +69,7 @@
     {
       "href": "#arena",
       "title": "Arenaen endrer seg",
-      "desc": "Flytt hemmelig mens arenaen slår til. Brettet vises på TV-en, trekkene dine gjør du på mobilen.",
+      "desc": "Duell på et brett som forandrer seg. Faren treffer ikke alltid der den sier.",
       "show": true,
       "icon": "arena",
       "theme": "arena",
@@ -78,7 +78,7 @@
     {
       "href": "#arena",
       "title": "Sponsorpoeng",
-      "desc": "By på gavene og spill for galleriet. Mest poeng etter åtte runder vinner.",
+      "desc": "By på gavene og spill for galleriet. Rykte åpner nye grep, og gavene er ikke alltid det de ser ut til.",
       "show": true,
       "icon": "arena",
       "theme": "arena",
@@ -87,11 +87,38 @@
     {
       "href": "#arena",
       "title": "Mentor og deltaker",
-      "desc": "Samarbeid: mentoren ser alt, deltakeren ser bare det som er nær. Overlev ti dager.",
+      "desc": "Samarbeid: mentoren ser alt, deltakeren ser bare det som er nær. Været og tilfeldighetene bestemmer.",
       "show": true,
       "icon": "arena",
       "theme": "arena",
       "game": "mentor"
+    },
+    {
+      "href": "#arena",
+      "title": "Overlevelsen",
+      "desc": "Samarbeid mot arenaen: spaneren ser hva som kommer, pakkeren ser hva dere har.",
+      "show": true,
+      "icon": "arena",
+      "theme": "arena",
+      "game": "overlevelsen"
+    },
+    {
+      "href": "#arena",
+      "title": "Forsyningsdrop",
+      "desc": "To rivaler og tre andre deltakere. Handle, bygg allianser og svik.",
+      "show": true,
+      "icon": "arena",
+      "theme": "arena",
+      "game": "forsyning"
+    },
+    {
+      "href": "#arena",
+      "title": "Alliansen",
+      "desc": "Bygg en allianse sammen og finn ut hvem som ikke er til å stole på.",
+      "show": true,
+      "icon": "arena",
+      "theme": "arena",
+      "game": "alliansen"
     }
   ]
 }

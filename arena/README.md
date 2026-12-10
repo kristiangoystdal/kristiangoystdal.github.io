@@ -1,6 +1,6 @@
 # Arena
 
-Tre spill for to. Alt ligger på forsiden: romlinjen og de tre spillkortene i Arena-blokken, og spillet åpnes som et lag over forsiden. Det finnes ingen egen Arena-side.
+Seks spill for to. Alt ligger på forsiden: romlinjen og de tre spillkortene i Arena-blokken, og spillet åpnes som et lag over forsiden. Det finnes ingen egen Arena-side.
 
 - En enhet (TV eller PC) lager rommet og viser det felles brettet. Den er verten og kjører spillogikken.
 - To mobiler kobler til med koden og er fjernkontroll: de velger spill, gjør trekkene og ser sine egne ting (mentoren ser hele kartet, deltakeren bare nærmiljøet).

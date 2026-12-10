@@ -15,3 +15,12 @@ export const manh = (p, q) => Math.abs(p.x - q.x) + Math.abs(p.y - q.y);
 export const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const kopi = (x) => JSON.parse(JSON.stringify(x));
 export const hjerter = (n, maks) => '♥'.repeat(Math.max(0, n)) + '<span class="tom">' + '♥'.repeat(Math.max(0, maks - Math.max(0, n))) + '</span>';
+// Tilfeldighet og flagg som flere spill deler.
+export const sjanse = (r, p) => r() < p;
+export const tall = (r, lo, hi) => lo + Math.floor(r() * (hi - lo + 1));
+export function vekta(r, liste) {
+  let t = r() * liste.reduce((s, [, w]) => s + w, 0);
+  for (const [x, w] of liste) { if (t < w) return x; t -= w; }
+  return liste[liste.length - 1][0];
+}
+export const hash = (s) => { let h = 7; for (const c of String(s)) h = (Math.imul(h, 31) + c.charCodeAt(0)) | 0; return h >>> 0; };
