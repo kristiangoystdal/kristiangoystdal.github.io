@@ -88,7 +88,7 @@ export class DuoApp {
           seats: (s) => ((this.seats = s), this.renderLobby()),
           setup: (p, st) => ((this.setups = { ...this.setups, [p]: st }), this.showLobbyStage(), this.renderLobby()),
           input: (p, i) => this.onInput(p, i),
-        });
+        }, new URLSearchParams(location.search).get('rom') ?? '');
       } catch (e) {
         console.warn(e);
         this.mode = 'local';

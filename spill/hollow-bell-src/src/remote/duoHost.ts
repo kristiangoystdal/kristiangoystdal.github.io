@@ -3,7 +3,7 @@
 import { onDisconnect, onValue, ref, remove, set, update, type Unsubscribe } from 'firebase/database';
 import qrcode from 'qrcode-generator';
 import type { PlayerId } from '../engine/duo';
-import { connect, firebaseConfigured, newCode, ROOT } from './firebase';
+import { cleanCode, CODE_LENGTH, connect, firebaseConfigured, newCode, ROOT } from './firebase';
 
 export type DuoPhoneChoice = { id: string; n: number; label: string; locked: boolean; lockedHint: string | null };
 
@@ -48,9 +48,10 @@ export type DuoRoom = {
 
 export const duoRoomAvailable = firebaseConfigured;
 
-export async function createDuoRoom(events: DuoRoomEvents): Promise<DuoRoom> {
+export async function createDuoRoom(events: DuoRoomEvents, wanted = ''): Promise<DuoRoom> {
   const { db, uid } = await connect();
-  const code = newCode();
+  const pick = cleanCode(wanted);
+  const code = pick.length === CODE_LENGTH ? pick : newCode();
   const path = `${ROOT}/${code}`;
   const room = ref(db, path);
   await set(room, { host: uid, created: Date.now(), state: JSON.stringify({ rev: 0, mode: 'duo', screen: 'lobby' }) });

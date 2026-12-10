@@ -23,4 +23,7 @@ else {
     void new DuoApp(stage, audio, document.getElementById('ui')!, () => app.showTitle()).open();
   };
   app.showTitle();
+  // Sent here from the room on the front page: the TV opens the two-player room with the room's code.
+  const q = new URLSearchParams(location.search);
+  if (q.has('vert') && q.get('rom')) app.onDuo();
 }

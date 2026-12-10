@@ -19,9 +19,10 @@ const EMULATOR = import.meta.env.VITE_FIREBASE_EMULATOR as string | undefined;
 if (EMULATOR) Object.assign(CONFIG, { projectId: 'demo-minigames', apiKey: 'demo-key', appId: '', databaseURL: `http://${EMULATOR}?ns=demo-minigames-default-rtdb` });
 
 export const ROOT = 'hollowbell';
-export const CODE_LENGTH = 6;
-// No 0/O or 1/I/L, which are easy to mix up. Must match the code pattern in the database rules.
-const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+export const CODE_LENGTH = 4;
+// New codes use letters without I, L and O. Any four letters or digits are accepted, so a code chosen on the front page works too.
+// Must match the code pattern in the database rules.
+const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 export const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(CODE_LENGTH)), (b) => ALPHABET[b % ALPHABET.length]).join('');
 export const cleanCode = (t: string) => t.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE_LENGTH);
 export const MAX_AGE_MS = 12 * 60 * 60 * 1000;

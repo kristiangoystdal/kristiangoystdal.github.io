@@ -140,7 +140,7 @@ describe('rangeringshatten', () => {
  * The Hollow Bell (spill/hollow-bell-src): the PC writes the room in hollowbell/<CODE>,
  * the phone remote only writes hollowbell/<CODE>/input.
  */
-const HB = 'hollowbell/K7QM2P'
+const HB = 'hollowbell/K7QM'
 const hbRoom = (host: string) => ({ host, created: 1, state: '{"rev":1}' })
 const hbInput = (from: string, extra: Record<string, unknown> = {}) => ({ choiceId: '2', rev: 1, from, at: 1, ...extra })
 

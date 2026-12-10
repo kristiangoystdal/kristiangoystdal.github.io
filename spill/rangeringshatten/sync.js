@@ -16,8 +16,8 @@ const ROOT = 'rangeringshatten';
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 export const CODE_LENGTH = 4;
 export const cleanCode = (t) => String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE_LENGTH);
-export const isLocked = (c) => /^\d{4}$/.test(c);
-export const validCode = (t) => isLocked(t) || new RegExp('^[' + ALPHABET + ']{' + CODE_LENGTH + '}$').test(t);
+export const isLocked = (c) => c === '1210';
+export const validCode = (t) => /^[A-Z0-9]{4}$/.test(t);
 const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(CODE_LENGTH)), (b) => ALPHABET[b % ALPHABET.length]).join('');
 
 const TIMEOUT = 12000;
@@ -52,9 +52,9 @@ export async function connect() {
 const room = (code, ...path) => ref(db, [ROOT, code, ...path].join('/'));
 
 /** Lager et nytt rom med en ledig kode. */
-export async function createRoom(state) {
+export async function createRoom(state, onsket) {
   for (let i = 0; i < 8; i++) {
-    const code = newCode();
+    const code = i === 0 && onsket && validCode(onsket) && !isLocked(onsket) ? onsket : newCode();
     const taken = await withTimeout(get(room(code, 'host')));
     if (taken.exists()) continue;
     await withTimeout(set(room(code), { host: uid, created: serverTimestamp(), state: JSON.stringify(state) }));

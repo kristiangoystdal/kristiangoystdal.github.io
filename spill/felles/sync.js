@@ -19,8 +19,8 @@ const SEATS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 /** Plassene i et rom. Det faste rommet er for to. */
 export const seatsIn = (code) => (isLocked(code) ? SEATS.slice(0, 2) : SEATS);
 export const cleanCode = (t) => String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE_LENGTH);
-export const isLocked = (c) => /^\d{4}$/.test(c);
-export const validCode = (c) => isLocked(c) || new RegExp(`^[${ALPHABET}]{${CODE_LENGTH}}$`).test(c);
+export const isLocked = (c) => c === '1210';
+export const validCode = (c) => /^[A-Z0-9]{4}$/.test(c);
 const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(CODE_LENGTH)), (b) => ALPHABET[b % ALPHABET.length]).join('');
 
 const TIMEOUT = 12000;
@@ -59,9 +59,9 @@ export async function readRoom(code) {
 }
 
 /** Lager et nytt rom med en ledig kode. */
-export async function createRoom(state) {
+export async function createRoom(state, onsket) {
   for (let i = 0; i < 8; i++) {
-    const code = newCode();
+    const code = i === 0 && onsket && validCode(onsket) && !isLocked(onsket) ? onsket : newCode();
     if (await readRoom(code)) continue;
     if (await tryWrite(set(room(code), { host: uid, created: serverTimestamp(), state: JSON.stringify(state) }))) return code;
   }
