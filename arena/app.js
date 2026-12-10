@@ -56,11 +56,11 @@ function nullstill(melding) {
 }
 
 // ---------- rom og spillere ----------
-async function lagRom() {
+async function lagRom(onsket) {
   await kjør('Lager rom …', async () => {
     await kobl();
     S = nyttRom();
-    kode = await sync.createRoom(S);
+    kode = await sync.createRoom(S, onsket);
     rolle = 'tv'; vis = true; panel = false;
     stopp = sync.watch(kode, påRom);
     husk();
@@ -70,7 +70,7 @@ async function bliMed(c, n) {
   lagreNavn(n);
   await kjør('Kobler til …', async () => {
     c = sync ? sync.cleanCode(c) : c;
-    if (!sync || !sync.validCode(c)) throw new Error('Koden er fire bokstaver.');
+    if (!sync || !sync.validCode(c)) throw new Error('Koden er fire tegn (bokstaver eller tall).');
     await kobl();
     const h = await sync.roomHost(c);
     if (!h) throw new Error(`Fant ikke rommet ${c}.`);
@@ -234,11 +234,11 @@ function mobilVisning() {
 
 // ---------- forsiden: romlinjen og spillkortene ----------
 function stripHtml() {
-  const rom = (params.get('rom') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+  const rom = (params.get('rom') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
   if (opptatt) return `<p class="rs-info">${esc(opptatt)}</p>`;
   if (!S) {
     return `<form class="rs-rad" data-a="bli"><input id="arenaNavn" maxlength="20" autocomplete="nickname" placeholder="Navnet ditt (mobil)" value="${esc(navn)}" aria-label="Navn"><input id="arenaKode" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="KODE" value="${esc(rom)}" aria-label="Romkode"><button type="submit"${sync ? '' : ' disabled'}>Koble til</button></form>
-      <p class="rs-info">Eller <button type="button" class="rs-lenke" data-a="lag"${sync ? '' : ' disabled'}>lag rom på denne skjermen</button> (TV eller PC)</p>${feil ? `<p class="rs-feil" role="alert">${esc(feil)}</p>` : ''}`;
+      <p class="rs-info">Eller <button type="button" class="rs-lenke" data-a="lag"${sync ? '' : ' disabled'}>lag rom på denne skjermen</button> (TV eller PC). Skriv en fast kode i feltet først hvis du vil bruke den.</p>${feil ? `<p class="rs-feil" role="alert">${esc(feil)}</p>` : ''}`;
   }
   const folk = ['a', 'b'].map((s) => `<span class="rs-p${S.sete[s] ? ' inne' : ''}">${S.sete[s] ? esc(S.sete[s].navn) : 'venter …'}</span>`).join('');
   return `<div class="rs-tilkoblet"><span class="rs-kode">${esc(kode)}</span><span class="rs-folk">${rolle === 'tv' ? 'Brett' : 'Fjernkontroll'}: ${folk}</span><span class="rs-knapper"><button type="button" data-a="apne">Åpne</button><button type="button" class="rs-lenke" data-a="koble">Koble fra</button></span></div>${feil ? `<p class="rs-feil" role="alert">${esc(feil)}</p>` : ''}`;
@@ -293,7 +293,7 @@ if (strip) {
   strip.addEventListener('click', (e) => {
     const k = e.target.closest('[data-a]');
     if (!k || k.tagName === 'FORM' || k.disabled) return;
-    if (k.dataset.a === 'lag') lagRom();
+    if (k.dataset.a === 'lag') { const kk = document.getElementById('arenaKode'); lagRom(kk && sync && sync.validCode(sync.cleanCode(kk.value)) ? sync.cleanCode(kk.value) : undefined); }
     else if (k.dataset.a === 'apne') { vis = true; panel = false; tegn(); }
     else if (k.dataset.a === 'koble') koble();
   });
@@ -302,7 +302,7 @@ if (strip) {
     bliMed(document.getElementById('arenaKode').value, document.getElementById('arenaNavn').value);
   });
   strip.addEventListener('input', (e) => {
-    if (e.target.id === 'arenaKode') e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+    if (e.target.id === 'arenaKode') e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
   });
 }
 document.querySelectorAll('[data-spill]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); kortKlikk(a.dataset.spill); }));

@@ -2,8 +2,8 @@
 // nettleser kan spille mot hverandre uten Firebase (til testing).
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 export const CODE_LENGTH = 4;
-export const cleanCode = (t) => String(t || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, CODE_LENGTH);
-export const validCode = (t) => new RegExp('^[' + ALPHABET + ']{' + CODE_LENGTH + '}$').test(t);
+export const cleanCode = (t) => String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE_LENGTH);
+export const validCode = (t) => /^[A-Z0-9]{4}$/.test(t);
 const KEY = (c) => 'arena-mem-' + c;
 const lesRom = (c) => { try { return JSON.parse(localStorage.getItem(KEY(c))); } catch { return null; } };
 const lagre = (c, v) => { if (v) localStorage.setItem(KEY(c), JSON.stringify(v)); else localStorage.removeItem(KEY(c)); };
@@ -18,8 +18,8 @@ export async function connect() {
 const varsle = (c) => lyttere.forEach((l) => l.c === c && l.cb(lesRom(c)));
 window.addEventListener('storage', (e) => { if (e.key && e.key.startsWith('arena-mem-') && !e.key.endsWith('uid')) varsle(e.key.slice(10)); });
 const endre = (c, f) => { const r = lesRom(c); if (!r) return; f(r); lagre(c, r); varsle(c); };
-export async function createRoom(state) {
-  const c = Array.from({ length: 4 }, () => ALPHABET[Math.floor(Math.random() * ALPHABET.length)]).join('');
+export async function createRoom(state, onsket) {
+  const c = onsket && validCode(onsket) ? onsket : Array.from({ length: 4 }, () => ALPHABET[Math.floor(Math.random() * ALPHABET.length)]).join('');
   lagre(c, { host: uid, created: Date.now(), state: JSON.stringify(state) });
   return c;
 }

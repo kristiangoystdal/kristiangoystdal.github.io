@@ -4,7 +4,7 @@
 //   state    JSON: hovedmeny eller pågående spill
 //   players  <uid>: JSON { navn }        (hver mobil skriver bare sin egen)
 //   moves    <uid>: JSON { r, m }        (siste trekk fra hver mobil, r er runden trekket gjelder)
-// Koden er fire bokstaver uten I, L og O.
+// Koden er fire tegn (bokstaver eller tall). Tilfeldige koder er bokstaver uten I, L og O; verten kan også velge en fast kode.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-app.js';
 import { getDatabase, connectDatabaseEmulator, ref, get, set, remove, onValue, serverTimestamp } from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-database.js';
 import { getAuth, connectAuthEmulator, signInAnonymously } from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js';
@@ -12,8 +12,8 @@ import { getAuth, connectAuthEmulator, signInAnonymously } from 'https://www.gst
 const ROOT = 'arena';
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 export const CODE_LENGTH = 4;
-export const cleanCode = (t) => String(t || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, CODE_LENGTH);
-export const validCode = (t) => new RegExp('^[' + ALPHABET + ']{' + CODE_LENGTH + '}$').test(t);
+export const cleanCode = (t) => String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE_LENGTH);
+export const validCode = (t) => /^[A-Z0-9]{4}$/.test(t);
 const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(CODE_LENGTH)), (b) => ALPHABET[b % ALPHABET.length]).join('');
 const TIMEOUT = 12000;
 const withTimeout = (p) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('Fikk ikke kontakt med databasen. Sjekk nettet og prøv igjen.')), TIMEOUT))]);
@@ -42,7 +42,8 @@ export async function connect() {
 }
 const room = (code, ...path) => ref(db, [ROOT, code, ...path].join('/'));
 
-export async function createRoom(state) {
+export async function createRoom(state, onsket) {
+  if (onsket && validCode(onsket)) { await withTimeout(set(room(onsket), { host: uid, created: serverTimestamp(), state: JSON.stringify(state) })); return onsket; }
   for (let i = 0; i < 8; i++) {
     const code = newCode();
     if ((await withTimeout(get(room(code, 'host')))).exists()) continue;
