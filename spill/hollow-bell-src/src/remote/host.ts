@@ -28,11 +28,11 @@ export const remoteAvailable = firebaseConfigured;
 export async function createRemote(onInput: (i: RemoteInput) => void): Promise<Remote> {
   const { db, uid } = await connect();
   const code = newCode();
-  const room = ref(db, `${ROOT}/${code}`);
+  const room = ref(db, `rom/${code}/${ROOT}`);
   await set(room, { host: uid, created: Date.now(), state: JSON.stringify({ rev: 0, screen: 'title' }) });
   await onDisconnect(room).remove();
   let lastRev = -1;
-  const unsub: Unsubscribe = onValue(ref(db, `${ROOT}/${code}/input`), (snap) => {
+  const unsub: Unsubscribe = onValue(ref(db, `rom/${code}/${ROOT}/input`), (snap) => {
     const v = snap.val() as RemoteInput | null;
     if (!v || v.at === lastRev) return;
     lastRev = v.at;

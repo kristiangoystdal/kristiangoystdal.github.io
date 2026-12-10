@@ -27,22 +27,22 @@ const nobody = () => env.unauthenticatedContext().database()
  * Alle spillene står i samme fil, fordi testfilene ellers tømmer databasen for hverandre.
  */
 const mac = () => env.authenticatedContext('mac').database()
-const R = 'rangeringshatten/KQQM'
+const R = 'rom/KQQM/rangeringshatten'
 const newRoom = (host = 'mac') => ({ host, created: 1, state: '{"phase":"lobby"}' })
 const seed = () => env.withSecurityRulesDisabled((c) => set(ref(c.database(), R), newRoom()))
 
 describe('rangeringshatten', () => {
   it('innloggede kan lage et rom med seg selv som vert', async () => {
     await assertSucceeds(set(ref(mac(), R), newRoom()))
-    await assertFails(set(ref(nobody(), 'rangeringshatten/KQQN'), newRoom()))
-    await assertFails(set(ref(ada(), 'rangeringshatten/KQQP'), newRoom('mac')))
-    await assertFails(set(ref(ada(), 'rangeringshatten/KQQR'), { host: 'ada', created: 1 }))
+    await assertFails(set(ref(nobody(), 'rom/KQQN/rangeringshatten'), newRoom()))
+    await assertFails(set(ref(ada(), 'rom/KQQP/rangeringshatten'), newRoom('mac')))
+    await assertFails(set(ref(ada(), 'rom/KQQR/rangeringshatten'), { host: 'ada', created: 1 }))
   })
 
   it('koden må ha fire bokstaver uten de som er lette å forveksle', async () => {
-    await assertFails(set(ref(mac(), 'rangeringshatten/KQQ2'), newRoom()))
-    await assertFails(set(ref(mac(), 'rangeringshatten/kqqm'), newRoom()))
-    await assertFails(set(ref(mac(), 'rangeringshatten/KQQMX'), newRoom()))
+    await assertFails(set(ref(mac(), 'rom/KQQ2/rangeringshatten'), newRoom()))
+    await assertFails(set(ref(mac(), 'rom/kqqm/rangeringshatten'), newRoom()))
+    await assertFails(set(ref(mac(), 'rom/KQQMX/rangeringshatten'), newRoom()))
   })
 
   it('bare verten endrer spillet og kan slette rommet', async () => {
@@ -81,9 +81,9 @@ describe('rangeringshatten', () => {
   })
 
   describe('det faste rommet, 1210, med plassene fra Spillkveld', () => {
-    const L = 'rangeringshatten/1210'
+    const L = 'rom/1210/rangeringshatten'
     const cy = () => env.authenticatedContext('cy').database()
-    const seats = (host = 'mac', b = 'bo') => env.withSecurityRulesDisabled((c) => set(ref(c.database(), 'spillkveld/1210'), { host, created: 1, state: '{}', players: { a: { uid: 'ada', name: 'Ada' }, b: { uid: b, name: 'Bo' } } }))
+    const seats = (host = 'mac', b = 'bo') => env.withSecurityRulesDisabled((c) => set(ref(c.database(), 'rom/1210/spillkveld'), { host, created: 1, state: '{}', players: { a: { uid: 'ada', name: 'Ada' }, b: { uid: b, name: 'Bo' } } }))
     const seedLocked = () => env.withSecurityRulesDisabled((c) => set(ref(c.database(), L), { ...newRoom(), players: { ada: '{"name":"Ada"}' }, rankings: { r0: { ada: '[0]' }, r1: { ada: '[1]' } } }))
 
     it('bare TV-en i Spillkveld kan lage det', async () => {
@@ -91,7 +91,7 @@ describe('rangeringshatten', () => {
       await seats()
       await assertFails(set(ref(cy(), L), newRoom('cy')))
       await assertFails(set(ref(ada(), L), newRoom('ada')))
-      await assertFails(set(ref(mac(), 'rangeringshatten/1211'), newRoom()))
+      await assertFails(set(ref(mac(), 'rom/1211/rangeringshatten'), newRoom()))
       await assertSucceeds(set(ref(mac(), L), newRoom()))
     })
 
@@ -140,7 +140,7 @@ describe('rangeringshatten', () => {
  * The Hollow Bell (spill/hollow-bell-src): the PC writes the room in hollowbell/<CODE>,
  * the phone remote only writes hollowbell/<CODE>/input.
  */
-const HB = 'hollowbell/K7QM'
+const HB = 'rom/K7QM/hollowbell'
 const hbRoom = (host: string) => ({ host, created: 1, state: '{"rev":1}' })
 const hbInput = (from: string, extra: Record<string, unknown> = {}) => ({ choiceId: '2', rev: 1, from, at: 1, ...extra })
 
@@ -151,7 +151,7 @@ describe('hollowbell', () => {
     await assertSucceeds(set(ref(ada(), HB), hbRoom('ada')))
     await assertFails(set(ref(bo(), HB + '/state'), '{}'))
     await assertSucceeds(set(ref(ada(), HB + '/state'), '{"rev":2}'))
-    await assertFails(set(ref(ada(), 'hollowbell/abc'), hbRoom('ada')))
+    await assertFails(set(ref(ada(), 'rom/abc/hollowbell'), hbRoom('ada')))
   })
   it('a phone can only write input, as itself, in a room that exists', async () => {
     await assertFails(set(ref(bo(), HB + '/input'), hbInput('bo')))
@@ -214,7 +214,7 @@ describe('hollowbell, two players', () => {
  */
 describe('spillkveld', () => {
   const cy = () => env.authenticatedContext('cy').database()
-  const U = 'spillkveld/KQMX', L = 'spillkveld/1210'
+  const U = 'rom/KQMX/spillkveld', L = 'rom/1210/spillkveld'
   const room = (host = 'mac') => ({ host, created: 1, state: '{"phase":"menu"}' })
   const me = (uid: string, name = 'Navn') => ({ uid, name })
   const seedRoom = (path: string, extra = {}) => env.withSecurityRulesDisabled((c) => set(ref(c.database(), path), { ...room(), ...extra }))
@@ -222,9 +222,9 @@ describe('spillkveld', () => {
 
   it('vanlige koder er fire bokstaver, og bare 1210 er lov med tall', async () => {
     await assertSucceeds(set(ref(mac(), U), room()))
-    for (const c of ['KQM2', 'kqmx', 'KQMXX', '1211', '0000', 'KOLI']) await assertFails(set(ref(mac(), 'spillkveld/' + c), room()))
-    await assertFails(set(ref(nobody(), 'spillkveld/ABCD'), room()))
-    await assertFails(set(ref(ada(), 'spillkveld/ABCE'), room('mac')))
+    for (const c of ['KQM2', 'kqmx', 'KQMXX', '1211', '0000', 'KOLI']) await assertFails(set(ref(mac(), 'rom/' + c + '/spillkveld'), room()))
+    await assertFails(set(ref(nobody(), 'rom/ABCD/spillkveld'), room()))
+    await assertFails(set(ref(ada(), 'rom/ABCE/spillkveld'), room('mac')))
   })
 
   it('vanlige rom har åtte plasser, én per enhet, og ingen kan ta en opptatt plass', async () => {
@@ -306,8 +306,8 @@ describe('spillkveld', () => {
 /** Brukte oppgaver, 👍/👎, egen modus og lagrede pakker (spill/felles/trekk.js og egen.js). */
 describe('uendelige runder og egen modus', () => {
   const cy = () => env.authenticatedContext('cy').database()
-  const U = 'spillkveld/KQMX'
-  const seed = (code = 'KQMX') => env.withSecurityRulesDisabled((c) => set(ref(c.database(), 'spillkveld/' + code), { host: 'mac', created: 1, state: '{}', players: { a: { uid: 'ada', name: 'Ada' }, b: { uid: 'bo', name: 'Bo' } } }))
+  const U = 'rom/KQMX/spillkveld'
+  const seed = (code = 'KQMX') => env.withSecurityRulesDisabled((c) => set(ref(c.database(), 'rom/' + code + '/spillkveld'), { host: 'mac', created: 1, state: '{}', players: { a: { uid: 'ada', name: 'Ada' }, b: { uid: 'bo', name: 'Bo' } } }))
 
   it('bare TV-en skriver brukte og sperrede oppgaver', async () => {
     await seed()

@@ -296,7 +296,7 @@ try {
   step('Ranking');
   // Store lister: bytt til en oppgave fra en liste, last TV-en på nytt, og stem den ned
   await enter('ranking');
-  const oppgave = async () => JSON.parse((await admin(`spillkveld/${code}`)).state).task;
+  const oppgave = async () => JSON.parse((await admin(`rom/${code}/spillkveld`)).state).task;
   let t = await oppgave();
   for (let i = 0; i < 25 && t.type !== 'liste'; i++) {
     const gammel = t.id;
@@ -307,13 +307,13 @@ try {
   for (const p of [p1, p2]) await p.locator('.sort-row span').filter({ hasText: t.innhold.items[7] }).first().waitFor();
   await tv.reload(); await tv.getByText(t.innhold.tekst).first().waitFor();
   assert.equal((await oppgave()).id, t.id);
-  assert(JSON.parse((await admin(`spillkveld/${code}/brukt`)).ranking).includes(t.id));
+  assert(JSON.parse((await admin(`rom/${code}/spillkveld/brukt`)).ranking).includes(t.id));
   for (const p of [p1, p2]) await p.getByRole('button', { name: 'Send listen' }).click();
   await tv.locator('.badge b').filter({ hasText: '100 %' }).waitFor();
   await shot(tv, 'liste-ranking'); await shot(p1, 'mobil-liste');
   await p1.locator('.thumbs button').last().click();
-  for (let j = 0; j < 50 && !JSON.parse((await admin(`spillkveld/${code}/sperret`))?.ranking || '[]').includes(t.id); j++) await tv.waitForTimeout(100);
-  assert(JSON.parse((await admin(`spillkveld/${code}/sperret`)).ranking).includes(t.id));
+  for (let j = 0; j < 50 && !JSON.parse((await admin(`rom/${code}/spillkveld/sperret`))?.ranking || '[]').includes(t.id); j++) await tv.waitForTimeout(100);
+  assert(JSON.parse((await admin(`rom/${code}/spillkveld/sperret`)).ranking).includes(t.id));
   await stopAll(p1);
   step('store lister: trekk, omlasting og 👎');
   // Kjenner du meg?
@@ -339,7 +339,7 @@ try {
   await stopAll(p1); await enter('hjerne');
   for (let i = 1; i <= 8; i++) { await tv.getByText(`Forsøk ${i} av 8`).waitFor(); await ord(p1, 'en' + i); await ord(p2, 'to' + i); }
   await tv.getByText('Ikke samme hjerne i dag').waitFor(); await p2.getByRole('button', { name: 'Vi mente det samme sist' }).click(); await tv.getByText('Samme hjerne!').waitFor();
-  assert.equal(JSON.parse((await admin(`spillkveld/${code}`)).state).stats.hjerne.n, 2); assert.equal(JSON.parse((await admin(`spillkveld/${code}`)).state).stats.hjerne.sum, 200);
+  assert.equal(JSON.parse((await admin(`rom/${code}/spillkveld`)).state).stats.hjerne.n, 2); assert.equal(JSON.parse((await admin(`rom/${code}/spillkveld`)).state).stats.hjerne.sum, 200);
   await stopAll(p1);
   step('Samme hjerne: brukte ord, omlasting, klart, åtte forsøk og godkjenning');
   // Halv tegning
@@ -349,7 +349,7 @@ try {
   await tegn(p1, [[[.4, .95], [.3, .3], [.7, .3], [.6, .95]], [[.45, .5], [.5, .55]]]); await p1.getByRole('button', { name: 'Angre' }).click();
   await p1.locator('[aria-label="Farge 2"]').click(); await tegn(p1, [[[.5, .5], [.55, .6]]]);
   await shot(p1, 'mobil-tegning'); assert.equal(await p1.locator('.pad path:not(.mark)').count(), 2);
-  for (let j = 0; j < 50 && JSON.parse((await admin(`spillkveld/${code}/tegninger/a`)) || '{"s":[]}').s.length < 2; j++) await tv.waitForTimeout(100);
+  for (let j = 0; j < 50 && JSON.parse((await admin(`rom/${code}/spillkveld/tegninger/a`)) || '{"s":[]}').s.length < 2; j++) await tv.waitForTimeout(100);
   await p1.reload(); await p1.locator('.pad path:not(.mark)').nth(1).waitFor({ state: 'attached' }); assert.equal(await tv.locator('.figures').count(), 0);
   await p1.getByRole('button', { name: 'Ferdig', exact: true }).click(); await p1.getByText('Venter på Bo').waitFor();
   await tegn(p2, [[[.4, .05], [.4, .9]], [[.6, .05], [.6, .9]], [[.2, .5], [.8, .5]]]); await p2.getByRole('button', { name: 'Ferdig', exact: true }).click();
@@ -361,7 +361,7 @@ try {
   step('Halv tegning: angre, farge, omlasting, figur på TV-en, og tiden ute');
   // Midt imellom: Ada gir hint først, Bo neste gang
   await enter('midt');
-  const mal = JSON.parse((await admin(`spillkveld/${code}`)).state).midt.mal.a;
+  const mal = JSON.parse((await admin(`rom/${code}/spillkveld`)).state).midt.mal.a;
   await p2.getByText('Ada skriver et hint').waitFor(); assert.equal(await p2.locator('.flag').count(), 0);
   await p1.locator('.word input').fill('Rundt 20'); await p1.getByText('Tall er ikke lov').waitFor(); assert(await p1.getByRole('button', { name: 'Send hintet' }).isDisabled());
   await p1.reload(); await p1.locator('.word input').fill('<i>Kakao</i>'); await shot(p1, 'mobil-midt'); await p1.getByRole('button', { name: 'Send hintet' }).click();
@@ -405,7 +405,7 @@ try {
   await lock(tv); await score(p1);
   await tv.getByText('Dere er enige 1 av 1 ganger').waitFor();
   await stopAll(p1);
-  assert.equal(JSON.parse(await admin('spillkveld/1210/brukt/men')).length, 1);
+  assert.equal(JSON.parse(await admin('rom/1210/spillkveld/brukt/men')).length, 1);
   step('fast rom: stilling og brukte oppgaver huskes etter lukking');
   // Plassene fra før spillene ble delt opp gjelder fortsatt: samme rom, gammel øktnøkkel.
   for (const p of [tv, p1]) { await p.evaluate(() => { const k = 'spill-session-v1'; localStorage.setItem('uenig-session-v1', localStorage.getItem(k)); localStorage.removeItem(k); }); await p.reload(); }

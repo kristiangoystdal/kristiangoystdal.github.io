@@ -1,4 +1,4 @@
-// Alt som snakker med Firebase. Et rom ligger i arena/<KODE>:
+// Alt som snakker med Firebase. Et rom ligger i rom/<KODE>/arena:
 //   host     uid-en til den som laget rommet (bare verten kan endre state)
 //   created  når rommet ble laget
 //   state    JSON: hovedmeny eller pågående spill
@@ -40,7 +40,7 @@ export async function connect() {
   uid = auth.currentUser ? auth.currentUser.uid : (await withTimeout(signInAnonymously(auth))).user.uid;
   return uid;
 }
-const room = (code, ...path) => ref(db, [ROOT, code, ...path].join('/'));
+const room = (code, ...path) => ref(db, ['rom', code, ROOT, ...path].join('/'));
 
 // ---------- Låste rom ----------
 // Et låst rom har et passord (pins/<KODE>, ingen kan lese det). Den som kan passordet, skriver uid-en sin til access/<KODE>/<uid>
@@ -114,3 +114,27 @@ export const writePlayer = (code, p) => withTimeout(set(room(code, 'players', ui
 export const writeMove = (code, r, m) => withTimeout(set(room(code, 'moves', uid), JSON.stringify({ r, m })));
 export const clearMoves = (code) => withTimeout(remove(room(code, 'moves')));
 export const deleteRoom = async (code) => { if (isLocked(code)) return; await withTimeout(remove(room(code))); };
+
+/** Gir beskjed når kontakten med databasen går og kommer. */
+export const watchConnection = (cb) => onValue(ref(db, '.info/connected'), (snap) => cb(!!snap.val()));
+
+/** Flytter den gamle dataen i rom 1210 (spillkveld/1210 osv.) til rom/1210/<spill>. Rører bare spill som ikke har data i det nye rommet. */
+export async function migrate1210() {
+  const strip = { spillkveld: ['players'], rangeringshatten: [], hollowbell: ['players', 'input', 'inputs'] };
+  return guarded('1210', async () => {
+    const flyttet = [];
+    for (const g of Object.keys(strip)) {
+      const ny = ref(db, `rom/1210/${g}`);
+      if ((await withTimeout(get(ny))).exists()) continue;
+      let gammel;
+      try { gammel = await withTimeout(get(ref(db, `${g}/1210`))); } catch (e) { continue; }
+      if (!gammel.exists()) continue;
+      const d = gammel.val();
+      strip[g].forEach((k) => delete d[k]);
+      d.host = uid;
+      await withTimeout(set(ny, d));
+      flyttet.push(g);
+    }
+    return flyttet;
+  });
+}

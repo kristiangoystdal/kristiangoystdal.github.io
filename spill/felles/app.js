@@ -398,7 +398,7 @@ registrer(createApp({
       if (!n) { error.value = 'Skriv navnet ditt.'; return; }
       return busy('Kobler til', async () => {
         uid.value = await S.connect();
-        await S.takeSeat(c, n);
+        await S.takeSeat(c, n, params.get('plass'));
         save(NAME, n);
         await follow(c, 'player');
       });
