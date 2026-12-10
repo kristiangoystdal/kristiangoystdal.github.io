@@ -43,6 +43,19 @@ function similarity(a, b) {
   const max = SIZE * SIZE / 2;
   return Math.round(100 * (1 - d / max));
 }
+/** Den felles listen: tingene sortert etter snittplasseringen. Likt snitt avgjøres av den første listen. */
+function consensus(lists) {
+  const avg = (item) => lists.reduce((t, o) => t + o.indexOf(item), 0) / lists.length;
+  return [...Array(SIZE).keys()].sort((x, y) => avg(x) - avg(y) || lists[0].indexOf(x) - lists[0].indexOf(y));
+}
+/** Poeng for en runde. Med to spillere finnes ingen flertall, så begge får like mange poeng etter hvor like listene er. Fra tre og opp får hver poeng etter hvor nær den felles listen man var (0–4). */
+function roundPoints(lists) {
+  if (lists.length < 2) return null;
+  const felles = consensus(lists.map((x) => x.o));
+  const delt = lists.length === 2;
+  const pts = lists.map((x) => ({ p: x.p, pts: Math.round((delt ? similarity(lists[0].o, lists[1].o) : similarity(x.o, felles)) / 25) }));
+  return { felles, delt, pts };
+}
 /** Fargen til hver ting i sammenligningen. */
 const ITEM_COLORS = ['#f5b941', '#e8604f', '#4fa6e8', '#5cc483', '#b583ea', '#ea7fb9', '#47d2c6', '#e8924f'];
 
@@ -194,7 +207,7 @@ createApp({
       });
       const split = items.slice().sort((x, y) => y.spread - x.spread)[0];
       return {
-        r, cat: c, lists, pairs: pairsOf(lists),
+        r, cat: c, lists, pairs: pairsOf(lists), poeng: roundPoints(lists),
         split: lists.length > 1 && split.spread >= 2 ? split : null,
         same: lists.length > 1 ? items.filter((x) => x.spread <= 1).map((x) => x.name) : [],
         top3: lists.length > 1 ? items.filter((x) => x.top3).map((x) => x.name) : [],
@@ -207,6 +220,18 @@ createApp({
       const out = [];
       for (let r = 0; r <= last; r++) { const x = roundSummary(r); if (x) out.push(x); }
       return out;
+    });
+    /** Poengene til hver spiller gjennom kvelden. */
+    const scores = computed(() => {
+      const t = {};
+      playedRounds.value.forEach((x) => x.poeng && x.poeng.pts.forEach((y) => { t[y.p.id] = (t[y.p.id] || 0) + y.pts; }));
+      return players.value.filter((p) => t[p.id] !== undefined).map((p) => ({ p, pts: t[p.id] })).sort((x, y) => y.pts - x.pts);
+    });
+    // Poengene i rommet samles på forsiden: verten skriver summen per navn.
+    watch(() => (screen.value === 'host' ? JSON.stringify(scores.value.map((x) => [x.p.name, x.pts])) : ''), (v) => {
+      if (!v || !code.value) return;
+      const tabell = Object.fromEntries(JSON.parse(v).filter(([n, p]) => n && p > 0));
+      if (Object.keys(tabell).length) S.writePoints(code.value, tabell).catch(() => {});
     });
     /** Hele kvelden: hvor like hvert par har vært i snitt, over rundene begge var med på. */
     const evening = computed(() => {
@@ -604,7 +629,7 @@ createApp({
     return {
       screen, error, busyText, uid, code, name, joinCode, st, round, cat, players, me, submitted, ranked, allDone,
       placeOf, confirming, menuOpen, canReady, isReady, readyCount, allReady, toggleReady, command, menuCommand, goOut, joinUrl, shortUrl, qrSvg, draft, mine, sending,
-      createRoom, openLocked, pin, locked, alltime, join, leave, startGame, swapCategory, reveal, backToRank, finish, keepPlaying, newGame, kick, endRoom, now, playedRounds, evening, myPairs, myEvening, focus, ITEM_COLORS, bumpPath, nextRoundBtn,
+      scores, createRoom, openLocked, pin, locked, alltime, join, leave, startGame, swapCategory, reveal, backToRank, finish, keepPlaying, newGame, kick, endRoom, now, playedRounds, evening, myPairs, myEvening, focus, ITEM_COLORS, bumpPath, nextRoundBtn,
       RHT: RH.THEMES, fullscreen, moveDraft, theme, themeVars, icon, catIcon, muted, toggleMute, opener, introStage, openerClick, showOpener, submit, unsubmit, myPlace,
       cleanCode: S.cleanCode
     };

@@ -505,6 +505,13 @@ registrer(createApp({
     }
     /** Poeng til alle som er med, like mye til hver (samarbeid). */
     const allePoeng = (s, n) => (n > 0 ? addPointsTo(s, Object.fromEntries(ids.value.map((x) => [x, n]))) : s.points);
+    /** Rangering: med to spillere får begge poeng etter hvor like listene er. Fra tre og opp får hver poeng etter hvor nær den felles listen man var. */
+    function rankPoeng(s, k, simNow) {
+      if (ids.value.length < 3) return allePoeng(s, Math.max(1, Math.round(simNow / 25)));
+      const felles = R.consensus(ids.value.map((x) => k.lists[x]));
+      k.felles = felles;
+      return addPointsTo(s, Object.fromEntries(ids.value.map((x) => [x, Math.round(R.similarity(k.lists[x], felles) / 25)])));
+    }
     function reveal() {
       if (st.value.phase !== 'ask' || !allIn.value) return;
       const s = st.value, a = { ...answers.value };
@@ -588,7 +595,7 @@ registrer(createApp({
       }
       if (k.step === 'swap' || k.step === 'again') k.done = [...k.done, k.step];
       k.sims = [...k.sims, simNow];
-      setState({ phase: 'lists', rank: k, stats, points: first ? allePoeng(s, Math.max(1, Math.round(simNow / 25))) : s.points });
+      setState({ phase: 'lists', rank: k, stats, points: first ? rankPoeng(s, k, simNow) : s.points });
     }
     /** Ett bytte eller Ny sjanse: mobilene svarer på nytt, i en ny runde. */
     async function twist(step) {

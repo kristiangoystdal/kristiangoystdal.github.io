@@ -262,6 +262,7 @@
           <p v-else class="badge" aria-live="polite"><b>{{ sim }} %</b><span>like</span><small v-if="simBefore !== null">før {{ simBefore }} %</small></p>
         </div>
       </div>
+      <p v-if="rank.felles && st.phase === 'lists' && task.items" class="ends"><b>Felles liste:</b> {{ rank.felles.map((i) => task.items[i]).join(', ') }}. Poeng etter hvor nær den dere var.</p>
       <p class="ends"><template v-if="!two && rank.lists && st.phase === 'lists'"><b>{{ sim }} % like{{ simBefore !== null ? ' (før ' + simBefore + ' %)' : '' }}.</b>&nbsp;<template v-if="rank.fight !== null">{{ fightLeft }} sekunder. </template></template><template v-if="st.phase === 'rank' && rank.step === 'swap'">Flytt én ting hos den andre, og begrunn det.</template><template v-else-if="st.phase === 'rank' && rank.step === 'again'">Ranger på nytt.</template><template v-else-if="rank.fight !== null">Største krangel: {{ task.items[rank.fight] }}</template><template v-else-if="movedText">{{ movedText }}</template><template v-else-if="rank.lists">Øverst: {{ task.top.toLowerCase() }}. Nederst: {{ task.bottom.toLowerCase() }}.</template></p>
     </tv-runde>
 
