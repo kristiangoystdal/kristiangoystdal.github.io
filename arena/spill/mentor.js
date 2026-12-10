@@ -1,194 +1,190 @@
-// Mentor og deltaker: samarbeid. Deltakeren går i arenaen og ser bare nærmiljøet. Mentoren ser alt, men kan bare sende gaver og én kort beskjed per dag.
-// Været endrer hva som virker, gaver kan bli borte, og det deltakeren gjør i dag (feller, fred, utforsking) endrer hva som skjer senere.
-import { rng, velg, vekta, sjanse, tall, klem, annen, manh, esc, kopi, hjerter, hash } from '../kjerne.js';
+// Mentor og deltaker: samarbeid uten terninger i kampen. Mentoren ser hele kartet og kjenner farene, men kan bare sende noen få gaver og én kort beskjed.
+// Deltakeren ser bare nærområdet. Målet er å nå redningsstasjonen, eller i det minste overleve ti dager. Rivalene oppfører seg ulikt, og det må dere finne ut.
+import { rng, velg, annen, manh, esc, kopi, hjerter } from '../kjerne.js';
 
-export const info = { id: 'mentor', navn: 'Mentor og deltaker', hjelp: 'Samarbeid: mentoren ser alt, deltakeren ser bare det som er nær. Været og tilfeldighetene gjør at ingen dag er lik.', lengde: '10 dager · ca. 12 min' };
+export const info = { id: 'mentor', navn: 'Mentor og deltaker', hjelp: 'Samarbeid: mentoren ser alt, deltakeren ser bare det som er nær. Rivalene har ulik atferd, og én innsjø er forgiftet.', lengde: '10 dager · ca. 12 min' };
 const N = 9;
 const MAKS = 10;
-const HP = 7;
+const HP = 8;
 const BUDSJETT = 7;
-export const GAVER = { vann: ['Vann', 1], mat: ['Mat', 1], skjold: ['Skjold', 2], kart: ['Kart', 2], medisin: ['Medisin', 3], varsel: ['Varsel', 1] };
+export const GAVER = { vann: ['Vann', 1], mat: ['Mat', 1], skjold: ['Skjold', 2], kart: ['Kart', 2], medisin: ['Medisin', 3] };
 const RETN = { opp: [0, -1], ned: [0, 1], venstre: [-1, 0], hoyre: [1, 0] };
 const VAER = { klart: 'Klart vær', regn: 'Regn', storm: 'Storm', taake: 'Tåke' };
+const VAERTEKST = { klart: 'Godt sikt og vanlige regler.', regn: 'Står du stille eller hviler, fyller du flasken. Alle gaver kommer fram.', storm: 'Gaver kommer først i morgen. Deltakeren ser bare ett felt.', taake: 'Deltakeren ser bare ett felt, og rivalene jager bare på kort avstand.' };
 
-export function gaveliste(g) {
-  const l = ['vann', 'mat', 'skjold', 'kart'];
-  if (g.tillit >= 2) l.push('medisin');
-  if (g.rivaler.some((rv) => rv.hp > 0 && manh(rv, g.d) <= 4)) l.push('varsel');
-  return l;
-}
+export function gaveliste() { return Object.keys(GAVER); }
 export function deltakervalg(g) {
   const v = [['opp', 'Opp'], ['ned', 'Ned'], ['venstre', 'Venstre'], ['hoyre', 'Høyre'], ['bli', 'Bli stående'], ['hvile', 'Hvil (+1 liv)']].map(([id, tekst]) => ({ id, tekst }));
-  v.push({ id: 'skjul', tekst: 'Skjule deg', hint: 'Rivaler som ikke står ved siden av ser deg kanskje ikke.' });
-  v.push({ id: 'felle', tekst: 'Sette en felle her', hint: 'Skader en rival som går på den, og tar en dag.' });
-  v.push({ id: 'utforsk', tekst: 'Utforske omgivelsene', hint: 'Du ser langt i dag, men kan tiltrekke deg oppmerksomhet.' });
-  if (g.rivaler.some((rv) => rv.hp > 0 && !rv.alliert && manh(rv, g.d) <= 1)) v.push({ id: 'fred', tekst: 'Foreslå våpenhvile', hint: 'En rival står ved siden av deg. Det kan gå begge veier.' });
+  v.push({ id: 'skjul', tekst: 'Skjule deg', hint: 'Rivaler som ikke står ved siden av deg mister sporet i dag.' });
+  v.push({ id: 'felle', tekst: 'Sette en felle her', hint: 'En rival som går på den er ute av spill i tre dager. Du blir stående i dag.' });
+  v.push({ id: 'utforsk', tekst: 'Utforske omgivelsene', hint: 'Du ser fire felt rundt deg i dag, men jegerne vet hvor du er.' });
+  if (g.rivaler.some((rv) => rv.hp > 0 && !rv.alliert && manh(rv, g.d) <= 1)) v.push({ id: 'fred', tekst: 'Foreslå våpenhvile', hint: 'En rival står ved siden av deg. Ikke alle vil snakke.' });
   return v;
 }
-
-export function ny(seed, navn, opt = {}) {
-  const r = rng(seed);
-  const mentor = opt.mentor === 'b' ? 'b' : 'a';
-  const kart = Array.from({ length: N }, () => Array(N).fill('.'));
-  const sett = (tegn, antall) => {
-    let k = 0;
-    for (let t = 0; k < antall && t < 800; t++) {
-      const x = Math.floor(r() * N), y = Math.floor(r() * N);
-      if ((x <= 2 && y >= 6) || kart[y][x] !== '.') continue;
-      kart[y][x] = tegn;
-      k++;
-    }
-  };
-  sett('#', 12); sett('V', 2); sett('M', 3); sett('F', 7);
-  const rivaler = [];
-  for (let t = 0; rivaler.length < 3 && t < 800; t++) {
-    const x = Math.floor(r() * N), y = Math.floor(r() * N);
-    if (kart[y][x] === '#' || manh({ x, y }, { x: 1, y: 7 }) < 8) continue;
-    rivaler.push({ x, y, hp: 3, lamme: 0, alliert: false, brudd: 0 });
+const naboer = (x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [x + a, y + b]).filter(([a, b]) => a >= 0 && b >= 0 && a < N && b < N);
+function naa(kart, fra, mal) {
+  const seen = new Set([fra.x + ',' + fra.y]); const q = [fra];
+  while (q.length) {
+    const c = q.shift();
+    if (mal(c.x, c.y)) return true;
+    naboer(c.x, c.y).forEach(([x, y]) => { if (kart[y][x] !== '#' && !seen.has(x + ',' + y)) { seen.add(x + ',' + y); q.push({ x, y }); } });
   }
-  while (rivaler.length < 3) rivaler.push({ x: N - 1, y: 0, hp: 3, lamme: 0, alliert: false, brudd: 0 });
-  const g = { seed, navn, mentor, delt: annen(mentor), dag: 1, fase: 'mentor', kart, d: { x: 1, y: 7, hp: HP, torst: 0, skjold: 0 }, rivaler, budsjett: BUDSJETT, melding: '', kartDag: false, tillit: 0, senere: [], vaer: 'klart', felle: [], sist: '', varselDag: false, utforsk: false, skjult: false };
-  g.vaer = vekta(r, [['klart', 6], ['regn', 2], ['storm', 1], ['taake', 2]]);
-  return g;
+  return false;
+}
+function lagKart(seed) {
+  for (let forsok = 0; forsok < 60; forsok++) {
+    const r = rng(seed + forsok * 7919);
+    const kart = Array.from({ length: N }, () => Array(N).fill('.'));
+    const sett = (tegn, antall, ok = () => true) => {
+      let k = 0;
+      for (let t = 0; k < antall && t < 800; t++) {
+        const x = Math.floor(r() * N), y = Math.floor(r() * N);
+        if ((x <= 2 && y >= 6) || kart[y][x] !== '.' || !ok(x, y)) continue;
+        kart[y][x] = tegn; k++;
+      }
+      return k;
+    };
+    sett('#', 14);
+    if (sett('S', 1, (x, y) => manh({ x, y }, { x: 1, y: 7 }) >= 10) < 1) continue;
+    sett('V', 2); sett('G', 1); sett('M', 3); sett('F', 7);
+    const start = { x: 1, y: 7 };
+    if (!naa(kart, start, (x, y) => kart[y][x] === 'S')) continue;
+    if (!naa(kart, start, (x, y) => kart[y][x] === 'V')) continue;
+    let sx = 0, sy = 0; kart.forEach((rad, y) => rad.forEach((c, x) => { if (c === 'S') { sx = x; sy = y; } }));
+    return { kart, r, S: { x: sx, y: sy } };
+  }
+  return null;
+}
+export function ny(seed, navn, opt = {}) {
+  const mentor = opt.mentor === 'b' ? 'b' : 'a';
+  const m = lagKart(seed) || lagKart(seed + 1);
+  const { kart, r, S } = m;
+  const typer = ['jager', 'vandrer', 'vokter'].sort(() => r() - 0.5);
+  const fri = (ok) => { for (let t = 0; t < 800; t++) { const x = Math.floor(r() * N), y = Math.floor(r() * N); if (kart[y][x] !== '#' && kart[y][x] !== 'S' && ok(x, y)) return { x, y }; } return { x: N - 1, y: 0 }; };
+  const rivaler = typer.map((t) => {
+    const p = t === 'jager' ? fri((x, y) => manh({ x, y }, { x: 1, y: 7 }) >= 8) : t === 'vokter' ? fri((x, y) => manh({ x, y }, S) <= 2) : fri((x, y) => manh({ x, y }, { x: 1, y: 7 }) >= 6);
+    return { ...p, hjem: { ...p }, t, hp: 3, lamme: 0, alliert: false };
+  });
+  const vaerplan = Array.from({ length: MAKS }, (_, i) => (i === 0 ? 'klart' : velg(r, ['klart', 'klart', 'regn', 'storm', 'taake'])));
+  return { seed, navn, mentor, delt: annen(mentor), dag: 1, fase: 'mentor', kart, S, d: { x: 1, y: 7, hp: HP, torst: 0, skjold: 0 }, rivaler, budsjett: BUDSJETT, melding: '', kartDag: false, senere: [], vaerplan, felle: [], sist: '', skjult: false, utforsk: false, reddet: false };
 }
 export const hvem = (g) => [g.fase === 'mentor' ? g.mentor : g.delt];
+export const vaerNa = (g) => g.vaerplan[Math.min(g.dag, MAKS) - 1];
 
-function flyttRival(rv, d, kart, r, g, aktiv) {
-  if (rv.lamme > 0) return;
-  const forsok = [];
-  const nar = manh(rv, d);
-  const jag = rv.alliert ? nar > 1 : (aktiv ? nar <= 5 : nar <= 3);
-  if (jag) {
-    const dx = Math.sign(d.x - rv.x), dy = Math.sign(d.y - rv.y);
-    if (Math.abs(d.x - rv.x) >= Math.abs(d.y - rv.y)) forsok.push([dx, 0], [0, dy]); else forsok.push([0, dy], [dx, 0]);
-  } else if (!rv.alliert) {
+function flyttRival(rv, g, n, r, jag) {
+  if (rv.lamme > 0 || rv.alliert) return;
+  const d = n.d;
+  const mot = (x, y) => {
+    const dx = Math.sign(x - rv.x), dy = Math.sign(y - rv.y), v = [];
+    if (Math.abs(x - rv.x) >= Math.abs(y - rv.y)) v.push([dx, 0], [0, dy]); else v.push([0, dy], [dx, 0]);
+    for (const [a, b] of v) { if (!a && !b) continue; const nx = rv.x + a, ny = rv.y + b; if (nx >= 0 && ny >= 0 && nx < N && ny < N && n.kart[ny][nx] !== '#') { rv.x = nx; rv.y = ny; return; } }
+  };
+  const tåke = vaerNa(g) === 'taake';
+  const rekk = tåke ? 3 : 5;
+  if (rv.t === 'jager') { if (jag || manh(rv, d) <= rekk) mot(d.x, d.y); }
+  else if (rv.t === 'vandrer') {
     const o = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-    forsok.push(velg(r, o), velg(r, o));
-  }
-  for (const [dx, dy] of forsok) {
-    if (!dx && !dy) continue;
-    const x = rv.x + dx, y = rv.y + dy;
-    if (x < 0 || y < 0 || x >= N || y >= N || kart[y][x] === '#') continue;
-    rv.x = x; rv.y = y;
-    return;
+    for (let k = 0; k < 4; k++) { const [a, b] = velg(r, o); const nx = rv.x + a, ny = rv.y + b; if (nx >= 0 && ny >= 0 && nx < N && ny < N && n.kart[ny][nx] !== '#') { rv.x = nx; rv.y = ny; break; } }
+  } else if (rv.t === 'vokter') {
+    if (manh(rv, d) <= 2 && manh(d, rv.hjem) <= 3) mot(d.x, d.y); else if (manh(rv, rv.hjem) > 0) mot(rv.hjem.x, rv.hjem.y);
   }
 }
 
 export function avgjor(g, trekk) {
   const n = kopi(g);
   const ev = [];
-  const r = rng(g.seed * 31 + g.dag * 7 + (g.fase === 'mentor' ? 0 : 9) + hash(JSON.stringify(trekk)));
+  const r = rng(g.seed * 31 + g.dag * 7 + (g.fase === 'mentor' ? 0 : 9));
   if (g.fase === 'mentor') {
     const m = trekk[g.mentor] || {};
-    const lov = gaveliste(g);
-    const gave = lov.includes(m.gave) && GAVER[m.gave][1] <= g.budsjett ? m.gave : null;
+    const gave = GAVER[m.gave] && GAVER[m.gave][1] <= g.budsjett ? m.gave : null;
     n.melding = String(m.melding || '').slice(0, 40);
-    n.kartDag = false; n.varselDag = false; n.skjult = false; n.utforsk = false;
-    const gaver = g.senere.slice();
+    n.kartDag = false; n.skjult = false; n.utforsk = false;
+    const levere = g.senere.slice();
     n.senere = [];
     if (gave) {
       n.budsjett -= GAVER[gave][1];
-      const sti = g.vaer === 'storm' ? 0.55 : 0.85;
-      if (sjanse(r, sti)) gaver.push(gave);
-      else { n.senere.push(gave); ev.push('Gaven ble hengende i trærne. Den kommer kanskje i morgen.'); }
+      if (vaerNa(g) === 'storm') { n.senere.push(gave); ev.push('Stormen stoppet gaven. Den kommer i morgen.'); } else levere.push(gave);
     }
-    gaver.forEach((k) => {
-      if (k === 'vann') { n.d.torst = 0; n.tillit += 1; }
-      if (k === 'mat') { const h = sjanse(r, 0.15) ? -1 : 2; n.d.hp = Math.min(HP, n.d.hp + h); n.tillit += 1; if (h < 0) { n.sist = 'bedervet mat'; ev.push('Maten var bedervet (−1).'); } }
-      if (k === 'skjold') { n.d.skjold = 1; n.tillit += 1; }
-      if (k === 'kart') { n.kartDag = true; n.tillit += 1; }
-      if (k === 'medisin') { n.d.hp = Math.min(HP, n.d.hp + 4); }
-      if (k === 'varsel') n.varselDag = true;
+    levere.forEach((k) => {
+      if (k === 'vann') n.d.torst = 0;
+      if (k === 'mat') n.d.hp = Math.min(HP, n.d.hp + 2);
+      if (k === 'skjold') n.d.skjold = 1;
+      if (k === 'kart') n.kartDag = true;
+      if (k === 'medisin') n.d.hp = Math.min(HP, n.d.hp + 4);
       ev.push(`Mentoren sendte en gave: ${GAVER[k][0].toLowerCase()}.`);
     });
-    n.tillit = klem(n.tillit, 0, 5);
     n.fase = 'deltaker';
     return { g: n, hendelser: ev };
   }
   const valgte = deltakervalg(g).some((o) => o.id === trekk[g.delt]) ? trekk[g.delt] : 'bli';
   const t = typeof valgte === 'string' ? valgte : 'bli';
-  const slip = g.vaer === 'storm' ? 0.25 : 0.08;
   if (RETN[t]) {
-    let [dx, dy] = RETN[t];
-    if (sjanse(r, slip)) { [dx, dy] = dx ? [0, velg(r, [-1, 1])] : [velg(r, [-1, 1]), 0]; ev.push('Du mistet fotfestet og havnet et annet sted.'); }
+    const [dx, dy] = RETN[t];
     const x = g.d.x + dx, y = g.d.y + dy;
-    if (x >= 0 && y >= 0 && x < N && y < N && g.kart[y][x] !== '#') { n.d.x = x; n.d.y = y; }
-    else ev.push('Veien var stengt, så du ble stående.');
+    if (x >= 0 && y >= 0 && x < N && y < N && g.kart[y][x] !== '#') { n.d.x = x; n.d.y = y; } else ev.push('Veien var stengt, så du ble stående.');
   }
   let drakk = false;
   const felt = n.kart[n.d.y][n.d.x];
-  if (felt === 'V') {
-    if (sjanse(r, 0.15)) { n.d.hp -= 1; n.sist = 'dårlig vann'; ev.push('Vannet var forurenset (−1).'); } else ev.push('Du drakk av vannet.');
-    n.d.torst = 0; drakk = true;
-  }
+  if (felt === 'V') { n.d.torst = 0; drakk = true; ev.push('Du drakk av innsjøen.'); }
+  if (felt === 'G') { n.d.torst = 0; drakk = true; n.d.hp -= 2; n.sist = 'forgiftet vann'; ev.push('Vannet var forgiftet (−2).'); }
   if (felt === 'M') { n.d.hp = Math.min(HP, n.d.hp + 2); n.kart[n.d.y][n.d.x] = '.'; ev.push('Du fant mat (+2 liv).'); }
   if (felt === 'F') { n.d.hp -= 2; n.sist = 'en felle'; n.kart[n.d.y][n.d.x] = '.'; ev.push('Du gikk i en felle (−2).'); }
-  if (g.vaer === 'regn' && !drakk && sjanse(r, 0.5)) { n.d.torst = 0; drakk = true; ev.push('Du fikk samlet regnvann.'); }
+  if (felt === 'S') { n.reddet = true; ev.push('Du nådde redningsstasjonen.'); }
+  if (vaerNa(g) === 'regn' && !drakk && (t === 'bli' || t === 'hvile')) { n.d.torst = 0; drakk = true; ev.push('Du fylte flasken med regnvann.'); }
   if (t === 'hvile') { n.d.hp = Math.min(HP, n.d.hp + 1); ev.push('Du hvilte (+1 liv).'); }
   if (t === 'skjul') { n.skjult = true; ev.push('Du gjemte deg.'); }
   if (t === 'felle') { n.felle.push({ x: n.d.x, y: n.d.y }); ev.push('Du satte en felle.'); }
-  if (t === 'utforsk') { n.utforsk = true; ev.push('Du så deg godt rundt.'); }
+  if (t === 'utforsk') { n.utforsk = true; ev.push('Du så deg godt rundt. Jegerne vet nå hvor du er.'); }
   if (t === 'fred') {
     const rv = n.rivaler.find((q) => q.hp > 0 && !q.alliert && manh(q, n.d) <= 1);
     if (rv) {
-      if (sjanse(r, 0.45)) { rv.alliert = true; ev.push('Rivalen gikk med på våpenhvile. Den holder seg nå i nærheten.'); n.sist = ''; }
-      else { n.d.hp -= 1; n.sist = 'en rival'; ev.push('Rivalen svarte med et slag (−1).'); }
+      if (rv.t === 'jager') { n.d.hp -= 1; n.sist = 'en rival'; ev.push('Rivalen svarte med et slag (−1).'); }
+      else { rv.alliert = true; ev.push('Rivalen gikk med på våpenhvile og vil ikke angripe deg.'); }
     }
   }
-  const aktiv = t === 'utforsk' && sjanse(r, 0.25);
-  if (aktiv) ev.push('Noen har sett deg. Rivalene kommer nærmere.');
   n.rivaler.forEach((rv) => { if (rv.lamme > 0) rv.lamme--; });
-  n.rivaler.forEach((rv) => { if (rv.hp > 0) flyttRival(rv, n.d, n.kart, r, g, aktiv); });
-  // feller som rivaler går på
+  const sport = n.rivaler.map((rv) => rv.hp > 0 && !(t === 'skjul' && manh(rv, g.d) > 1));
+  n.rivaler.forEach((rv, i) => { if (rv.hp > 0 && sport[i]) flyttRival(rv, g, n, r, t === 'utforsk'); });
   n.felle = n.felle.filter((f) => {
     const rv = n.rivaler.find((q) => q.hp > 0 && !q.alliert && q.x === f.x && q.y === f.y);
     if (!rv) return true;
-    if (sjanse(r, 0.7)) { rv.lamme = 3; rv.hp -= 1; ev.push('En rival gikk i fellen din og er satt ut av spill i noen dager.'); }
-    else ev.push('En rival gikk forbi fellen din uten å utløse den.');
+    rv.lamme = 3; ev.push('En rival gikk i fellen din og er ute av spill i tre dager.');
     return false;
   });
-  // rivalenes angrep
   n.rivaler.forEach((rv) => {
-    if (rv.hp <= 0 || rv.lamme > 0 || manh(rv, n.d) > 1) return;
-    if (rv.alliert) {
-      if (sjanse(r, 0.5)) { const h = sjanse(r, 0.4) ? 2 : 1; n.d.hp = Math.min(HP, n.d.hp + h); ev.push(`Din allierte delte mat med deg (+${h}).`); }
-      if (g.dag >= 7 && sjanse(r, 0.3)) { rv.alliert = false; rv.brudd = 1; n.d.hp -= 2; n.sist = 'et svik'; ev.push('Din allierte sviktet deg og slo til (−2).'); }
-      return;
-    }
-    if (n.skjult && manh(rv, g.d) > 1 && sjanse(r, 0.7)) { ev.push('En rival gikk forbi uten å se deg.'); return; }
-    if (!sjanse(r, 0.85)) { ev.push('En rival bommet.'); return; }
+    if (rv.hp <= 0 || rv.lamme > 0 || rv.alliert || manh(rv, n.d) > 1) return;
     if (n.d.skjold) { n.d.skjold = 0; ev.push('Skjoldet tok imot et angrep.'); } else { n.d.hp -= 2; n.sist = 'en rival'; ev.push('En rival traff deg (−2).'); }
   });
-  if (g.vaer === 'storm' && t !== 'skjul' && sjanse(r, 0.15)) { n.d.hp -= 1; n.sist = 'stormen'; ev.push('Stormen kastet en gren i deg (−1).'); }
-  if (sjanse(r, 0.08) && !n.d.skjold) { n.d.hp -= 1; n.sist = 'et dyr'; ev.push('Et dyr angrep deg i skumringen (−1).'); }
-  if (!drakk) { n.d.torst += 1; if (n.d.torst >= 2) { n.d.hp -= 1; n.sist = 'tørst'; ev.push('Tørst tar 1 liv.'); } }
+  if (!drakk) { n.d.torst += 1; if (n.d.torst >= 3) { n.d.hp -= 1; n.sist = 'tørst'; ev.push('Tørst tar 1 liv.'); } }
   n.dag = g.dag + 1;
   n.fase = 'mentor';
   n.melding = '';
-  n.kartDag = false; n.varselDag = false; n.utforsk = false; n.skjult = false;
-  n.vaer = vekta(r, [['klart', 6], ['regn', 2], ['storm', 1.5], ['taake', 2]]);
+  n.kartDag = false; n.utforsk = false; n.skjult = false;
   if (!ev.length) ev.push('En rolig dag.');
   return { g: n, hendelser: ev };
 }
 export function ferdig(g) {
   const d = Math.min(g.dag - 1, MAKS);
   if (g.d.hp <= 0) {
-    const tt = { 'en rival': 'Falt for en rival', 'tørst': 'Tørsten tok dem', 'en felle': 'Fanget av arenaen', 'et svik': 'Forrådt av en alliert' }[g.sist] || 'Falt i arenaen';
+    const tt = { 'en rival': 'Falt for en rival', 'tørst': 'Tørsten tok dem', 'en felle': 'Fanget av arenaen', 'forgiftet vann': 'Forgiftet' }[g.sist] || 'Falt i arenaen';
     return { vinner: 'ingen', tittel: tt, tekst: `${g.navn[g.delt]} falt på dag ${d} (${g.sist || 'arenaen'}).` };
   }
+  if (g.reddet) {
+    const poeng = g.d.hp * 2 + g.budsjett + (MAKS - d) * 2;
+    return { vinner: 'begge', tittel: g.budsjett >= 4 ? 'Reddet med gaver til overs' : g.d.hp <= 2 ? 'Reddet på målstreken' : 'Reddet', tekst: `${g.navn[g.delt]} nådde redningsstasjonen på dag ${d} med ${g.d.hp} liv. Poeng: ${poeng}.` };
+  }
   if (g.dag > MAKS) {
-    const ally = g.rivaler.some((rv) => rv.alliert && rv.hp > 0);
-    const poeng = g.d.hp * 2 + g.budsjett + g.tillit;
-    const tittel = ally ? 'En uventet allianse' : g.d.hp <= 2 ? 'Så vidt overlevd' : g.tillit >= 4 && g.d.hp >= 6 ? 'Perfekt samspill' : g.budsjett >= 4 ? 'Sparte på gavene' : 'Overlevde';
-    return { vinner: 'begge', tittel, tekst: `${g.navn[g.delt]} overlevde alle ${MAKS} dagene med ${g.d.hp} liv. Poeng: ${poeng}.` };
+    const ally = g.rivaler.some((rv) => rv.alliert);
+    return { vinner: 'begge', tittel: ally ? 'Overlevde med en uventet alliert' : g.d.hp <= 2 ? 'Så vidt overlevd' : 'Overlevde, men uten redning', tekst: `${g.navn[g.delt]} overlevde alle ${MAKS} dagene med ${g.d.hp} liv, men nådde aldri stasjonen.` };
   }
   return null;
 }
 export function brett(g, sete) {
   const tv = sete === 'tv';
   const mentor = sete === g.mentor;
-  const radius = g.vaer === 'taake' ? 1 : 2;
-  const synlig = (x, y) => mentor || g.kartDag || g.utforsk || manh({ x, y }, g.d) <= radius || (g.varselDag && g.rivaler.some((rv) => rv.hp > 0 && rv.x === x && rv.y === y));
+  const vaer = vaerNa(g);
+  const radius = g.utforsk ? 4 : vaer === 'taake' || vaer === 'storm' ? 1 : 2;
+  const synlig = (x, y) => mentor || g.kartDag || manh({ x, y }, g.d) <= radius;
   let h = '<div class="rutenett mentor" style="--n:9">';
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     if (!synlig(x, y)) { h += '<span class="rute taake"></span>'; continue; }
@@ -196,7 +192,9 @@ export function brett(g, sete) {
     let inn = '';
     if (c === '#') inn = '<i class="fjell">▲</i>';
     else if (c === 'V') inn = '<i class="vann">≈</i>';
+    else if (c === 'G') inn = mentor ? '<i class="felle">☠≈</i>' : '<i class="vann">≈</i>';
     else if (c === 'M') inn = '<i class="forsyn">◈</i>';
+    else if (c === 'S') inn = '<i class="stasjon">★</i>';
     else if (c === 'F' && mentor) inn = '<i class="felle">✕</i>';
     if (g.felle.some((f) => f.x === x && f.y === y) && !tv) inn += '<i class="felle">⚑</i>';
     const rv = g.rivaler.find((q) => q.hp > 0 && q.x === x && q.y === y);
@@ -206,16 +204,15 @@ export function brett(g, sete) {
   }
   h += '</div>';
   const torst = g.d.torst >= 2 ? `<span class="advar">Dager uten vann: ${g.d.torst}</span>` : `<span>Dager uten vann: ${g.d.torst}</span>`;
-  const stat = `<div class="stater"><div class="stat"><b>${esc(g.navn[g.delt])} (deltaker)</b><span class="liv">${hjerter(g.d.hp, HP)}</span>${torst}<span>Skjold: ${g.d.skjold ? 'ja' : 'nei'}</span></div>${mentor ? `<div class="stat"><b>Gavekassen</b><span>${g.budsjett} poeng igjen</span><span>Tillit: ${g.tillit}/5${g.senere.length ? ' · en gave er på vei' : ''}</span></div>` : ''}</div>`;
+  const stat = `<div class="stater"><div class="stat"><b>${esc(g.navn[g.delt])} (deltaker)</b><span class="liv">${hjerter(g.d.hp, HP)}</span>${torst}<span>Skjold: ${g.d.skjold ? 'ja' : 'nei'}</span></div>${mentor ? `<div class="stat"><b>Gavekassen</b><span>${g.budsjett} poeng igjen${g.senere.length ? ' · en gave er forsinket' : ''}</span><span>I morgen: ${g.dag < MAKS ? VAER[g.vaerplan[g.dag]].toLowerCase() : '–'}</span></div>` : ''}</div>`;
   const msg = !mentor && !tv && g.melding ? `<div class="melding">Mentoren: «${esc(g.melding)}»</div>` : (mentor && g.melding ? `<div class="melding">Du skrev: «${esc(g.melding)}»</div>` : '');
-  const vaer = `<div class="gave"><span class="liten">Dag ${Math.min(g.dag, MAKS)} av ${MAKS}</span><strong>${VAER[g.vaer]}</strong><span>${g.vaer === 'storm' ? 'Gaver kommer ofte på avveie, og det er lett å skli.' : g.vaer === 'taake' ? 'Deltakeren ser bare ett felt rundt seg.' : g.vaer === 'regn' ? 'Regnvann kan slukke tørsten.' : 'Godt vær for en lang dag.'}</span></div>`;
-  const forklar = tv ? '▲ fjell · ≈ vann · ◈ mat · ✕ felle · ☠ rival · ☺ alliert. Brettet viser alt, men deltakeren ser bare nærområdet.' : mentor ? '▲ fjell · ≈ vann · ◈ mat · ✕ felle · ☠ rival · ☺ alliert rival. Deltakeren ser bare nærmiljøet.' : '▲ fjell · ≈ vann · ◈ mat · ☠ rival · ☺ alliert · ⚑ din felle. Du ser bare nærmiljøet.';
-  return `${vaer}${msg}${h}<p class="liten">${forklar}</p>${stat}`;
+  const vtxt = `<div class="gave"><span class="liten">Dag ${Math.min(g.dag, MAKS)} av ${MAKS}</span><strong>${VAER[vaer]}</strong><span>${VAERTEKST[vaer]}</span></div>`;
+  const forklar = tv ? '▲ fjell · ≈ vann · ◈ mat · ★ stasjon · ☠ rival · ☺ alliert. Brettet viser bare det deltakeren ser.' : mentor ? '▲ fjell · ≈ vann (☠≈ forgiftet) · ◈ mat · ✕ felle · ★ redningsstasjon · ☠ rival · ☺ alliert. Rivalene oppfører seg ulikt.' : '▲ fjell · ≈ vann · ◈ mat · ★ redningsstasjon · ☠ rival · ☺ alliert · ⚑ din felle. Du ser bare nærmiljøet.';
+  return `${vtxt}${msg}${h}<p class="liten">${forklar}</p>${stat}`;
 }
 export function trekkUI(g, sete) {
   if (sete === g.mentor) {
-    const lov = gaveliste(g);
-    return `<fieldset class="valgliste"><legend>Send en gave</legend>${[['', 'Ingen gave', 0]].concat(lov.map((k) => [k, `${GAVER[k][0]} (${GAVER[k][1]})`, GAVER[k][1]])).map(([k, t, c], i) => {
+    return `<fieldset class="valgliste"><legend>Send en gave</legend>${[['', 'Ingen gave', 0]].concat(gaveliste().map((k) => [k, `${GAVER[k][0]} (${GAVER[k][1]})`, GAVER[k][1]])).map(([k, t, c], i) => {
       const av = c > g.budsjett;
       return `<label class="valg${av ? ' av' : ''}"><input type="radio" name="gave" value="${k}"${av ? ' disabled' : ''}${i === 0 ? ' checked' : ''}><span>${t}</span></label>`;
     }).join('')}</fieldset><label class="felt">Beskjed til deltakeren (maks 40 tegn)<input type="text" name="melding" maxlength="40" autocomplete="off" placeholder="F.eks. Gå mot vannet"></label>`;

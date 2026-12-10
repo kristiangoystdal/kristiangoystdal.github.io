@@ -69,7 +69,7 @@
     {
       "href": "#arena",
       "title": "Arenaen endrer seg",
-      "desc": "Duell på et brett som forandrer seg. Faren treffer ikke alltid der den sier.",
+      "desc": "Duell på et brett som forandrer seg. Les motstanderen: ingen terninger, bare gjetting og timing.",
       "show": true,
       "icon": "arena",
       "theme": "arena",
@@ -78,7 +78,7 @@
     {
       "href": "#arena",
       "title": "Sponsorpoeng",
-      "desc": "By på gavene og spill for galleriet. Rykte åpner nye grep, og gavene er ikke alltid det de ser ut til.",
+      "desc": "Auksjon om gaver du kjenner på forhånd. Hemmelige oppdrag, sett som gir bonus og et publikum som skifter smak.",
       "show": true,
       "icon": "arena",
       "theme": "arena",
@@ -87,7 +87,7 @@
     {
       "href": "#arena",
       "title": "Mentor og deltaker",
-      "desc": "Samarbeid: mentoren ser alt, deltakeren ser bare det som er nær. Været og tilfeldighetene bestemmer.",
+      "desc": "Samarbeid: mentoren ser alt, deltakeren ser bare det som er nær. Rivalene oppfører seg ulikt, og én innsjø er forgiftet.",
       "show": true,
       "icon": "arena",
       "theme": "arena",
@@ -96,7 +96,7 @@
     {
       "href": "#arena",
       "title": "Overlevelsen",
-      "desc": "Samarbeid mot arenaen: spaneren ser hva som kommer, pakkeren ser hva dere har.",
+      "desc": "Samarbeid mot arenaen: spaneren ser hva som kommer, pakkeren ser hva dere har. Forbered dere i tide.",
       "show": true,
       "icon": "arena",
       "theme": "arena",
@@ -105,7 +105,7 @@
     {
       "href": "#arena",
       "title": "Forsyningsdrop",
-      "desc": "To rivaler og tre andre deltakere. Handle, bygg allianser og svik.",
+      "desc": "Les motstanderen: drop, vakt, overfall eller handel. Allierte må mates, og stormen tar de svakeste.",
       "show": true,
       "icon": "arena",
       "theme": "arena",
@@ -114,7 +114,7 @@
     {
       "href": "#arena",
       "title": "Alliansen",
-      "desc": "Bygg en allianse sammen og finn ut hvem som ikke er til å stole på.",
+      "desc": "Samarbeid med en skjult forræder. Still spørsmål, les sporene og kast ut riktig person.",
       "show": true,
       "icon": "arena",
       "theme": "arena",

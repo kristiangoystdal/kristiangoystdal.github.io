@@ -1,164 +1,161 @@
-// Alliansen: samarbeid. Dere leder en liten allianse av deltakere mot arenaen. Diplomaten ser hvem som er til å stole på, kvartermesteren ser forrådet.
-import { velg, vekta, sjanse, tall, klem, esc, hjerter } from '../kjerne.js';
-import { lag, stat, nivaa } from '../dagmotor.js';
+// Alliansen: samarbeid med en skjult forræder. Hver natt blir noe stjålet, og dere må finne ut hvem som gjør det.
+// Diplomaten kan spørre medlemmer, kvartermesteren leser nattens spor. Ingen terninger: forræderen lyver konsekvent.
+import { velg, klem, esc, hjerter } from '../kjerne.js';
+import { lag, stat } from '../dagmotor.js';
 
-const NAVN = ['Mira', 'Jens', 'Sol', 'Brage', 'Ilse', 'Tore', 'Runa', 'Odd'];
-const dip = (g) => g.dip;
+const HP = 10;
+const DAGER = 9;
+const MEDL = ['Fenris', 'Kaja', 'Rune', 'Vilde', 'Odd'];
+const STED = ['Matlageret', 'Vannposten', 'Våpenskuret', 'Vaktteltet', 'Sykeleiren'];
+const VARE = { 'Matlageret': 'mat', 'Vannposten': 'vann', 'Våpenskuret': 'våpen', 'Vaktteltet': 'moral', 'Sykeleiren': 'medisin' };
+const dipl = (g) => g.dip;
 const kvm = (g) => (g.dip === 'a' ? 'b' : 'a');
-const levende = (g) => g.medl.filter((x) => x.lever && !x.ute);
+const lev = (g) => g.med.filter((m) => m.med);
 
 function valg(g, s) {
-  const v = [], fl = g.flagg, lev = levende(g);
-  if (s === dip(g)) {
-    v.push({ id: 'gaver', tekst: 'Dele ut gaver til alliansen', hint: 'Koster mat, gir lojalitet.' });
-    v.push({ id: 'snakk', tekst: 'Snakke med hver enkelt', hint: 'Du får et inntrykk. Ikke alltid riktig.' });
-    v.push({ id: 'avtale', tekst: 'Forhandle med fiendene', hint: 'Kan minske trusselen, kan også gå galt.' });
-    v.push({ id: 'verv', tekst: 'Verve en ny deltaker', hint: 'En til i alliansen, men også en til å mette.' });
-    v.push({ id: 'moete', tekst: 'Kalle sammen alle til felles møte', hint: 'Mot opp, men alle hører hva dere planlegger.' });
-    if (fl.mistanke) v.push({ id: 'konfronter', tekst: 'Konfrontere den du mistenker', hint: 'Hvis du tar feil, mister du tillit.' });
-    if (fl.spion) v.push({ id: 'lur', tekst: 'Sende ut en av dine for å lure fienden', hint: 'Du har noen som kan klare det.' });
-    if (lev.some((x) => x.lojal <= 2)) v.push({ id: 'avslutt', tekst: 'Vise en av dem ut av alliansen', hint: 'Den dere velger kan ha vært uskyldig.' });
+  const v = [];
+  const f = g.f;
+  if (s === dipl(g)) {
+    v.push({ id: 'ro', tekst: 'Holde freden', hint: 'Ingen samtale i dag. Alliansen er rolig (+1 tillit).' });
+    lev(g).forEach((m) => v.push({ id: 'spor:' + m.id, tekst: `Spørre ${m.navn} hvor de var i natt`, hint: 'Svaret er ikke alltid sant. Spørsmålet gjør medlemmet litt mistenksom.' }));
+    v.push({ id: 'forhandle', tekst: 'Forhandle med nabogruppen', hint: 'Gir 2 mat mot 1 våpen, hvis dere har et våpen.', av: f.vaapen < 1 });
+    lev(g).forEach((m) => v.push({ id: 'jag:' + m.id, tekst: `Anklage ${m.navn} og kaste ut`, hint: 'Hvis feil, mister dere to tillit og en rolig natt.', av: g.dag < 2 }));
   } else {
-    v.push({ id: 'jakt', tekst: 'Sende ut jegere', hint: 'Mat, men noen kan komme skadd hjem.' });
-    v.push({ id: 'vann', tekst: 'Hente vann', hint: 'Trygt og sikkert, men lite.' });
-    v.push({ id: 'vaapen', tekst: 'Lage våpen', hint: 'Alliansens styrke øker.' });
-    v.push({ id: 'vakt', tekst: 'Sette vakter', hint: 'Beskytter forrådet og leiren.' });
-    v.push({ id: 'rasjon', tekst: 'Dele ut ekstra rasjoner', hint: 'Mer mot, mindre mat.' });
-    v.push({ id: 'skjul', tekst: 'Gjemme forråd et annet sted', hint: 'Mindre å stjele, men også mindre å bruke.' });
-    if (g.f.skjult > 0) v.push({ id: 'hent', tekst: 'Hente det skjulte forrådet', hint: 'Det er trygt hvis ingen har funnet det.' });
-    if (fl.spor) v.push({ id: 'spor', tekst: 'Følge sporene fra forrådet', hint: 'Noen har vært der.' });
+    v.push({ id: 'jakt', tekst: 'Skaffe mat', hint: '+3 mat.' });
+    v.push({ id: 'vann', tekst: 'Skaffe vann', hint: '+3 vann.' });
+    v.push({ id: 'vakt', tekst: 'Overvåke ett sted i natt', hint: 'Du velger et sted etter dette. Du ser hvem som kommer dit.' });
+    v.push({ id: 'laas', tekst: 'Låse ett sted', hint: 'Det blir ikke stjålet derfra i natt, og tyven går et annet sted.' });
+    v.push({ id: 'smi', tekst: 'Smi et våpen', hint: '+1 våpen. Koster 2 mat.', av: f.mat < 2 });
+    v.push({ id: 'bygg', tekst: 'Forsterke leiren', hint: 'Skade fra trusler går ned 2 neste gang. Koster 1 mat.', av: f.mat < 1 });
+    v.push({ id: 'hvile', tekst: 'Stelle de som er slitne', hint: '+2 liv til begge, +1 tillit.' });
   }
   return v;
 }
 
-function nyTrussel(r, n) {
-  return { styrke: tall(r, 2, 4) + Math.floor(n.dag / 4), kanon: n.dag >= 7 };
+// Kvartermesteren velger sted for vakt/lås gjennom et andre felt: 'vakt@Sted'. Vi legger stedene inn som egne valg.
+function valgMedSted(g, s) {
+  const v = valg(g, s);
+  if (s === kvm(g)) {
+    const ut = [];
+    v.forEach((o) => {
+      if (o.id === 'vakt' || o.id === 'laas') STED.forEach((st) => ut.push({ id: `${o.id}@${st}`, tekst: `${o.tekst}: ${st}`, hint: o.hint }));
+      else ut.push(o);
+    });
+    return ut;
+  }
+  return v;
 }
 
 export default lag({
-  info: { id: 'alliansen', navn: 'Alliansen', hjelp: 'Samarbeid: bygg en allianse, hold den sammen og unngå svik. En av dem er ikke til å stole på.', lengde: '10 dager · ca. 12 min' },
-  dager: 10,
+  info: { id: 'alliansen', navn: 'Alliansen', hjelp: 'Samarbeid med en skjult forræder. Diplomaten stiller spørsmål, kvartermesteren leser sporene. Dere må finne ut hvem som lyver.', lengde: '9 dager · ca. 12 min' },
+  dager: DAGER,
   start(r) {
     const navn = [];
-    while (navn.length < 4) { const x = velg(r, NAVN); if (!navn.includes(x)) navn.push(x); }
-    const medl = navn.map((nn, i) => ({ id: 'm' + i, navn: nn, lojal: tall(r, 3, 5), styrke: tall(r, 2, 4), lever: true, ute: false, svik: false }));
-    medl[Math.floor(r() * medl.length)].svik = true;
+    while (navn.length < 5) { const n = velg(r, MEDL); if (!navn.includes(n)) navn.push(n); }
+    const med = navn.map((n, i) => ({ id: 'm' + i, navn: n, med: true, mist: 0 }));
+    const forr = Math.floor(r() * 5);
+    med[forr].forr = true;
     const dip = r() < 0.5 ? 'a' : 'b';
-    return { dip, medl, f: { mat: 10, vann: 8, vaapen: 3, mot: 6, skjult: 0, hp: 8 }, flagg: {}, trussel: { styrke: 3, kanon: false }, innsikt: {}, sist: '' };
+    // forræderens faste favorittsted og to «kamuflasjer»
+    const fav = Math.floor(r() * STED.length);
+    const stjal = Array.from({ length: DAGER }, (_, i) => (i % 3 === 2 ? (fav + 1) % STED.length : fav));
+    return { dip, med, f: { mat: 6, vann: 6, vaapen: 1, moral: 5, medisin: 2, tillit: 4, hp: { a: HP, b: HP } }, stjal, hint: {}, flagg: {}, sist: '', spor: {}, utkastet: [] };
   },
-  sporsmal: (g, s) => (s === dip(g) ? 'Hva gjør du som diplomat?' : 'Hva gjør du som kvartermester?'),
-  valg,
+  sporsmal: (g, s) => (s === dipl(g) ? 'Hva gjør du som diplomat i dag?' : 'Hva gjør du som kvartermester i dag?'),
+  valg: valgMedSted,
   los(n, T, r, ev, g) {
-    const f = n.f, fl = n.flagg, D = dip(g), K = kvm(g), td = T[D], tk = T[K];
-    const lev = () => levende(n);
-    n.innsikt = {};
-    fl.vakt = tk === 'vakt';
-    // kvartermesteren
-    if (tk === 'jakt') {
-      const m = tall(r, 1, 4);
-      f.mat += m; ev.push(`Jegerne kom hjem med mat (+${m}).`);
-      if (sjanse(r, 0.2) && lev().length) { const x = velg(r, lev()); x.styrke = Math.max(1, x.styrke - 1); ev.push(`${x.navn} kom skadd hjem (styrke −1).`); }
-    } else if (tk === 'vann') { f.vann += 2; ev.push('Vannet ble hentet (+2).'); }
-    else if (tk === 'vaapen') { const v = sjanse(r, 0.8) ? 1 : 0; f.vaapen += v; ev.push(v ? 'Nye våpen er laget (+1).' : 'Materialene holdt ikke. Ingen nye våpen.'); }
-    else if (tk === 'vakt') ev.push('Vaktene sto sine poster.');
-    else if (tk === 'rasjon') { f.mat -= 1; f.mot += 1; ev.push('Ekstra rasjoner ga mot (+1), men kostet mat.'); }
-    else if (tk === 'skjul') { const m = Math.min(3, f.mat); f.mat -= m; f.skjult += m; ev.push(`${m} mat ble gjemt et annet sted.`); }
-    else if (tk === 'hent') { f.mat += f.skjult; ev.push(`Dere hentet det skjulte forrådet (+${f.skjult} mat).`); f.skjult = 0; }
-    else if (tk === 'spor') {
-      const sv = lev().find((x) => x.svik);
-      if (sv && sjanse(r, 0.6)) { fl.mistanke = true; n.innsikt[K] = sv.id; ev.push('Sporene peker mot en i alliansen. Du sier ikke hvem, men du har en mistanke.'); }
-      else ev.push('Sporene tok slutt i vann.');
-      fl.spor = false;
+    const f = n.f, D = dipl(g), K = kvm(g), td = T[D], tk = T[K];
+    const [k, arg] = td.split(':');
+    const [kk, sted] = tk.split('@');
+    const alle = ['a', 'b'];
+    const forr = n.med.find((m) => m.forr && m.med);
+    const mistet = () => alle.forEach((x) => { f.hp[x] -= 1; });
+    n.spor = n.spor || {};
+    n.spor[D] = null; n.spor[K] = null;
+    // kvartermester
+    if (tk === 'jakt') { f.mat += 3; ev.push('Du skaffet 3 mat.'); }
+    else if (tk === 'vann') { f.vann += 3; ev.push('Du skaffet 3 vann.'); }
+    else if (tk === 'smi') { f.mat -= 2; f.vaapen += 1; ev.push('Du smidde et våpen.'); }
+    else if (tk === 'bygg') { f.mat -= 1; n.flagg.bygd = true; ev.push('Leiren er forsterket.'); }
+    else if (tk === 'hvile') { alle.forEach((x) => { f.hp[x] = Math.min(HP, f.hp[x] + 2); }); f.tillit += 1; ev.push('Dere hvilte (+2 liv, +1 tillit).'); }
+    // diplomat
+    if (k === 'ro') { f.tillit += 1; ev.push('Det var en rolig dag i leiren (+1 tillit).'); }
+    else if (k === 'forhandle') { f.vaapen -= 1; f.mat += 2; ev.push('Nabogruppen tok et våpen og ga 2 mat.'); }
+    else if (k === 'spor') {
+      const m = n.med.find((q) => q.id === arg);
+      if (m && m.med) {
+        m.mist = (m.mist || 0) + 1;
+        const sant = STED[n.stjal[g.dag - 1]];
+        const annet = STED[(n.stjal[g.dag - 1] + 2) % STED.length];
+        // Forræderen sier alltid at den var et annet sted; ærlige sier at de sov.
+        n.spor[D] = { navn: m.navn, svar: m.forr ? `«Jeg var ved ${annet}.»` : '«Jeg lå i teltet hele natten.»' };
+        ev.push(`${m.navn} svarte på spørsmålet ditt.`);
+      }
     }
-    // diplomaten
-    if (td === 'gaver') {
-      if (f.mat >= Math.ceil(lev().length / 2)) { f.mat -= Math.ceil(lev().length / 2); lev().forEach((x) => { x.lojal = klem(x.lojal + 1, 0, 6); }); ev.push('Alle fikk en gave. Lojaliteten steg.'); }
-      else { f.mat = 0; ev.push('Dere hadde ikke nok mat til alle. Gavene ble knappe.'); lev().forEach((x) => { if (sjanse(r, 0.5)) x.lojal = Math.max(0, x.lojal - 1); }); }
-    } else if (td === 'snakk') {
-      lev().forEach((x) => { const lugn = sjanse(r, 0.8) ? x.lojal : klem(x.lojal + tall(r, -2, 2), 0, 6); n.innsikt[x.id] = lugn; });
-      ev.push('Du hørte på alle. Du har nå et inntrykk av hver enkelt.');
-    } else if (td === 'avtale') {
-      if (sjanse(r, 0.55)) { n.trussel.styrke = Math.max(1, n.trussel.styrke - 2); ev.push('Fienden ble litt mer forsiktig (trussel −2).'); }
-      else { f.mot -= 1; n.trussel.styrke += 1; ev.push('Forhandlingene sprakk. Fienden har fått et nytt syn på dere (trussel +1).'); }
-    } else if (td === 'verv') {
-      if (lev().length >= 6) ev.push('Dere har ikke plass til flere.');
-      else if (sjanse(r, 0.65)) {
-        const nytt = { id: 'm' + n.medl.length, navn: velg(r, NAVN.filter((x) => !n.medl.some((y) => y.navn === x)).concat(['Elva'])), lojal: tall(r, 2, 4), styrke: tall(r, 2, 4), lever: true, ute: false, svik: sjanse(r, 0.2) && !n.medl.some((y) => y.svik) };
-        n.medl.push(nytt); ev.push(`${nytt.navn} ble med i alliansen.`);
-      } else ev.push('Ingen ville bli med i dag.');
-    } else if (td === 'moete') { f.mot += 2; ev.push('Et felles møte. Alle er klare (+2 mot).'); if (sjanse(r, 0.3)) { n.trussel.styrke += 1; ev.push('Planene ble hørt. Fienden vet nå mer (trussel +1).'); } }
-    else if (td === 'konfronter') {
-      const sv = lev().find((x) => x.svik);
-      if (sv && sjanse(r, 0.85)) { sv.ute = true; fl.mistanke = false; ev.push(`${sv.navn} innrømmet svik og ble kastet ut. Alliansen pustet ut (+2 mot).`); f.mot += 2; }
-      else { lev().forEach((x) => { x.lojal = Math.max(0, x.lojal - 1); }); f.mot -= 1; fl.mistanke = false; ev.push('Dere tok feil. Mistilliten spredte seg (−1 lojalitet, −1 mot).'); }
-    } else if (td === 'lur') { n.trussel.styrke = Math.max(1, n.trussel.styrke - 1); fl.spion = false; ev.push('Et lurt bedrag svekket fienden (trussel −1).'); }
-    else if (td === 'avslutt') {
-      const x = lev().sort((p, q) => p.lojal - q.lojal)[0];
-      if (x) { x.ute = true; f.mot -= 1; ev.push(x.svik ? `${x.navn} ble vist ut. Dere hadde rett.` : `${x.navn} ble vist ut. Det var ikke et godt tegn for de andre (−1 mot).`); }
+    // nattens tyveri
+    let stedet = STED[n.stjal[g.dag - 1]];
+    if (kk === 'laas' && sted === stedet) { stedet = STED[(n.stjal[g.dag - 1] + 1) % STED.length]; ev.push('Låsen holdt, så tyven gikk et annet sted.'); }
+    const vare = VARE[stedet];
+    n.flagg.stedet = stedet;
+    if (forr) {
+      if (vare === 'mat') f.mat = Math.max(0, f.mat - 1); else if (vare === 'vann') f.vann = Math.max(0, f.vann - 1); else if (vare === 'vaapen') f.vaapen = Math.max(0, f.vaapen - 1); else if (vare === 'våpen') f.vaapen = Math.max(0, f.vaapen - 1); else if (vare === 'moral') f.tillit -= 1; else if (vare === 'medisin') f.medisin = Math.max(0, f.medisin - 1);
+      ev.push(`I natt ble det stjålet fra ${stedet.toLowerCase()}.`);
+      // Kvartermesterens spor: to navn, den ene er forræderen. Samme to hver gang den skyldige er til stede.
+      const uskyldig = n.med.filter((m) => m.med && !m.forr);
+      const annen = uskyldig[(g.dag + n.med.indexOf(forr)) % uskyldig.length];
+      if (kk === 'vakt' && sted === stedet) n.spor[K] = { sett: [forr.navn, annen.navn].sort() };
+      else if (kk === 'vakt') n.spor[K] = { sett: [] };
+    } else {
+      ev.push('I natt ble ingenting stjålet.');
+    }
+    // anklage
+    if (k === 'jag') {
+      const m = n.med.find((q) => q.id === arg);
+      if (m && m.med) {
+        m.med = false; n.utkastet.push(m.navn);
+        if (m.forr) { f.tillit += 2; ev.push(`${m.navn} ble kastet ut. Det var forræderen!`); }
+        else { f.tillit -= 2; n.flagg.ro = true; ev.push(`${m.navn} var uskyldig. Alliansen mistet 2 tillit og én rolig natt.`); }
+      }
+    }
+    // trusler: hver tredje dag kommer arenaen
+    if (g.dag % 3 === 0) {
+      const sk = n.flagg.bygd ? 1 : 2;
+      if (f.vaapen >= 1) { f.vaapen -= 1; ev.push('Et angrep ble slått tilbake med et våpen.'); }
+      else { alle.forEach((x) => { f.hp[x] -= sk; }); ev.push(`Arenaen slo til og dere hadde ingen våpen (−${sk} liv til begge).`); n.sist = 'angrepet'; }
+      n.flagg.bygd = false;
     }
   },
   morgen(n, r, ev, g) {
-    const f = n.f, fl = n.flagg, lev = levende(n);
-    // sveket
-    const sv = lev.find((x) => x.svik);
-    if (sv) {
-      if (sv.lojal >= 4 && sjanse(r, 0.15)) { sv.lojal -= 1; }
-      if (n.dag >= 4 && (sv.lojal <= 2 || sjanse(r, 0.1))) {
-        const nv = sjanse(r, 0.5);
-        if (fl.vakt && sjanse(r, 0.6)) ev.push(`${sv.navn} prøvde å stjele forrådet, men vaktene så det.`);
-        else if (nv) { const t = Math.min(f.mat, 4); f.mat -= t; sv.ute = true; ev.push(t ? `${sv.navn} stakk av med ${t} mat og forlot alliansen.` : `${sv.navn} forlot alliansen i natten.`); f.mot -= 1; }
-        else { fl.mistanke = true; fl.spor = true; ev.push('Noe av forrådet er borte. Det finnes spor.'); }
-      }
-    }
-    // lojalitet drifter
-    lev.forEach((x) => { if (f.mat < lev.length && sjanse(r, 0.5)) x.lojal = Math.max(0, x.lojal - 1); });
-    lev.forEach((x) => { if (x.lojal <= 0 && !x.svik && sjanse(r, 0.5)) { x.ute = true; ev.push(`${x.navn} forlot alliansen i protest.`); } });
-    // trusselen kommer
-    const t = n.trussel;
-    const forsvar = levende(n).reduce((s, x) => s + x.styrke, 0) + f.vaapen * 2 + (fl.vakt ? 3 : 0) + f.mot * 0.5 + r() * 4;
-    const angrep = t.styrke * 3 + r() * 4;
-    f.mat -= Math.ceil(levende(n).length / 2); f.vann -= 1 + (n.dag % 2);
-    if (f.mat < 0) { f.hp -= 1; f.mat = 0; n.sist = 'sult'; f.mot -= 1; ev.push('Maten tok slutt. Alliansen svekkes (−1 liv, −1 mot).'); }
-    if (f.vann < 0) { f.hp -= 1; f.vann = 0; n.sist = 'tørst'; ev.push('Vannet tok slutt (−1 liv).'); }
-    if (n.dag % 2 === 0 || t.kanon) {
-      if (forsvar >= angrep) { ev.push('Et angrep kom, men alliansen holdt stand.'); f.mot += 1; }
-      else {
-        const skade = forsvar >= angrep - 3 ? 1 : 2; f.hp -= skade; n.sist = 'et angrep'; f.mot -= 1;
-        const x = levende(n).sort(() => r() - 0.5)[0];
-        if (x && sjanse(r, 0.3 + skade * 0.1)) { x.lever = false; ev.push(`Et angrep rammet alliansen (−${skade} liv). ${x.navn} falt.`); } else ev.push(`Et angrep rammet alliansen (−${skade} liv).`);
-      }
-    }
-    if (sjanse(r, 0.3)) { const k = velg(r, ['mat', 'vann', 'vaapen']); f[k] += 1; ev.push(`Noen la igjen ${k === 'vaapen' ? 'våpen' : k} ved leiren (+1).`); }
-    if (sjanse(r, 0.1) && !fl.spion && lev.length) { fl.spion = true; ev.push('En av dere viser seg å være god til å lure fienden.'); }
-    f.mot = klem(f.mot, 0, 8);
-    n.trussel = nyTrussel(r, { dag: g.dag + 1 });
-    n.trussel.styrke = Math.max(1, Math.min(8, Math.round((t.styrke + n.trussel.styrke) / 2)));
+    const f = n.f, alle = ['a', 'b'];
+    f.mat -= 1; f.vann -= 1;
+    if (f.mat < 0) { f.mat = 0; alle.forEach((x) => { f.hp[x] -= 1; }); n.sist = 'sult'; ev.push('Sulten tok 1 liv fra begge.'); }
+    if (f.vann < 0) { f.vann = 0; alle.forEach((x) => { f.hp[x] -= 1; }); n.sist = 'tørst'; ev.push('Tørsten tok 1 liv fra begge.'); }
+    if (f.tillit <= 1) { alle.forEach((x) => { f.hp[x] -= 1; }); n.sist = 'mistillit'; ev.push('Mistilliten i leiren gikk ut over begge (−1 liv).'); }
+    f.tillit = klem(f.tillit, 0, 8);
+    n.sist = n.sist || '';
   },
   slutt(g, ute) {
-    const f = g.f, d = Math.min(g.dag - 1, 10), l = levende(g);
-    if (f.hp <= 0) return { vinner: 'ingen', tittel: 'Alliansen falt', tekst: `Alliansen brøt sammen på dag ${d} (${g.sist || 'arenaen'}).` };
-    if (!l.length) return { vinner: 'ingen', tittel: 'Ingen igjen', tekst: `Alle medlemmene er borte. Dere sto alene på dag ${d}.` };
-    if (f.mot <= 0) return { vinner: 'ingen', tittel: 'Mistilliten vant', tekst: `Alliansen ble borte på dag ${d}, ikke fra fiendene, men fra hverandre.` };
+    const f = g.f, d = Math.min(g.dag - 1, DAGER);
+    const forrNaa = g.med.find((m) => m.forr);
+    if (f.hp.a <= 0 || f.hp.b <= 0) return { vinner: 'ingen', tittel: f.hp.a <= 0 && f.hp.b <= 0 ? 'Alliansen gikk under' : 'Alliansen mistet en av sine', tekst: `Dere falt på dag ${d} (${g.sist || 'arenaen'}).` };
+    if (f.tillit <= 0) return { vinner: 'ingen', tittel: 'Alliansen falt fra hverandre', tekst: `Tilliten tok slutt på dag ${d}.` };
     if (!ute) return null;
-    const sv = g.medl.find((x) => x.svik);
-    const svikOk = sv && (sv.ute || !sv.lever);
-    if (l.length >= 4 && f.mot >= 5) return { vinner: 'begge', tittel: 'En familie', tekst: `Alliansen er intakt etter ti dager. ${l.length} er igjen og motet er høyt.` };
-    if (svikOk) return { vinner: 'begge', tittel: 'Svikeren avslørt', tekst: `Dere overlevde, og svikeren ble funnet. ${l.length} står igjen.` };
-    if (sv && !svikOk) return { vinner: 'begge', tittel: 'Svik i kulissene', tekst: `Dere overlevde, men ${sv.navn} var hele tiden en risiko. Dere var heldige.` };
-    return { vinner: 'begge', tittel: 'Overlevde sammen', tekst: `${l.length} står igjen etter ti dager.` };
+    const avslort = !forrNaa.med;
+    const hp = f.hp.a + f.hp.b;
+    if (avslort && g.utkastet.length === 1) return { vinner: 'begge', tittel: 'Rett mann på første forsøk', tekst: `Dere kastet ut ${forrNaa.navn}, og det var riktig. Dere overlevde med ${f.hp.a} og ${f.hp.b} liv.` };
+    if (avslort) return { vinner: 'begge', tittel: 'Forræderen avslørt', tekst: `${forrNaa.navn} ble avslørt etter å ha kostet ${g.utkastet.length - 1} uskyldige plassen sin.` };
+    if (hp >= 14) return { vinner: 'begge', tittel: 'Overlevde uten å vite', tekst: `Dere overlevde, men forræderen var ${forrNaa.navn} hele tiden. Dere avslørte ham ikke.` };
+    return { vinner: 'begge', tittel: 'Så vidt', tekst: `Dere kom gjennom, men forræderen var ${forrNaa.navn} hele tiden.` };
   },
   visning(g, s) {
-    const f = g.f, tv = s === 'tv', d = s === dip(g), k = s === kvm(g);
-    const lev = levende(g);
-    const rader = lev.map((x) => {
-      const dd = d ? (g.innsikt[x.id] != null ? `inntrykk ${g.innsikt[x.id]}/6` : 'ukjent lojalitet') : '';
-      const kk = k ? `styrke ${x.styrke}` : '';
-      return `<li class="inne"><span class="prikk"></span>${esc(x.navn)}${tv ? '' : ` (${[dd, kk].filter(Boolean).join(', ')})`}</li>`;
-    }).join('');
-    const trussel = `<div class="gave"><span class="liten">Dag ${Math.min(g.dag, 10)} av 10</span><strong>Fienden har styrke ${g.trussel.styrke}</strong><span>${g.dag % 2 === 0 || g.trussel.kanon ? 'Et angrep er ventet i kveld.' : 'Ingen angrep ventet i kveld.'}</span></div>`;
-    const status = tv ? stat('Alliansen', `${lev.length} medlemmer`, 'Mobilene viser tallene.')
-      : k ? stat('Forrådet (du ser alt)', `Mat: <strong>${f.mat}</strong> · Vann: <strong>${f.vann}</strong>`, `Våpen: <strong>${f.vaapen}</strong>${f.skjult ? ` · Gjemt: ${f.skjult}` : ''}`, `Mot: <strong>${f.mot}</strong> · Liv: <strong>${f.hp}</strong>`)
-      : stat('Forrådet (du gjetter)', `Mat: ${nivaa(f.mat)}`, `Vann: ${nivaa(f.vann)}`, `Mot: ${f.mot <= 2 ? 'lavt' : f.mot <= 5 ? 'greit' : 'høyt'}`);
-    return `${trussel}<div class="stater">${status}</div><ul class="seter">${rader}</ul>${g.flagg.mistanke && !tv ? '<p class="liten">Noe stemmer ikke i alliansen.</p>' : ''}`;
+    const f = g.f, tv = s === 'tv';
+    const D = dipl(g), over = f.hp.a <= 0 || f.hp.b <= 0 || f.tillit <= 0 || g.dag > DAGER;
+    const liv = (x) => stat(`${g.navn[x]} (${x === D ? 'diplomat' : 'kvartermester'})`, `<span class="liv">${hjerter(f.hp[x], HP)}</span>`);
+    if (over) return `<div class="stater">${liv('a')}${liv('b')}</div>${over && g.dag > DAGER ? '' : ''}`;
+    const dagen = `<div class="gave"><span class="liten">Dag ${g.dag} av ${DAGER}</span><strong>${g.flagg.stedet ? `Sist ble det stjålet fra ${g.flagg.stedet.toLowerCase()}` : 'Ingen tyveri ennå'}</strong><span>Hver tredje dag kommer arenaen med et angrep. Ha et våpen klart eller forsterk leiren.</span></div>`;
+    const med = `<ul class="seter">${g.med.map((m) => `<li class="${m.med ? '' : 'ledig'}">${esc(m.navn)}${m.med ? '' : ' (kastet ut)'}</li>`).join('')}</ul>`;
+    const forr = tv ? stat('Leiren', `Mat ${f.mat} · Vann ${f.vann}`, `Våpen ${f.vaapen} · Tillit ${f.tillit}/8`) : stat('Leiren', `Mat ${f.mat} · Vann ${f.vann} · Medisin ${f.medisin}`, `Våpen ${f.vaapen} · Tillit ${f.tillit}/8`);
+    const sp = !tv && g.spor && g.spor[s] ? (g.spor[s].svar ? `<div class="melding">${esc(g.spor[s].navn)}: ${esc(g.spor[s].svar)}</div>` : g.spor[s].sett && g.spor[s].sett.length ? `<div class="melding">Vakten så ${g.spor[s].sett.map(esc).join(' og ')} ved stedet.</div>` : `<div class="melding">Vakten så ingen ved stedet.</div>`) : '';
+    return `${dagen}<div class="stater">${liv('a')}${liv('b')}</div>${forr}${med}${sp}`;
   },
 });

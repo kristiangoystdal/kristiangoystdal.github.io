@@ -163,3 +163,9 @@ input:focus-visible, button:focus-visible, label.valg:focus-within, a:focus-visi
 .brikke.rival.alliert { color: #6fd47a; }
 .stat span + span { display: block; }
 .stater > .stat:only-child { grid-column: 1 / -1; }
+.rute.ring { background: repeating-linear-gradient(135deg, rgba(120, 60, 200, 0.45) 0 5px, rgba(60, 30, 110, 0.5) 5px 10px); }
+.rute.fare.ring { background: repeating-linear-gradient(45deg, rgba(214, 58, 47, 0.6) 0 6px, rgba(120, 60, 200, 0.5) 6px 12px); }
+.brikke.spokelse { opacity: 0.55; border: 1px dashed currentColor; background: transparent; color: var(--blaa); }
+.liten.neste { margin-top: -4px; color: var(--gull); }
+.forsyn { font-weight: 800; }
+.stasjon { color: var(--gull); font-size: 1.2em; text-shadow: 0 0 8px rgba(242, 184, 75, 0.9); }
