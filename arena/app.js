@@ -1,5 +1,5 @@
 // Arena på forsiden. Én enhet (TV eller PC) lager rommet og viser det felles brettet. Mobilene kobler til med koden,
-// styrer og ser sine egne ting. Hovedmenyen er spillkortene i Arena-blokken på forsiden, så det finnes ingen egen side.
+// styrer og ser sine egne ting. Hovedmenyen er spillkortene i Hunger Games-blokken på forsiden, så det finnes ingen egen side.
 import { LISTE, SPILL } from './spill/index.js';
 import { esc } from './kjerne.js';
 
@@ -25,6 +25,8 @@ let vis = false;
 let valgMentor = 'a';
 let sistOverlay = '';
 let sistStrip = '';
+let panel = false;
+const knapp = document.getElementById('romKnapp');
 let navn = localStorage.getItem('arena-navn') || '';
 
 const lagreNavn = (n) => { navn = (n || '').trim().slice(0, 20); try { localStorage.setItem('arena-navn', navn); } catch (e) {} };
@@ -59,7 +61,7 @@ async function lagRom() {
     await kobl();
     S = nyttRom();
     kode = await sync.createRoom(S);
-    rolle = 'tv'; vis = true;
+    rolle = 'tv'; vis = true; panel = false;
     stopp = sync.watch(kode, påRom);
     husk();
   });
@@ -72,7 +74,7 @@ async function bliMed(c, n) {
     await kobl();
     const h = await sync.roomHost(c);
     if (!h) throw new Error(`Fant ikke rommet ${c}.`);
-    kode = c; rolle = h === uid ? 'tv' : 'spiller'; vis = true;
+    kode = c; rolle = h === uid ? 'tv' : 'spiller'; vis = true; panel = false;
     if (rolle === 'spiller') await sync.writePlayer(c, { navn: navn || 'Spiller' });
     stopp = sync.watch(c, påRom);
     husk();
@@ -181,7 +183,7 @@ function menyKort(sp, kanStarte) {
 function tvVisning() {
   const adresse = location.host + location.pathname.replace(/index\.html$/, '');
   if (S.fase === 'hub') {
-    return `<div class="inn tv">${topp('Arena')}<main class="tvrom"><div><p>Gå til <span class="url">${esc(adresse)}</span> på mobilen og skriv koden</p><b class="kode" aria-label="Romkode ${kode.split('').join(' ')}">${esc(kode)}</b></div>
+    return `<div class="inn tv">${topp('Hunger Games')}<main class="tvrom"><div><p>Gå til <span class="url">${esc(adresse)}</span> på mobilen og skriv koden</p><b class="kode" aria-label="Romkode ${kode.split('').join(' ')}">${esc(kode)}</b></div>
       ${seter()}<p>${S.sete.a && S.sete.b ? 'Velg spill på mobilen, eller her.' : 'Spillene åpnes når to mobiler er med.'}</p>
       <section class="spill" style="width:100%;max-width:560px;text-align:left">${LISTE.map((sp) => menyKort(sp, true)).join('')}</section>
       ${feil ? `<p class="feil" role="alert">${esc(feil)}</p>` : ''}
@@ -207,7 +209,7 @@ function tvVisning() {
 function mobilVisning() {
   const me = minSete();
   const rom = `<span class="runde">${esc(kode)}</span>`;
-  if (!me) return `<div class="inn">${topp('Arena', rom)}<main class="midtskjerm"><div class="snurr" aria-hidden="true"></div><p>Venter på plass i rommet …</p></main></div>`;
+  if (!me) return `<div class="inn">${topp('Hunger Games', rom)}<main class="midtskjerm"><div class="snurr" aria-hidden="true"></div><p>Venter på plass i rommet …</p></main></div>`;
   if (S.fase === 'hub') {
     return `<div class="inn">${topp('Fjernkontroll', rom)}<main class="hjem"><section class="panel">${seter()}<p class="liten">Brettet vises på TV-en eller PC-en. Velg spill her.</p></section>
       <section class="spill">${LISTE.map((sp) => menyKort(sp, true)).join('')}</section>${feil ? `<p class="feil" role="alert">${esc(feil)}</p>` : ''}
@@ -242,7 +244,7 @@ function stripHtml() {
   return `<div class="rs-tilkoblet"><span class="rs-kode">${esc(kode)}</span><span class="rs-folk">${rolle === 'tv' ? 'Brett' : 'Fjernkontroll'}: ${folk}</span><span class="rs-knapper"><button type="button" data-a="apne">Åpne</button><button type="button" class="rs-lenke" data-a="koble">Koble fra</button></span></div>${feil ? `<p class="rs-feil" role="alert">${esc(feil)}</p>` : ''}`;
 }
 function kortKlikk(id) {
-  if (!S) { feil = 'Koble til et rom først.'; tegn(); const k = document.getElementById('arenaKode'); if (k) k.focus(); return; }
+  if (!S) { feil = 'Koble til et rom først.'; panel = true; tegn(); const k = document.getElementById('arenaKode'); if (k) k.focus(); return; }
   if (!(S.sete.a && S.sete.b)) { vis = true; tegn(); return; }
   if (rolle === 'tv') startSpill(id); else sendKmd({ kmd: 'start', id, mentor: valgMentor });
   vis = true; tegn();
@@ -252,6 +254,8 @@ function tegn() {
   const sh = strip ? stripHtml() : '';
   if (strip && sh !== sistStrip) { sistStrip = sh; strip.innerHTML = sh; }
   document.querySelectorAll('.arena .cards').forEach((c) => c.classList.toggle('arena-av', !S));
+  if (strip) strip.hidden = !panel;
+  if (knapp) { knapp.classList.toggle('tilkoblet', !!S); knapp.setAttribute('aria-expanded', String(panel)); document.getElementById('romTekst').textContent = S ? `Rom ${kode}` : 'Koble til'; }
   const aktiv = !!S && vis;
   rot.hidden = !aktiv;
   document.documentElement.style.overflow = aktiv ? 'hidden' : '';
@@ -284,12 +288,13 @@ R.addEventListener('submit', (e) => {
   const m = sp.les(e.target, S.g, minSete());
   if (m !== null && m !== undefined) sendTrekk(m);
 });
+if (knapp) knapp.addEventListener('click', () => { panel = !panel; tegn(); });
 if (strip) {
   strip.addEventListener('click', (e) => {
     const k = e.target.closest('[data-a]');
     if (!k || k.tagName === 'FORM' || k.disabled) return;
     if (k.dataset.a === 'lag') lagRom();
-    else if (k.dataset.a === 'apne') { vis = true; tegn(); }
+    else if (k.dataset.a === 'apne') { vis = true; panel = false; tegn(); }
     else if (k.dataset.a === 'koble') koble();
   });
   strip.addEventListener('submit', (e) => {
