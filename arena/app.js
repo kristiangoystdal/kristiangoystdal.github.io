@@ -1,12 +1,13 @@
 // Arena på forsiden. Én enhet (TV eller PC) lager rommet og viser det felles brettet. Mobilene kobler til med koden,
 // styrer og ser sine egne ting. Hovedmenyen er spillkortene i Hunger Games-blokken på forsiden, så det finnes ingen egen side.
 import { LISTE, SPILL } from './spill/index.js';
+import { GAMES } from '../spill/felles/packs.js';
 import { esc } from './kjerne.js';
 import { askOvertake } from '../spill/felles/overta.js';
 
 const params = new URLSearchParams(location.search);
 let sync = null;
-try { sync = await import(params.has('mem') ? './sync-mem.js?v=18' : './sync.js?v=18'); } catch (e) { sync = null; }
+try { sync = await import(params.has('mem') ? './sync-mem.js?v=19' : './sync.js?v=19'); } catch (e) { sync = null; }
 
 const vert = document.getElementById('arenaApp');
 const strip = document.getElementById('arenaStrip');
@@ -218,23 +219,24 @@ function giPoeng(r) {
   const p = { a: 0, b: 0 };
   if (r.vinner === 'a' || r.vinner === 'b') p[r.vinner] = 3;
   else if (r.vinner === 'uavgjort') { p.a = 1; p.b = 1; } else if (r.vinner === 'begge') { p.a = 2; p.b = 2; }
-  S.poeng = S.poeng || {};
-  ['a', 'b'].forEach((k) => { if (p[k] && S.sete[k]) S.poeng[S.sete[k].navn] = (S.poeng[S.sete[k].navn] || 0) + p[k]; });
+  // Poengene ligger per spill: S.poeng[spill][navn]
+  S.poeng = S.poeng && !Object.values(S.poeng).some((v) => typeof v === 'number') ? S.poeng : {};
+  const tab = S.poeng[S.spill] = S.poeng[S.spill] || {};
+  ['a', 'b'].forEach((k) => { if (p[k] && S.sete[k]) tab[S.sete[k].navn] = (tab[S.sete[k].navn] || 0) + p[k]; });
   r.poeng = p.a || p.b ? ['a', 'b'].filter((k) => p[k] && S.sete[k]).map((k) => `${S.sete[k].navn} +${p[k]}`).join(', ') : 'Ingen poeng denne gangen.';
-  if (sync.writePoints) sync.writePoints(kode, 'arena', S.poeng).catch(() => {});
+  if (sync.writePoints) sync.writePoints(kode, S.spill, S.poeng[S.spill]).catch(() => {});
 }
-// Poengtavlen for hele rommet: summen av alle spillene (Hunger Games, Spillkveld og flere).
+// Poengtavlen for hele rommet. Hvert spill har sin egen oversikt, og øverst står summen.
 let poeng = {}, poengStopp = null;
-const NAVN_SPILL = { arena: 'Hunger Games', spillkveld: 'Spillkveld', jetlag: 'Jetlag' };
-function poengRader() {
-  const t = {};
-  Object.entries(poeng).forEach(([sp, tab]) => Object.entries(tab || {}).forEach(([n, p]) => { (t[n] = t[n] || { sum: 0, del: {} }); t[n].sum += p; t[n].del[sp] = p; }));
-  return Object.entries(t).sort((x, y) => y[1].sum - x[1].sum);
-}
+const SPILLNAVN = Object.assign(Object.fromEntries(GAMES.map((g) => [g.id, g.navn])), Object.fromEntries(Object.entries(SPILL).map(([id, sp]) => [id, sp.info.navn])), { rangeringshatten: 'Rangeringshatten' });
 function poengHtml() {
-  const rader = poengRader();
+  const sum = {};
+  Object.values(poeng).forEach((tab) => Object.entries(tab || {}).forEach(([n, p]) => { sum[n] = (sum[n] || 0) + p; }));
+  const rader = Object.entries(sum).sort((x, y) => y[1] - x[1]);
   if (!rader.length) return '';
-  return `<h3>Poengtavle</h3><ol>${rader.map(([n, o]) => `<li><b>${o.sum}</b> <span>${esc(n)}</span> <small>${Object.entries(o.del).map(([sp, p]) => `${esc(NAVN_SPILL[sp] || sp)} ${p}`).join(' · ')}</small></li>`).join('')}</ol>`;
+  const spill = Object.entries(poeng).filter(([, tab]) => tab && Object.keys(tab).length);
+  return `<h3>Poengtavle</h3><ol>${rader.map(([n, p]) => `<li><b>${p}</b> <span>${esc(n)}</span></li>`).join('')}</ol>
+    <div class="pt-spill">${spill.map(([sp, tab]) => `<section><h4>${esc(SPILLNAVN[sp] || sp)}</h4><ul>${Object.entries(tab).sort((x, y) => y[1] - x[1]).map(([n, p]) => `<li><b>${p}</b> ${esc(n)}</li>`).join('')}</ul></section>`).join('')}</div>`;
 }
 function fulgPoeng() {
   if (poengStopp) { poengStopp(); poengStopp = null; }

@@ -935,11 +935,18 @@ registrer(createApp({
     const onHost = (get, fn) => watch(() => (screen.value === 'host' ? get() : null), (now2, before) => { if (now2 !== null && before !== null && before !== undefined) fn(now2, before); });
     const more = (get, name) => onHost(get, (a, b) => { if (a > b) sfx(name); });
     watch(() => st.value.muted, (v) => setMuted(v), { immediate: true });
-    // Poengene i rommet samles på forsiden: verten skriver summen per navn.
-    onHost(() => JSON.stringify(players.value.map((x) => [x.name, Object.values(st.value.points).reduce((t, p) => t + (p[x.seat] || 0), 0)])), (now2) => {
-      const tabell = Object.fromEntries(JSON.parse(now2).filter(([n, p]) => n && p > 0));
-      if (Object.keys(tabell).length && code.value) S.writePoints(code.value, tabell).catch(() => {});
-    });
+    // Poengene i rommet samles på forsiden. Verten skriver en tabell per spill (navn -> poeng).
+    const skrevet = {};
+    watch(() => (screen.value === 'host' && code.value ? JSON.stringify([players.value.map((x) => [x.seat, x.name]), st.value.points]) : ''), (v) => {
+      if (!v) return;
+      Object.entries(st.value.points).forEach(([g, per]) => {
+        if (!/^[a-z]{2,20}$/.test(g)) return;
+        const tabell = {};
+        players.value.forEach((x) => { if ((per[x.seat] || 0) > 0 && x.name) tabell[x.name] = per[x.seat]; });
+        const k = code.value + g + JSON.stringify(tabell);
+        if (Object.keys(tabell).length && skrevet[code.value + g] !== k) { skrevet[code.value + g] = k; S.writePoints(code.value, g, tabell).catch(() => {}); }
+      });
+    }, { immediate: true });
     more(() => players.value.length, 'join');
     more(() => readyCount.value, 'ready');
     more(() => voteCount.value, 'vote');
