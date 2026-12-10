@@ -52,9 +52,9 @@ export async function connect() {
 const room = (code, ...path) => ref(db, [ROOT, code, ...path].join('/'));
 
 /** Lager et nytt rom med en ledig kode. */
-export async function createRoom(state) {
+export async function createRoom(state, onsket) {
   for (let i = 0; i < 8; i++) {
-    const code = newCode();
+    const code = i === 0 && onsket && validCode(onsket) && !isLocked(onsket) ? onsket : newCode();
     const taken = await withTimeout(get(room(code, 'host')));
     if (taken.exists()) continue;
     await withTimeout(set(room(code), { host: uid, created: serverTimestamp(), state: JSON.stringify(state) }));

@@ -326,6 +326,29 @@ createApp({
         await follow(s.code, host === uid.value ? 'host' : 'player');
       });
     }
+    /** Kom hit fra rommet på forsiden: TV-en lager rommet med samme kode, mobilene blir med med navnet sitt. */
+    function autoStart() {
+      const c = joinCode.value;
+      if (!c) return;
+      const old = load(SESSION);
+      if (old && old.code === c) return;
+      if (params.get('vert')) {
+        if (S.isLocked(c)) { pin.value = c; return openLocked(); }
+        return busy('Lager rom …', async () => {
+          uid.value = await S.connect();
+          const made = await S.createRoom(freshState(), c);
+          await follow(made, 'host');
+          showOpener();
+        });
+      }
+      const n = (params.get('navn') || '').trim().slice(0, 20);
+      if (n) {
+        name.value = n;
+        let tries = 0;
+        const retry = async () => { await join(); if (screen.value === 'start' && tries++ < 8) setTimeout(retry, 1500); };
+        return retry();
+      }
+    }
     function leave() {
       if (RH.music) RH.music.stop();
       if (unwatch) unwatch();
@@ -575,7 +598,7 @@ createApp({
       if (screen.value === 'host' && (e.key === 'f' || e.key === 'F') && !e.target.closest('input')) fullscreen();
       if (screen.value === 'host' && (e.key === 'm' || e.key === 'M') && !e.target.closest('input')) toggleMute();
     }
-    onMounted(() => { window.addEventListener('keydown', onKey); applyAmbient(); resume(); });
+    onMounted(() => { window.addEventListener('keydown', onKey); applyAmbient(); resume(); autoStart(); });
     onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
 
     return {

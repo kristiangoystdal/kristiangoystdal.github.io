@@ -59,9 +59,9 @@ export async function readRoom(code) {
 }
 
 /** Lager et nytt rom med en ledig kode. */
-export async function createRoom(state) {
+export async function createRoom(state, onsket) {
   for (let i = 0; i < 8; i++) {
-    const code = newCode();
+    const code = i === 0 && onsket && validCode(onsket) && !isLocked(onsket) ? onsket : newCode();
     if (await readRoom(code)) continue;
     if (await tryWrite(set(room(code), { host: uid, created: serverTimestamp(), state: JSON.stringify(state) }))) return code;
   }

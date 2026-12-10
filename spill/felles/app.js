@@ -413,6 +413,28 @@ registrer(createApp({
       });
     }
 
+    /** Kom hit fra rommet på forsiden: TV-en lager rommet med samme kode, mobilene blir med med navnet sitt. */
+    function autoStart() {
+      const c = joinCode.value;
+      if (!c) return;
+      const old = load(SESSION);
+      if (old && old.code === c) return;
+      if (params.get('vert')) {
+        if (S.isLocked(c)) { pin.value = c; return openLocked(); }
+        return busy('Lager rom', async () => {
+          uid.value = await S.connect();
+          const made = await S.createRoom(freshState(PRESET), c);
+          if (await follow(made, 'host')) goPreset();
+        });
+      }
+      const n = (params.get('navn') || '').trim().slice(0, 20);
+      if (n) {
+        name.value = n;
+        let tries = 0;
+        const retry = async () => { await join(); if (screen.value === 'start' && tries++ < 8) setTimeout(retry, 1500); };
+        return retry();
+      }
+    }
     /** Åpnet TV-en siden til ett spill, går rommet dit. En runde som er i gang, får fortsette. */
     function goPreset() {
       if (PRESET && st.value.phase === 'menu' && st.value.home !== PRESET) setState({ home: PRESET });
@@ -1125,7 +1147,7 @@ registrer(createApp({
       if (screen.value === 'host' && e.key.toLowerCase() === 'f' && !e.metaKey && !e.ctrlKey && !e.target.closest('input')) fullscreen();
     }
     const CONFETTI = [...Array(28).keys()].map((i) => ({ left: (i * 37 + 11) % 100, delay: (i % 7) * 0.06, turn: (i * 83) % 360, c: 'abcdefg'[i % 7] }));
-    onMounted(() => { window.addEventListener('keydown', onKey); window.addEventListener('pointerdown', unlock); window.addEventListener('keydown', unlock); resume(); });
+    onMounted(() => { window.addEventListener('keydown', onKey); window.addEventListener('pointerdown', unlock); window.addEventListener('keydown', unlock); resume(); autoStart(); });
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); clearInterval(tick); });
 
     const rom = {

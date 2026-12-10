@@ -5,7 +5,7 @@ import { esc } from './kjerne.js';
 
 const params = new URLSearchParams(location.search);
 let sync = null;
-try { sync = await import(params.has('mem') ? './sync-mem.js?v=6' : './sync.js?v=6'); } catch (e) { sync = null; }
+try { sync = await import(params.has('mem') ? './sync-mem.js?v=8' : './sync.js?v=8'); } catch (e) { sync = null; }
 
 const vert = document.getElementById('arenaApp');
 const strip = document.getElementById('arenaStrip');
@@ -30,7 +30,8 @@ const knapp = document.getElementById('romKnapp');
 let navn = localStorage.getItem('arena-navn') || '';
 
 const lagreNavn = (n) => { navn = (n || '').trim().slice(0, 20); try { localStorage.setItem('arena-navn', navn); } catch (e) {} };
-const nyttRom = () => ({ fase: 'hub', sete: { a: null, b: null }, tick: 0, spill: null, g: null, logg: [], klar: [], slutt: null });
+const MAL = ['spill/', 'spill/rangeringshatten/'];
+const nyttRom = () => ({ apne: null, fase: 'hub', sete: { a: null, b: null }, tick: 0, spill: null, g: null, logg: [], klar: [], slutt: null });
 const navnPå = (s) => (S && S.sete[s] ? S.sete[s].navn : 'Spiller');
 const minSete = () => (!S || rolle === 'tv' ? 'tv' : S.sete.a && S.sete.a.uid === uid ? 'a' : S.sete.b && S.sete.b.uid === uid ? 'b' : null);
 const sendKmd = (k) => sync.writeMove(kode, S.tick, k).catch((e) => { feil = e.message; tegn(); });
@@ -80,9 +81,26 @@ async function bliMed(c, n) {
     husk();
   });
 }
+function gaTil(href, t) {
+  // Alle i rommet åpner spillet med samme kode. TV-en er vert, mobilene blir med med navnet sitt.
+  const sist = (() => { try { return Number(sessionStorage.getItem('arena-apnet')) || 0; } catch (e) { return 0; } })();
+  if (!kode || !t || t <= sist) return;
+  try { sessionStorage.setItem('arena-apnet', String(t)); } catch (e) {}
+  const q = rolle === 'tv' ? `?rom=${kode}&vert=1` : `?rom=${kode}&navn=${encodeURIComponent(navn || 'Spiller')}`;
+  location.href = href + q;
+}
+function apneAlle(href) {
+  if (!MAL.includes(href)) return;
+  if (rolle === 'tv') {
+    S.apne = { href, t: Date.now() }; const t = S.apne.t; tegn();
+    Promise.race([sync.writeState(kode, S), new Promise((r) => setTimeout(r, 4000))]).catch(() => {}).then(() => gaTil(href, t));
+  }
+  else sendKmd({ kmd: 'apne', href });
+}
 function påRom(val) {
   if (!val) { if (kode) nullstill('Rommet ble lukket.'); return; }
   try { S = JSON.parse(val.state); } catch (e) { return; }
+  if (S.apne && Date.now() - S.apne.t < 20000 && MAL.includes(S.apne.href)) gaTil(S.apne.href, S.apne.t);
   if (rolle === 'tv') { behandleSpillere(val.players || {}); behandleTrekk(val.moves || {}); }
   else if (!minSete() && S.sete.a && S.sete.b) { nullstill('Rommet er fullt.'); return; }
   tegn();
@@ -118,6 +136,7 @@ function behandleTrekk(m) {
   if (klar.join() !== (S.klar || []).join()) { S.klar = klar; publiser(); }
 }
 function kommando(k) {
+  if (k.kmd === 'apne' && typeof k.href === 'string' && MAL.includes(k.href)) { apneAlle(k.href); return; }
   if (k.kmd === 'start' && SPILL[k.id] && S.sete.a && S.sete.b && S.fase !== 'spill') { valgMentor = k.mentor === 'b' ? 'b' : 'a'; startSpill(k.id); }
   else if (k.kmd === 'igjen' && S.fase === 'slutt') startSpill(S.spill);
   else if (k.kmd === 'meny' && S.fase !== 'hub') tilMeny();
@@ -305,6 +324,13 @@ if (strip) {
     if (e.target.id === 'arenaKode') e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
   });
 }
+document.addEventListener('click', (e) => {
+  const a = e.target.closest && e.target.closest('a[href]');
+  if (!a || !S || !sync || e.defaultPrevented || e.metaKey || e.ctrlKey) return;
+  const h = a.getAttribute('href');
+  if (!MAL.includes(h)) return;
+  e.preventDefault(); apneAlle(h);
+});
 document.querySelectorAll('[data-spill]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); kortKlikk(a.dataset.spill); }));
 
 // Tilbake i et rom etter at siden er lastet på nytt.
