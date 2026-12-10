@@ -79,11 +79,16 @@ export async function lockCode(code, pw) {
 export async function createRoom(state, onsket) {
   if (onsket && validCode(onsket)) {
     // Et rom som finnes fra før (låst rom), fortsetter vi i: verten blir den nye enheten.
-    await guarded(onsket, async () => {
-      const g = await withTimeout(get(room(onsket, 'state')));
-      if (g.exists()) await withTimeout(set(room(onsket, 'host'), uid));
-      else await withTimeout(set(room(onsket), { host: uid, created: serverTimestamp(), state: JSON.stringify(state) }));
-    });
+    try {
+      await guarded(onsket, async () => {
+        const g = await withTimeout(get(room(onsket, 'state')));
+        if (g.exists()) await withTimeout(set(room(onsket, 'host'), uid));
+        else await withTimeout(set(room(onsket), { host: uid, created: serverTimestamp(), state: JSON.stringify(state) }));
+      });
+    } catch (e) {
+      if (denied(e)) throw new Error(`Rommet ${onsket} finnes og hører til en annen skjerm. Lås det med passord (pins/${onsket} i databasen, eller «lag et låst rom»), så kan den som kan passordet, overta.`);
+      throw e;
+    }
     return onsket;
   }
   for (let i = 0; i < 8; i++) {
