@@ -150,6 +150,8 @@ export const kickPlayer = (code, who) => withTimeout(remove(room(code, 'players'
 export const writeRanking = (code, round, order) => withTimeout(set(room(code, 'rankings', 'r' + round, uid), order ? JSON.stringify(order) : null));
 export const writeNote = (code, round, text) => withTimeout(set(room(code, 'rankings', 'r' + round, uid), text));
 /** Verten fjerner listene for en runde (når kategorien byttes eller spillet starter på nytt). */
+/** Poengene til dette spillet i rommet (navn -> poeng). Forsiden summerer alle spillene. */
+export const writePoints = (code, tabell) => guarded(code, () => withTimeout(set(ref(db, `rom/${code}/poeng/rangeringshatten`), JSON.stringify(tabell))));
 export const clearRankings = (code, rounds) => withTimeout(update(room(code, 'rankings'), Object.fromEntries(rounds.map((r) => ['r' + r, null]))));
 export const clearAllRankings = (code) => withTimeout(remove(room(code, 'rankings')));
 export const deleteRoom = async (code) => { if (isLocked(code)) return; await withTimeout(remove(room(code))); };

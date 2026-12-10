@@ -36,3 +36,8 @@ export const lockCode = async () => {};
 export const roomState = async (c) => (lesRom(c) ? lesRom(c).state : null);
 export const watchConnection = () => () => {};
 export const migrate1210 = async () => [];
+
+const pk = (c) => 'arena-mem-poeng-' + c;
+const les = (c) => { try { return JSON.parse(localStorage.getItem(pk(c))) || {}; } catch (e) { return {}; } };
+export const writePoints = async (c, spill, t) => { const o = les(c); o[spill] = t; localStorage.setItem(pk(c), JSON.stringify(o)); };
+export const watchPoints = (c, cb) => { cb(les(c)); const i = setInterval(() => cb(les(c)), 1000); return () => clearInterval(i); };

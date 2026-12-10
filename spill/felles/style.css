@@ -422,3 +422,8 @@ p.slot { margin: 0; }
 .side > p:not(.who):not(.says) { font-size: 1.25em; margin-top: .3em; }
 .verdict span { font-size: 1.15em; }
 .foot .pips em { font-size: 1.1em; }
+
+.felles ol { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 6px; }
+.felles li { display: flex; align-items: center; gap: 8px; }
+.felles li span { flex: 1; text-align: left; }
+.felles button { min-height: 40px; }

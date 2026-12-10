@@ -53,3 +53,9 @@ export function readSwap(s, list) {
   const p = parse(s);
   return p && isSlot(p.item) && isSlot(p.to) && list.indexOf(p.item) !== p.to ? { item: p.item, to: p.to } : null;
 }
+
+/** Den felles listen: tingene sortert etter snittplasseringen. Likt snitt avgjøres av den første listen. */
+export function consensus(lists) {
+  const avg = (item) => lists.reduce((t, o) => t + o.indexOf(item), 0) / lists.length;
+  return [...Array(SIZE).keys()].sort((x, y) => avg(x) - avg(y) || lists[0].indexOf(x) - lists[0].indexOf(y));
+}

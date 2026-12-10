@@ -253,6 +253,13 @@
           "$other": {
             ".validate": false
           }
+        },
+        "poeng": {
+          ".read": "auth != null && $code.matches(/^[A-Z0-9]{4}$/) && (!root.child('pins/' + $code).exists() || root.child('access/' + $code + '/' + auth.uid).exists())",
+          "$spill": {
+            ".write": "auth != null && $code.matches(/^[A-Z0-9]{4}$/) && (!root.child('pins/' + $code).exists() || root.child('access/' + $code + '/' + auth.uid).exists())",
+            ".validate": "$spill.matches(/^[a-z]{2,20}$/) && newData.isString() && newData.val().length < 2000"
+          }
         }
       }
     },

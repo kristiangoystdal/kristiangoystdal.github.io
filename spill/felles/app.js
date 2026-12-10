@@ -38,6 +38,7 @@ const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const MIN = 2;
 // Fasene der en runde pågår, og der resultatet vises.
 const PAGAR = ['ask', 'argue', 'form', 'rank', 'auction', 'hjerne', 'midt'];
+const GJETT = ['pris', 'bytt', 'oy', 'hundre']; // to spillere: gjett den andre
 const FERDIG = ['reveal', 'formreveal', 'lists', 'turndone', 'hjerneferdig', 'midtferdig'];
 /** Spill der alle velger ett av noen faste svar. */
 const erValg = (g) => !g.duell && !g.rang && !g.motor && !g.tur && !g.egen && !g.hjerne && !g.midt;
@@ -290,7 +291,7 @@ registrer(createApp({
       return { n, pct: n ? Math.round(sum / n) : null };
     });
     const likeness = computed(() => GAMES.filter((g) => ((g.motor && g.motor !== 'tegn') || g.hjerne || g.midt) && st.value.stats[g.id]).map((g) => ({ id: g.id, navn: g.navn, hva: g.hjerne ? 'klart' : g.motor === 'kjenner' || g.midt ? 'treff' : 'likhet', pct: Math.round(st.value.stats[g.id].sum / st.value.stats[g.id].n) })));
-    const hasPoints = computed(() => !!st.value.stats.forsvarer || !!st.value.stats.enig || !!st.value.stats.kjenner);
+    const hasPoints = computed(() => Object.keys(st.value.points).length > 0);
     const pointSum = (seat) => Object.values(st.value.points).reduce((t, p) => t + (p[seat] || 0), 0);
     const home = computed(() => menu.value.find((g) => g.id === st.value.home) || null);
     /** Stillingen i spillet dere er inne i, i én setning. */
@@ -474,7 +475,7 @@ registrer(createApp({
       const tegn = g.motor === 'tegn' ? { end: Date.now() + WAIT.draw * 1000, grupper: D.grupper(players.value.map((x) => x.seat)) } : null;
       await S.clearAnswers(code.value).catch(() => {});
       if (st.value.tegn) await S.clearDrawings(code.value).catch(() => {});
-      await setState({ phase: g.hjerne ? 'hjerne' : g.midt ? 'midt' : newTurn ? 'auction' : g.motor ? 'form' : newRank ? 'rank' : duel ? 'argue' : 'ask', mode, game: g.id, task: oppgave, duel, rank: newRank, turn: newTurn, hjerne: g.hjerne ? H.ny(oppgave.innhold.items) : null, tegn, midt: g.midt ? M.ny(giver) : null, midtGiver: giver || st.value.midtGiver, result: null, av: null, seats: players.value.map((x) => x.seat), round: st.value.round + 1, ...more });
+      await setState({ phase: g.hjerne ? 'hjerne' : g.midt ? 'midt' : newTurn ? 'auction' : g.motor ? 'form' : newRank ? 'rank' : duel ? 'argue' : 'ask', mode, game: g.id, task: oppgave, gjetting: null, fkart: null, duel, rank: newRank, turn: newTurn, hjerne: g.hjerne ? H.ny(oppgave.innhold.items) : null, tegn, midt: g.midt ? M.ny(giver) : null, midtGiver: giver || st.value.midtGiver, result: null, av: null, seats: players.value.map((x) => x.seat), round: st.value.round + 1, ...more });
     }
     let trekker = false;
     /** Ny oppgave. mode er et spill, 'mix' for et tilfeldig spill, eller 'egen'. */
@@ -503,6 +504,34 @@ registrer(createApp({
       for (const x of ids.value) next[x] = (next[x] || 0) + (gained[x] || 0);
       return { ...s.points, [s.game]: next };
     }
+    /** Poeng til alle som er med, like mye til hver (samarbeid). */
+    const allePoeng = (s, n) => (n > 0 ? addPointsTo(s, Object.fromEntries(ids.value.map((x) => [x, n]))) : s.points);
+    /** Rangering: poengene gis først når alle er enige om en felles liste (se fellesEnig). */
+    function rankPoeng(s, k, simNow) {
+      return s.points;
+    }
+    /** Felles liste: alle flytter på den samme listen fra mobilen til alle er enige. Poeng etter hvor nær egen liste var. */
+    let cmdSeat = null;
+    function fellesStart() {
+      const r = st.value.rank;
+      if (st.value.phase !== 'lists' || !r || r.felles || ids.value.length < 2) return;
+      setState({ rank: { ...r, felles: { order: R.consensus(ids.value.map((x) => r.lists[x])), klar: [], ferdig: false } } });
+    }
+    function fellesFlytt(arg) {
+      const r = st.value.rank, f = r && r.felles, [from, to] = String(arg).split('-').map(Number);
+      if (!f || f.ferdig || !Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < 0 || from >= f.order.length || to >= f.order.length) return;
+      const o = f.order.slice();
+      o.splice(to, 0, o.splice(from, 1)[0]);
+      setState({ rank: { ...r, felles: { ...f, order: o, klar: [] } } });
+    }
+    function fellesEnig() {
+      const s = st.value, r = s.rank, f = r && r.felles, seat = cmdSeat;
+      if (!f || f.ferdig || !seat) return;
+      const klar = f.klar.includes(seat) ? f.klar.filter((x) => x !== seat) : [...f.klar, seat];
+      if (!ids.value.every((x) => klar.includes(x))) return setState({ rank: { ...r, felles: { ...f, klar } } });
+      const gained = Object.fromEntries(ids.value.map((x) => [x, Math.round(R.similarity(r.lists[x], f.order) / 25)]));
+      setState({ rank: { ...r, felles: { ...f, klar, ferdig: true, gained } }, points: addPointsTo(s, gained) });
+    }
     function reveal() {
       if (st.value.phase !== 'ask' || !allIn.value) return;
       const s = st.value, a = { ...answers.value };
@@ -511,7 +540,7 @@ registrer(createApp({
       const won = s.duel ? all.filter((x) => x === '0').length > all.length / 2 : undefined;
       const old = s.stats[s.game] || { n: 0, agree: 0 };
       const stats = { ...s.stats, [s.game]: { n: old.n + 1, agree: old.agree + (agree ? 1 : 0) } };
-      const points = won ? addPointsTo(s, { [s.duel.seat]: 1 }) : s.points;
+      const points = won ? addPointsTo(s, { [s.duel.seat]: 1 }) : s.duel ? s.points : allePoeng(s, agree ? 2 : 1);
       setState({ phase: 'reveal', av: avNaa(), result: won === undefined ? { answers: a, agree } : { answers: a, agree, won }, stats, points });
     }
     const toMenu = () => {
@@ -523,11 +552,19 @@ registrer(createApp({
     const openGame = (id) => setState({ home: id });
     const toHub = () => setState({ phase: 'menu', home: null });
     const toScore = () => setState({ phase: 'score', round: st.value.round + 1, game: null, task: null, duel: null, rank: null, turn: null, result: null });
+    /** Midt imellom: 3 poeng for å gjette riktig område (innen 10 av 100), og 1 poeng til den som ga hintet for hver som traff. */
+    function midtPoeng(s, m) {
+      const gained = Object.fromEntries(ids.value.map((x) => [x, 0]));
+      M.fasit(m).rader.forEach((r) => r.gjett.forEach((g) => {
+        if (Math.abs(r.mal - g.v) <= 10) { gained[g.seat] = (gained[g.seat] || 0) + 3; gained[r.seat] = (gained[r.seat] || 0) + 1; }
+      }));
+      return addPointsTo(s, gained);
+    }
     /** Alle har gitt hint, eller gjettet, i Midt imellom. */
     function midtNeste() {
       if (!midtAllIn.value) return;
       const s = st.value, m = M.neste(midt.value, Object.fromEntries(midtSvarer.value.map((x) => [x, midtSvar(x)]))), old = s.stats[s.game] || { n: 0, sum: 0 };
-      return setState(m.steg === 'ferdig' ? { midt: m, phase: 'midtferdig', stats: { ...s.stats, [s.game]: { n: old.n + 1, sum: old.sum + M.fasit(m).pct } } } : { midt: m });
+      return setState(m.steg === 'ferdig' ? { midt: m, phase: 'midtferdig', points: midtPoeng(s, m), stats: { ...s.stats, [s.game]: { n: old.n + 1, sum: old.sum + M.fasit(m).pct } } } : { midt: m });
     }
     /** Alle har svart på dette forsøket i Samme hjerne. */
     function hjerneNeste() {
@@ -538,26 +575,60 @@ registrer(createApp({
       const s = st.value, old = s.stats[s.game] || { n: 0, sum: 0 };
       // Var runden alt talt som ikke klart, rettes tellingen.
       const n = s.phase === 'hjerneferdig' ? 0 : 1;
-      return setState(h.ferdig ? { hjerne: h, phase: 'hjerneferdig', stats: { ...s.stats, [s.game]: { n: old.n + n, sum: old.sum + (h.klart ? 100 : 0) } } } : { hjerne: h });
+      return setState(h.ferdig ? { hjerne: h, phase: 'hjerneferdig', points: n ? allePoeng(s, h.klart ? 3 : 1) : s.points, stats: { ...s.stats, [s.game]: { n: old.n + n, sum: old.sum + (h.klart ? 100 : 0) } } } : { hjerne: h });
     }
     function showForm(slutt) {
       if (motor.value === 'tegn') {
         if (!formAllIn.value && slutt !== true) return;
         const s = st.value, n = (s.stats[s.game] || { n: 0 }).n + 1;
-        return setState({ phase: 'formreveal', result: { answers: {}, sim: 100 }, stats: { ...s.stats, [s.game]: { n } } });
+        return setState({ phase: 'formreveal', result: { answers: {}, sim: 100 }, points: allePoeng(s, 2), stats: { ...s.stats, [s.game]: { n } } });
       }
       if (!formAllIn.value) return;
-      const s = st.value, ans = Object.fromEntries(ids.value.map((x) => [x, formAnswer(x)]));
+      const s = st.value, svar = Object.fromEntries(ids.value.map((x) => [x, formAnswer(x)]));
+      // To spillere: gjett hva den andre svarte, eller (på kartet) bli enige om ett felles kart. Kan slås av i menyen.
+      if (ids.value.length === 2 && s.par !== false && !s.gjetting && !s.fkart && GJETT.includes(motor.value)) {
+        return nyForm({ gjetting: { own: svar } });
+      }
+      if (ids.value.length === 2 && s.par !== false && !s.gjetting && !s.fkart && motor.value === 'kart') {
+        const pos = svar[ids.value[0]].map((p, i) => [Math.round((p[0] + svar[ids.value[1]][i][0]) / 2), Math.round((p[1] + svar[ids.value[1]][i][1]) / 2)]);
+        return nyForm({ fkart: { own: svar, pos, klar: [], ferdig: false } });
+      }
+      return visForm(s, s.gjetting ? s.gjetting.own : svar, s.gjetting ? svar : null, null);
+    }
+    /** Ny innsamling i samme spill: svarene fra før ligger i staten, og mobilene svarer på nytt. */
+    async function nyForm(patch) {
+      await S.clearAnswers(code.value).catch(() => {});
+      return setState({ phase: 'form', round: st.value.round + 1, ...patch });
+    }
+    /** Kartet: alle flytter på det samme kartet til begge er enige. Poeng etter hvor nær eget kart var. */
+    function fkartFlytt(i, xy) {
+      const f = st.value.fkart, [x, y] = String(xy).split('-').map(Number);
+      i = Number(i);
+      if (!f || f.ferdig || !(i >= 0 && i < f.pos.length) || !(x >= 0 && x <= 100 && y >= 0 && y <= 100)) return;
+      setState({ fkart: { ...f, pos: f.pos.map((p, k) => (k === i ? [x, y] : p)), klar: [] } });
+    }
+    function fkartEnig() {
+      const s = st.value, f = s.fkart, seat = cmdSeat;
+      if (!f || f.ferdig || !seat) return;
+      const klar = f.klar.includes(seat) ? f.klar.filter((x) => x !== seat) : [...f.klar, seat];
+      if (!ids.value.every((x) => klar.includes(x))) return setState({ fkart: { ...f, klar } });
+      return visForm(s, f.own, null, f.pos);
+    }
+    function visForm(s, ans, guess, felles) {
       const treff = motor.value === 'kjenner' ? F.treff(ans) : null, talt = treff ? Object.values(treff).filter((x) => x !== null) : [];
       const sim = treff ? (talt.length ? Math.round(100 * talt.filter(Boolean).length / talt.length) : 0) : F.pairMean(Object.values(ans), (x, y) => F.similarity(motor.value, x, y));
       // Med to gjettes den andres tall, med flere snittet av de andre.
       const meanOfOthers = (seat) => { const o = ids.value.filter((x) => x !== seat).map((x) => ans[x].own); return o.reduce((t, x) => t + x, 0) / o.length; };
       const old = s.stats[s.game] || { n: 0, sum: 0 };
-      const gained = motor.value === 'skala' ? Object.fromEntries(ids.value.map((x) => [x, F.guessPoints(ans[x].guess, meanOfOthers(x))])) : treff ? Object.fromEntries(ids.value.map((x) => [x, treff[x] ? 1 : 0])) : null;
+      // Fra tre spillere gir lik tanke poeng for seg selv: poeng etter hvor like du var de andre (0–4).
+      const nearOthers = (x) => Math.round(ids.value.filter((y) => y !== x).reduce((t, y) => t + F.similarity(motor.value, ans[x], ans[y]), 0) / (ids.value.length - 1) / 25);
+      const alone = !treff && motor.value !== 'skala' && motor.value !== 'tegn' && ids.value.length >= 3 ? Object.fromEntries(ids.value.map((x) => [x, nearOthers(x)])) : null;
+      const motPar = guess ? Object.fromEntries(ids.value.map((x) => [x, Math.round(F.similarity(motor.value, guess[x], ans[other(x)]) / 25)])) : felles ? Object.fromEntries(ids.value.map((x) => [x, Math.round(F.similarity('kart', ans[x], felles) / 25)])) : null;
+      const gained = motPar ? motPar : motor.value === 'skala' ? Object.fromEntries(ids.value.map((x) => [x, F.guessPoints(ans[x].guess, meanOfOthers(x))])) : treff ? Object.fromEntries(ids.value.map((x) => [x, treff[x] ? 1 : 0])) : alone;
       setState({
-        phase: 'formreveal', av: avNaa(), result: { answers: ans, sim, gained },
+        phase: 'formreveal', av: avNaa(), result: { answers: ans, sim, gained, guesses: guess || null, felles: felles || null },
         stats: { ...s.stats, [s.game]: { n: old.n + 1, sum: old.sum + sim } },
-        points: gained ? addPointsTo(s, gained) : s.points
+        points: gained ? addPointsTo(s, gained) : allePoeng(s, Math.max(1, Math.round(sim / 25)))
       });
     }
     /** Alle har rangert, byttet eller rangert på nytt: regn ut og vis listene. */
@@ -586,7 +657,7 @@ registrer(createApp({
       }
       if (k.step === 'swap' || k.step === 'again') k.done = [...k.done, k.step];
       k.sims = [...k.sims, simNow];
-      setState({ phase: 'lists', rank: k, stats });
+      setState({ phase: 'lists', rank: k, stats, points: first ? rankPoeng(s, k, simNow) : s.points });
     }
     /** Ett bytte eller Ny sjanse: mobilene svarer på nytt, i en ny runde. */
     async function twist(step) {
@@ -817,6 +888,12 @@ registrer(createApp({
     /* ---------- Beskjeder fra mobilene ---------- */
     const playing = computed(() => PAGAR.includes(st.value.phase));
     const COMMAND = {
+      fkart: (i, xy) => fkartFlytt(i, xy),
+      fkartenig: () => fkartEnig(),
+      par: () => setState({ par: st.value.par === false }),
+      fstart: () => fellesStart(),
+      fflytt: (arg) => fellesFlytt(arg),
+      fenig: () => fellesEnig(),
       hopp: () => { if (playing.value) next(); },
       stopp: () => { if (st.value.phase !== 'menu') toMenu(); },
       stilling: () => { if (!playing.value) toScore(); },
@@ -846,6 +923,7 @@ registrer(createApp({
         const [n, what, ...args] = String(answersIn(COMMANDS)[x.seat] || '').split(' ');
         if (n !== String(st.value.cmd) || !COMMAND[what]) continue;
         setState({ cmd: st.value.cmd + 1 });
+        cmdSeat = x.seat;
         Promise.resolve(COMMAND[what](...args)).catch((e) => { error.value = e.message; });
         return;
       }
@@ -854,6 +932,11 @@ registrer(createApp({
     const onHost = (get, fn) => watch(() => (screen.value === 'host' ? get() : null), (now2, before) => { if (now2 !== null && before !== null && before !== undefined) fn(now2, before); });
     const more = (get, name) => onHost(get, (a, b) => { if (a > b) sfx(name); });
     watch(() => st.value.muted, (v) => setMuted(v), { immediate: true });
+    // Poengene i rommet samles på forsiden: verten skriver summen per navn.
+    onHost(() => JSON.stringify(players.value.map((x) => [x.name, Object.values(st.value.points).reduce((t, p) => t + (p[x.seat] || 0), 0)])), (now2) => {
+      const tabell = Object.fromEntries(JSON.parse(now2).filter(([n, p]) => n && p > 0));
+      if (Object.keys(tabell).length && code.value) S.writePoints(code.value, tabell).catch(() => {});
+    });
     more(() => players.value.length, 'join');
     more(() => readyCount.value, 'ready');
     more(() => voteCount.value, 'vote');
@@ -912,7 +995,7 @@ registrer(createApp({
       const high = t.free && t.high, old0 = st.value.turn;
       t = { ...t, until: !high ? null : old0 && old0.until && old0.high && old0.turn === t.turn && old0.high.amount === high.amount ? old0.until : Date.now() + SOLD_SECONDS * 1000 };
       const s = st.value, old = s.stats[s.game] || { n: 0 };
-      return setState(done ? { turn: t, phase: 'turndone', stats: { ...s.stats, [s.game]: { n: old.n + 1 } } } : { turn: t });
+      return setState(done ? { turn: t, phase: 'turndone', points: allePoeng(s, 2), stats: { ...s.stats, [s.game]: { n: old.n + 1 } } } : { turn: t });
     }
     function stepTurn() {
       if (screen.value !== 'host' || !['auction'].includes(st.value.phase) || !turn.value) return;
@@ -1060,6 +1143,24 @@ registrer(createApp({
       streker.value = motor.value === 'tegn' && mySeat.value ? (tegning(mySeat.value) || { streker: [] }).streker : [];
       form.value = { own: null, guess: null, texts: Array(F.LIST).fill(''), map: task.value && task.value.items ? task.value.items.map(() => null) : [], price: '', roles: [null, null, null], picks: [], points: task.value && task.value.items ? task.value.items.map(() => 0) : [] };
     }, { immediate: true });
+    const fspot = ref(null);
+    /** Trykk nær en ting for å velge den, ellers flyttes den valgte dit. */
+    function fkartTap(e) {
+      const f = st.value.fkart;
+      if (!f || f.ferdig) return;
+      const p = mapPoint(e);
+      const near = f.pos.map((q, i) => ({ i, d: Math.hypot(q[0] - p[0], q[1] - p[1]) })).sort((x, y) => x.d - y.d)[0];
+      if (near.d < 9) { fspot.value = near.i; return; }
+      if (fspot.value !== null) command(`fkart ${fspot.value} ${p[0]}-${p[1]}`);
+    }
+    /** Hva som kom ut av gjetting eller felles kart, for TV-en. */
+    const parLinje = computed(() => {
+      const r = st.value.result;
+      if (!r || !r.gained || !(r.guesses || r.felles) || ids.value.length !== 2) return '';
+      const navn = (x) => (players.value.find((p) => p.seat === x) || {}).name;
+      const del = ids.value.map((x) => `${navn(x)} +${r.gained[x]}`).join(', ');
+      return r.guesses ? `Gjetting: ${del}.` : `Felles kart. Poeng etter hvor nær eget kart var: ${del}.`;
+    });
     const mineSent = computed(() => !!mySeat.value && formAnswer(mySeat.value) !== null);
     /** Gir en ting en skjebne. Har en annen den fra før, bytter de. */
     function setRole(i, role) {
@@ -1160,7 +1261,7 @@ registrer(createApp({
       judge, toMenu, toScore, free, freeTv,  shortUrl, qrSvg, fullscreen, myAnswer, myTurn, answer, other,
       rank, rankDone, rankStatus, sim, simBefore, fightLeft, did, links, isHot, movedText, ranked, twist, fight, endFight, cancelTwist,
       placed, slots, current, place, swapPick, swapTo, preview, tapSwap, sendSwap, draft, moveDraft, sendDraft,
-      motor, formAnswer, formSaid, picksOf, rolesOf, formVerdict, likeness, hasPoints, form, mineSent, setRole, togglePick, pointsLeft, addPoints, formReady, sendForm, sendNever,
+      fspot, fkartTap, parLinje, motor, formAnswer, formSaid, picksOf, rolesOf, formVerdict, likeness, hasPoints, form, mineSent, setRole, togglePick, pointsLeft, addPoints, formReady, sendForm, sendNever,
       ROLES: F.ROLES, PICKS: F.PICKS, STEP: F.STEP, kroner: F.kroner,
       cleanCode: S.cleanCode
     };

@@ -53,18 +53,27 @@ const chips = [
   `\t\t\t</nav>`,
 ].join('\n');
 
-const cards = THEMES.map(([id, name, line]) => [id, name, line, shown.filter((p) => p.theme === id)])
-  .filter(([, , , list]) => list.length)
-  .map(([id, name, line, list]) =>
-    [
-      `\t\t\t<section class="world ${id}" id="${id}" aria-labelledby="w-${id}">`,
-      `\t\t\t\t<div class="head"><h2 id="w-${id}">${esc(name)}</h2><p>${esc(line)}</p></div>`,
-      `\t\t\t\t<div class="cards">`,
-      list.map(card).join('\n'),
-      `\t\t\t\t</div>`,
-      `\t\t\t</section>`,
-    ].join('\n'),
-  )
+const section = ([id, name, line, list]) =>
+  [
+    `\t\t\t<section class="world ${id}" id="${id}" aria-labelledby="w-${id}">`,
+    `\t\t\t\t<div class="head"><h2 id="w-${id}">${esc(name)}</h2><p>${esc(line)}</p></div>`,
+    `\t\t\t\t<div class="cards">`,
+    list.map(card).join('\n'),
+    `\t\t\t\t</div>`,
+    `\t\t\t</section>`,
+  ].join('\n');
+
+// The sections are grouped: games that use a room (TV + phones), and the rest.
+const GROUPS = [
+  ['tv', 'Spill med TV og mobil', 'Én romkode gjelder alle spillene her. Poengene teller sammen.', ['spill', 'potter', 'arena'], '\t\t\t<section class="poengtavle" id="poengtavle" aria-label="Poengtavle" hidden></section>\n'],
+  ['annet', 'Andre', 'Ute i byen og på kortene.', ['jetlag', 'pokemon'], ''],
+];
+const cards = GROUPS.map(([gid, gname, gline, themes, extra]) => {
+  const secs = THEMES.filter(([id]) => themes.includes(id)).map(([id, name, line]) => [id, name, line, shown.filter((p) => p.theme === id)]).filter(([, , , list]) => list.length);
+  if (!secs.length) return '';
+  return [`\t\t\t<header class="gruppe" id="g-${gid}"><h2>${esc(gname)}</h2><p>${esc(gline)}</p></header>`, extra + secs.map(section).join('\n\n')].join('\n');
+})
+  .filter(Boolean)
   .join('\n\n');
 const allCards = chips + '\n\n' + cards;
 
