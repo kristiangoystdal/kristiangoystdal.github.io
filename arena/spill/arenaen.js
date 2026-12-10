@@ -113,6 +113,8 @@ export function ferdig(g) {
   return null;
 }
 export function brett(g, sete) {
+  const tv = sete === 'tv';
+  if (tv) sete = 'a';
   const mot = annen(sete);
   const tatt = g.fare.type === 'take';
   const farlige = new Set(farceller(g.fare).map(([x, y]) => x + ',' + y));
@@ -126,14 +128,15 @@ export function brett(g, sete) {
       let inn = '';
       if (g.kasse.some((q) => q[0] === x && q[1] === y)) inn += '<i class="forsyn" title="Forsyning">◈</i>';
       if (g[mot].x === x && g[mot].y === y && !tatt) inn += `<b class="brikke mot">${esc(g.navn[mot][0].toUpperCase())}</b>`;
-      if (g[sete].x === x && g[sete].y === y) inn += `<b class="brikke du">${esc(g.navn[sete][0].toUpperCase())}</b>`;
+      if (g[sete].x === x && g[sete].y === y && !(tv && tatt)) inn += `<b class="brikke du">${esc(g.navn[sete][0].toUpperCase())}</b>`;
       h += `<span class="rute ${k.join(' ')}">${inn}</span>`;
     }
   }
   h += '</div>';
-  const stat = (s, tittel) => `<div class="stat"><b>${esc(tittel)}</b><span class="liv">${hjerter(g[s].hp, HP)}</span><span>Forsyninger: ${g[s].fors}</span></div>`;
-  const posTekst = tatt ? 'Tåken skjuler motstanderen.' : `Du står på ${rute(g[sete].x, g[sete].y)}, ${esc(g.navn[mot])} på ${rute(g[mot].x, g[mot].y)}.`;
-  return `<div class="varsel ${g.fare.type}">⚠ ${esc(fareTekst(g.fare))}</div>${h}<p class="liten">${posTekst} Rødt felt tar 2 liv. ◈ er en forsyning.</p><div class="stater">${stat(sete, 'Deg')}${stat(mot, g.navn[mot])}</div>`;
+  const tittel = (s) => (tv ? g.navn[s] : s === sete ? 'Deg' : g.navn[s]);
+  const stat = (s) => `<div class="stat"><b>${esc(tittel(s))}</b><span class="liv">${hjerter(g[s].hp, HP)}</span><span>Forsyninger: ${g[s].fors}</span></div>`;
+  const posTekst = tv ? (tatt ? 'Tåken skjuler begge.' : '') : tatt ? 'Tåken skjuler motstanderen.' : `Du står på ${rute(g[sete].x, g[sete].y)}, ${esc(g.navn[mot])} på ${rute(g[mot].x, g[mot].y)}.`;
+  return `<div class="varsel ${g.fare.type}">⚠ ${esc(fareTekst(g.fare))}</div>${h}<p class="liten">${posTekst} Rødt felt tar 2 liv. ◈ er en forsyning.</p><div class="stater">${stat(sete)}${stat(mot)}</div>`;
 }
 export function trekkUI(g, sete) {
   return `<fieldset class="valgliste"><legend>Hva gjør du?</legend>${HANDLINGER.map(([v, t], i) => {

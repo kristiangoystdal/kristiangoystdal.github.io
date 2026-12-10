@@ -62,11 +62,13 @@ export function ferdig(g) {
   return { vinner: a > b ? 'a' : 'b', tekst: txt };
 }
 export function brett(g, sete) {
+  const tv = sete === 'tv';
+  if (tv) sete = 'a';
   const mot = annen(sete);
   const [navn, verdi] = g.gaver[Math.min(g.runde, MAKS) - 1];
   const rad = (s, t) => `<div class="stat"><b>${esc(t)}</b><span>Gunst igjen: <strong>${g.gunst[s]}</strong></span><span>Gavepoeng: <strong>${g.poeng[s]}</strong></span></div>`;
   const brukt = g.brukt.length ? `Publikum har nettopp sett: ${g.brukt.map((i) => STILER[i].toLowerCase()).join(' og ')}. De blir fort lei.` : 'Publikum har ikke sett noe ennå.';
-  return `<div class="gave"><span class="liten">Gave ${Math.min(g.runde, MAKS)} av ${MAKS}</span><strong>${esc(navn)}</strong><span>Verdt ${verdi} poeng</span></div><div class="stater">${rad(sete, 'Deg')}${rad(mot, g.navn[mot])}</div><p class="liten">${brukt}</p>`;
+  return `<div class="gave"><span class="liten">Gave ${Math.min(g.runde, MAKS)} av ${MAKS}</span><strong>${esc(navn)}</strong><span>Verdt ${verdi} poeng</span></div><div class="stater">${rad(sete, tv ? g.navn[sete] : 'Deg')}${rad(mot, g.navn[mot])}</div><p class="liten">${brukt}</p>`;
 }
 export function trekkUI(g, sete) {
   const maks = g.gunst[sete];

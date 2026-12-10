@@ -102,6 +102,7 @@ export function ferdig(g) {
   return null;
 }
 export function brett(g, sete) {
+  const tv = sete === 'tv';
   const mentor = sete === g.mentor;
   const synlig = (x, y) => mentor || g.kartDag || manh({ x, y }, g.d) <= 2;
   let h = '<div class="rutenett mentor" style="--n:9">';
@@ -114,14 +115,14 @@ export function brett(g, sete) {
     else if (c === 'M') inn = '<i class="forsyn">◈</i>';
     else if (c === 'F' && mentor) inn = '<i class="felle">✕</i>';
     if (g.rivaler.some((rv) => rv.x === x && rv.y === y)) inn += '<b class="brikke rival">☠</b>';
-    if (g.d.x === x && g.d.y === y) inn += `<b class="brikke du">${mentor ? 'D' : 'Du'}</b>`;
+    if (g.d.x === x && g.d.y === y) inn += `<b class="brikke du">${mentor || tv ? 'D' : 'Du'}</b>`;
     h += `<span class="rute">${inn}</span>`;
   }
   h += '</div>';
   const torst = g.d.torst >= 2 ? `<span class="advar">Dager uten vann: ${g.d.torst}</span>` : `<span>Dager uten vann: ${g.d.torst}</span>`;
   const stat = `<div class="stater"><div class="stat"><b>${esc(g.navn[g.delt])} (deltaker)</b><span class="liv">${hjerter(g.d.hp, HP)}</span>${torst}<span>Skjold: ${g.d.skjold ? 'ja' : 'nei'}</span></div>${mentor ? `<div class="stat"><b>Gavekassen</b><span>${g.budsjett} poeng igjen</span><span>Vann 1 · Mat 1 · Skjold 2 · Kart 2</span></div>` : ''}</div>`;
   const msg = !mentor && g.melding ? `<div class="melding">Mentoren: «${esc(g.melding)}»</div>` : (mentor && g.melding ? `<div class="melding">Du skrev: «${esc(g.melding)}»</div>` : '');
-  const forklar = mentor ? '▲ fjell · ≈ vann · ◈ mat · ✕ felle · ☠ rival. Deltakeren ser bare to ruter rundt seg.' : '▲ fjell · ≈ vann · ◈ mat · ☠ rival. Du ser bare to ruter rundt deg.';
+  const forklar = tv ? '▲ fjell · ≈ vann · ◈ mat · ☠ rival. Brettet viser bare det deltakeren ser.' : mentor ? '▲ fjell · ≈ vann · ◈ mat · ✕ felle · ☠ rival. Deltakeren ser bare to ruter rundt seg.' : '▲ fjell · ≈ vann · ◈ mat · ☠ rival. Du ser bare to ruter rundt deg.';
   return `${msg}${h}<p class="liten">${forklar}</p>${stat}`;
 }
 export function trekkUI(g, sete) {

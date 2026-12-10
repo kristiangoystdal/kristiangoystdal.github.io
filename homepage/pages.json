@@ -67,12 +67,31 @@
       "theme": "pokemon"
     },
     {
-      "href": "arena/",
-      "title": "Arena",
-      "desc": "Tre spill for to, med en arena som slår tilbake: flytt hemmelig, by på gaver og coach hverandre gjennom ti dager.",
+      "href": "#arena",
+      "title": "Arenaen endrer seg",
+      "desc": "Flytt hemmelig mens arenaen slår til. Brettet vises på TV-en, trekkene dine gjør du på mobilen.",
       "show": true,
       "icon": "arena",
-      "theme": "arena"
+      "theme": "arena",
+      "game": "arenaen"
+    },
+    {
+      "href": "#arena",
+      "title": "Sponsorpoeng",
+      "desc": "By på gavene og spill for galleriet. Mest poeng etter åtte runder vinner.",
+      "show": true,
+      "icon": "arena",
+      "theme": "arena",
+      "game": "sponsor"
+    },
+    {
+      "href": "#arena",
+      "title": "Mentor og deltaker",
+      "desc": "Samarbeid: mentoren ser alt, deltakeren ser bare det som er nær. Overlev ti dager.",
+      "show": true,
+      "icon": "arena",
+      "theme": "arena",
+      "game": "mentor"
     }
   ]
 }

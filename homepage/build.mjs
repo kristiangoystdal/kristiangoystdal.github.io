@@ -36,9 +36,12 @@ const THEMES = [
 const unknown = shown.find((p) => !THEMES.some(([id]) => id === p.theme));
 if (unknown) throw new Error(`${unknown.href} has an unknown theme: ${unknown.theme}`);
 
+// Romlinjen i Arena-blokken. arena/app.js fyller den ut: koble til med kode, eller lag rom på TV/PC.
+const ARENA_STRIP = `\t\t\t\t\t<div class="arena-rom" id="arenaStrip"><noscript>Arena trenger JavaScript.</noscript></div>`;
+
 const card = (p) =>
   [
-    `\t\t\t\t\t<a class="card" href="${esc(p.href)}">`,
+    `\t\t\t\t\t<a class="card" href="${esc(p.href)}"${p.game ? ` data-spill="${esc(p.game)}"` : ''}>`,
     `\t\t\t\t\t\t${icon(p.icon)}`,
     `\t\t\t\t\t\t<span class="card-title"${p.countdown ? ' id="countdownTitle"' : ''}>${esc(p.title)}</span>`,
     `\t\t\t\t\t\t<span class="card-desc"${p.countdown ? ' id="countdownDesc"' : ''}>${esc(p.desc)}</span>`,
@@ -51,9 +54,11 @@ const cards = THEMES.map(([id, name, line]) => [id, name, line, shown.filter((p)
     [
       `\t\t\t<section class="world ${id}" aria-labelledby="w-${id}">`,
       `\t\t\t\t<div class="head"><h2 id="w-${id}">${esc(name)}</h2><p>${esc(line)}</p></div>`,
+      ...(id === 'arena' ? [`\t\t\t\t<div class="arena-body">`, ARENA_STRIP] : []),
       `\t\t\t\t<div class="cards">`,
       list.map(card).join('\n'),
       `\t\t\t\t</div>`,
+      ...(id === 'arena' ? [`\t\t\t\t</div>`] : []),
       `\t\t\t</section>`,
     ].join('\n'),
   )
