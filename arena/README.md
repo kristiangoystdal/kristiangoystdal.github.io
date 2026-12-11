@@ -5,6 +5,7 @@ Ett spill, Arenaen (`spill/arenaen.js`): 24 deltakere, 2–8 spillere, resten st
 - En enhet (TV eller PC) lager rommet og viser kartet uten posisjoner. Den er verten og kjører spillogikken.
 - Mobilene kobler til med koden, velger hva de gjør og ser sine egne ting.
 - Hver spiller starter alliert med distriktet sitt: en NPC-partner, eller en annen spiller med «To og to sammen». En allianse har maks fire.
+- Kartet er 19 sekskanter og krymper utenfra og inn (runde 7, 10, 13, 16). Spillet går til én står igjen.
 - Rekkefølgen i en runde er angrep, svar, flytting. Ingen terninger i kamp.
 - `app.js` er grensesnittet (shadow root, stilene i `style.css`). Spillfilen har ren logikk (`ny`, `hvem`, `avgjor`, `ferdig`) og visning (`brett`, `trekkUI`, `les`), og kan testes i Node.
 - `sync.js`: Firebase (`rom/<KODE>/arena`, regler i `spill/firebase/database.rules.json`). `sync-mem.js` er samme grensesnitt i localStorage: åpne forsiden med `?mem` i flere faner for å teste uten Firebase.

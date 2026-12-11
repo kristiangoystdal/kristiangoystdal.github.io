@@ -3,31 +3,44 @@
 // Rekkefølgen i en runde: angrep fra dere, så svar fra de andre, så flytting. Derfor får du alltid reagere før noen slår deg.
 import { rng, velg, annen, esc, kopi, hjerter } from '../kjerne.js';
 
-export const info = { id: 'arenaen', navn: 'Arenaen', hjelp: '24 deltakere, 2–8 spillere. Hold sammen med distriktet, bygg allianser og bli den siste.', lengde: 'ca. 10 min' };
+export const info = { id: 'arenaen', navn: 'Arenaen', hjelp: '24 deltakere, 2–8 spillere. Hold sammen med distriktet, bygg allianser og bli den siste.', lengde: 'ca. 15 min' };
 
 const HP = 10;
 const TORST = 4; // runder uten vann før det koster liv
-const SIDERUNDE = 16; // etter dette tar arenaen liv overalt
+const SIDERUNDE = 19; // etter dette tar arenaen liv overalt
 const GRUPPE = 4; // største allianse
 export const SETER = 'abcdefgh'.split('');
 
-// x og y er plasseringen på det lille kartet, i prosent
+// Kartet er 19 sekskanter. x og y er midten av ruta, i prosent. Naboer er rutene som ligger inntil.
+const sted = (navn, kort, rad, x, tekst, mer = {}) => ({ navn, kort, x, y: 12.5 + rad * 18.75, tekst, ...mer });
 export const STEDER = {
-  midt: { navn: 'Overflødighetshornet', kort: 'Hornet', x: 50, y: 50, tekst: 'Det gylne hornet står midt på en åpen slette. Alle kan se deg her.' },
-  skog: { navn: 'Skogen', kort: 'Skog', x: 28, y: 30, tekst: 'Tette graner. Et vepsebol henger lavt i en gren.' },
-  fjell: { navn: 'Fjellet', kort: 'Fjell', x: 72, y: 30, tekst: 'Bratte knauser med utsikt over hele arenaen.' },
-  vann: { navn: 'Innsjøen', kort: 'Innsjø', x: 28, y: 70, vann: true, tekst: 'Klart vann og siv langs bredden.' },
-  eng: { navn: 'Enga', kort: 'Eng', x: 72, y: 70, tekst: 'Høyt gress som bølger i vinden.' },
-  dyp: { navn: 'Dypskogen', kort: 'Dypskog', x: 12, y: 10, tekst: 'Så mørkt at du knapt ser hånden foran deg.' },
-  hule: { navn: 'Hulene', kort: 'Hule', x: 88, y: 10, tekst: 'Kjølige ganger. Her kan du hvile ordentlig.' },
-  elv: { navn: 'Elva', kort: 'Elv', x: 12, y: 90, vann: true, tekst: 'En stri elv med steinete bredder.' },
-  ruin: { navn: 'Ruinene', kort: 'Ruiner', x: 88, y: 90, tekst: 'Sammenraste murer. Gode steder å legge en felle.' },
+  gran: sted('Granskogen', 'Gran', 0, 30, 'Gamle graner står tett. Barnålene demper alle skritt.', { skog: true }),
+  foss: sted('Fossen', 'Foss', 0, 50, 'Vannet dundrer så høyt at du ikke hører noen komme.', { vann: true }),
+  ur: sted('Steinura', 'Ur', 0, 70, 'Store, løse steiner som vipper under føttene.'),
+  dyp: sted('Dypskogen', 'Dypskog', 1, 20, 'Så mørkt at du knapt ser hånden foran deg.', { skog: true }),
+  skog: sted('Skogen', 'Skog', 1, 40, 'Tette graner. Et vepsebol henger lavt i en gren.', { skog: true, veps: true }),
+  fjell: sted('Fjellet', 'Fjell', 1, 60, 'Bratte knauser med utsikt over hele arenaen.', { hoyde: true }),
+  topp: sted('Toppen', 'Topp', 1, 80, 'Det høyeste punktet. Vinden river i klærne.', { hoyde: true }),
+  myr: sted('Myra', 'Myr', 2, 10, 'Bløt mose og brune vannhull.', { vann: true }),
+  lund: sted('Bjørkelunden', 'Lund', 2, 30, 'Lyse bjørker med god plass mellom stammene.', { skog: true }),
+  midt: sted('Overflødighetshornet', 'Hornet', 2, 50, 'Det gylne hornet står midt på en åpen slette. Alle kan se deg her.'),
+  klippe: sted('Klippene', 'Klippe', 2, 70, 'En smal hylle med utsikt til alle kanter.', { hoyde: true }),
+  hule: sted('Hulene', 'Hule', 2, 90, 'Kjølige ganger. Her kan du hvile ordentlig.', { hvile: true }),
+  elv: sted('Elva', 'Elv', 3, 20, 'En stri elv med steinete bredder.', { vann: true }),
+  vann: sted('Innsjøen', 'Innsjø', 3, 40, 'Klart vann og siv langs bredden.', { vann: true }),
+  eng: sted('Enga', 'Eng', 3, 60, 'Høyt gress som bølger i vinden.'),
+  ruin: sted('Ruinene', 'Ruiner', 3, 80, 'Sammenraste murer. Gode steder å legge en felle.', { ruin: true }),
+  sump: sted('Sumpen', 'Sump', 4, 30, 'Stillestående vann og skyer av mygg.', { vann: true }),
+  aaker: sted('Åkeren', 'Åker', 4, 50, 'Gule aks som rekker deg til skuldrene.'),
+  gruve: sted('Gruva', 'Gruve', 4, 70, 'En forlatt gruvegang, tørr og lun.', { hvile: true }),
 };
-const VEIER = [['midt', 'skog'], ['midt', 'fjell'], ['midt', 'vann'], ['midt', 'eng'], ['skog', 'fjell'], ['skog', 'vann'], ['fjell', 'eng'], ['vann', 'eng'],
-  ['dyp', 'skog'], ['hule', 'fjell'], ['elv', 'vann'], ['ruin', 'eng'], ['dyp', 'elv'], ['hule', 'ruin']];
-const NABO = Object.fromEntries(Object.keys(STEDER).map((k) => [k, VEIER.filter((v) => v.includes(k)).map((v) => (v[0] === k ? v[1] : v[0]))]));
-// Arenaen krymper: stedene stenges i denne runden, varslet to runder før.
-const STENGES = { dyp: 9, hule: 9, elv: 11, ruin: 11, skog: 13, fjell: 13, vann: 15, eng: 15 };
+const NABO = Object.fromEntries(Object.entries(STEDER).map(([k, a]) => [k, Object.keys(STEDER).filter((o) => {
+  const dx = Math.abs(a.x - STEDER[o].x), dy = Math.abs(a.y - STEDER[o].y);
+  return (dy === 0 && dx === 20) || (dy === 18.75 && dx === 10);
+})]));
+// Arenaen krymper utenfra og inn: stedene stenges i denne runden, varslet to runder før.
+const STENGES = Object.fromEntries([[7, 'gran foss ur dyp topp hule'], [10, 'myr elv ruin sump aaker gruve'], [13, 'skog fjell klippe'], [16, 'lund vann eng']]
+  .flatMap(([runde, l]) => l.split(' ').map((k) => [k, runde])));
 
 export const TING = {
   kniv: { navn: 'Kniv', skade: 1, hva: 'slår 3' },
@@ -115,20 +128,14 @@ export function ny(seed, navn, opt = {}) {
     const hp = med ? 7 : t === 'jeger' ? 6 : 4;
     return { n: nv[i], d, t, s: sty, hp, st: 'midt', al: med ? 'd' + d : d <= 2 ? 'K' : 'd' + d, led: med || null };
   });
-  const loot = {
-    midt: stokk(['sverd', 'medisin', 'bue', 'sverd']),
-    skog: stokk(['mat', 'kniv', 'mat']),
-    fjell: ['kikkert', 'mat', 'bue'],
-    vann: ['flaske', 'mat', 'mat'],
-    eng: ['sko', 'mat', 'kniv'],
-    dyp: stokk(['bue', 'medisin']),
-    hule: stokk(['medisin', 'kniv']),
-    elv: ['mat', 'kikkert'],
-    ruin: stokk(['sverd', 'mat']),
-  };
+  const loot = Object.fromEntries(Object.entries({
+    midt: 'sverd medisin bue sverd', gran: 'bue', foss: 'mat medisin', ur: 'sverd', dyp: 'bue medisin', skog: 'mat kniv mat',
+    fjell: 'kikkert mat', topp: 'bue kikkert', myr: 'mat sko', lund: 'mat kniv', klippe: 'kniv mat', hule: 'medisin kniv',
+    elv: 'mat kikkert', vann: 'flaske mat', eng: 'sko mat', ruin: 'sverd mat', sump: 'medisin', aaker: 'mat mat kniv', gruve: 'sverd flaske',
+  }).map(([k, l]) => [k, stokk(l.split(' '))]));
   const p = {}, priv = {}, speid = {};
   ids.forEach((s) => { p[s] = { st: 'midt', hp: HP, ting: {}, torst: 0, gjemt: false, drept: 0, d: dist[s], al: 'd' + dist[s] }; priv[s] = []; speid[s] = false; });
-  return { seed, navn, runde: 0, p, n, loot, lag: new Set(Object.values(dist)).size, felle: {}, brukt: {}, speid, priv, fallne: [], fare: null, skjerm: null, plass: {}, baer: false, karrierer: true };
+  return { seed, navn, runde: 0, p, n, loot, felle: {}, brukt: {}, speid, priv, fallne: [], fare: null, skjerm: null, plass: {}, karrierer: true };
 }
 export const hvem = (g) => levende(g);
 
@@ -198,16 +205,24 @@ export function valg(g, s) {
   if (g.loot[p.st].length) v.push({ grp: g2, id: 'let', tekst: 'Let etter utstyr', hint: 'Det ligger noe her.' });
   if (!p.gjemt) v.push({ grp: g2, id: 'gjem', tekst: 'Gjem deg', hint: 'Ingen jegere finner deg, og du er usynlig neste runde.' });
   Object.keys(TING).filter((t) => TING[t].bruk && har(p, t) && p.hp < HP).forEach((t) => v.push({ grp: g2, id: 'bruk:' + t, tekst: t === 'mat' ? 'Spis' : 'Bruk medisinen', hint: `+${TING[t].bruk} liv.` }));
-  if (p.st === 'skog' && !g.brukt.veps && her.length) v.push({ grp: g2, id: 'veps', tekst: 'Slipp ned vepsebolet', hint: 'Alle utenfor alliansen din her tar 4 skade. Du tar 1.' });
-  if (p.st === 'fjell') v.push({ grp: g2, id: 'speid', tekst: 'Klatre til toppen og speid', hint: 'Du ser hele arenaen neste runde.' });
-  if (p.st === 'ruin' && !g.felle[p.st]) v.push({ grp: g2, id: 'felle', tekst: 'Legg en felle', hint: 'Neste fiende som kommer hit tar 5 skade.' });
-  v.push({ grp: g2, id: 'hvil', tekst: 'Hvil', hint: p.st === 'hule' ? '+3 liv i hulen.' : '+1 liv.' });
-  if (bareOss(g)) v.push({ grp: 'Bare alliansen igjen', id: 'baer', tekst: 'Spis nattlåsbærene sammen', hint: 'Velger alle spillerne dette, vinner dere sammen.' });
+  if (STEDER[p.st].veps && !g.brukt.veps && her.length) v.push({ grp: g2, id: 'veps', tekst: 'Slipp ned vepsebolet', hint: 'Alle utenfor alliansen din her tar 4 skade. Du tar 1.' });
+  if (STEDER[p.st].hoyde) v.push({ grp: g2, id: 'speid', tekst: 'Klatre til toppen og speid', hint: 'Du ser hele arenaen neste runde.' });
+  if (STEDER[p.st].ruin && !g.felle[p.st]) v.push({ grp: g2, id: 'felle', tekst: 'Legg en felle', hint: 'Neste fiende som kommer hit tar 5 skade.' });
+  v.push({ grp: g2, id: 'hvil', tekst: 'Hvil', hint: STEDER[p.st].hvile ? '+3 liv i ly her.' : '+1 liv.' });
   return v;
 }
 
 // ---------- en runde ----------
 export function avgjor(g, trekk) {
+  const res = enRunde(g, trekk);
+  if (levende(res.g).length) return res;
+  let n = res.g;
+  while (igjen(n) > 1) n = enRunde(n, {}).g;
+  const x = lever(n)[0];
+  res.hendelser.push(`🏆 ${x.n} fra distrikt ${x.d} vant arenaen.`);
+  return { g: n, hendelser: res.hendelser };
+}
+function enRunde(g, trekk) {
   const n = kopi(g);
   const ev = [];
   const S = levende(g);
@@ -329,7 +344,7 @@ export function avgjor(g, trekk) {
       else if (k === 'let') { const t = n.loot[p.st].shift(); if (t) { p.ting[t] = (p.ting[t] || 0) + 1; priv[s].push(`Du fant ${TING[t].navn.toLowerCase()}: ${TING[t].hva}.`); } else priv[s].push('Noen kom deg i forkjøpet.'); }
       else if (k === 'gjem') { p.gjemt = true; priv[s].push('Du gjemte deg.'); }
       else if (k === 'bruk' && har(p, arg)) { p.ting[arg]--; p.hp = Math.min(HP, p.hp + TING[arg].bruk); priv[s].push(`+${TING[arg].bruk} liv.`); }
-      else if (k === 'hvil') { p.hp = Math.min(HP, p.hp + (p.st === 'hule' ? 3 : 1)); priv[s].push('Du hvilte.'); }
+      else if (k === 'hvil') { p.hp = Math.min(HP, p.hp + (STEDER[p.st].hvile ? 3 : 1)); priv[s].push('Du hvilte.'); }
       else if (k === 'speid') { n.speid[s] = true; priv[s].push('Fra toppen ser du alle.'); }
       else if (k === 'felle') { n.felle[p.st] = s; priv[s].push('Fellen er lagt.'); }
       else if (k === 'veps') {
@@ -344,11 +359,10 @@ export function avgjor(g, trekk) {
         priv[s].push(`Fallskjermen: ${TING[t].navn.toLowerCase()}${t === 'medisin' ? ' (du er helt frisk igjen)' : ''}.`);
         ev.push('🪂 Noen tok fallskjermen.');
         n.skjerm = null;
-      } else if (k === 'baer') priv[s].push('Du holdt frem bærene.');
+      }
       // alliansen din går der du går
       folge(n, s).forEach((x) => { x.st = p.st; });
     });
-    n.baer = bareOss(n) && levende(n).length > 0 && levende(n).every((s) => T[s] === 'baer');
 
     flyttNpc(n, r);
     // feller mot NPC-ene
@@ -380,7 +394,7 @@ export function avgjor(g, trekk) {
   levende(n).forEach((s) => {
     const p = n.p[s];
     if (stengt(n, p.st, runde)) skad(s, 3, `${STEDER[p.st].navn.toLowerCase()} er stengt`);
-    if (STEDER[p.st].vann) p.torst = 0; else if (!stengt(n, 'vann', runde)) p.torst++;
+    if (STEDER[p.st].vann) p.torst = 0; else if (Object.keys(STEDER).some((k) => STEDER[k].vann && !stengt(n, k, runde))) p.torst++;
     if (p.torst > torstGrense(p)) skad(s, 1, 'tørst');
     if (runde >= SIDERUNDE) skad(s, 3, 'arenaen kollapser');
   });
@@ -388,6 +402,14 @@ export function avgjor(g, trekk) {
     if (stengt(n, x.st, runde)) skadNpc(x, 3, 'utenfor grensen');
     if (runde >= SIDERUNDE) skadNpc(x, 3, 'da arenaen kollapset');
   });
+  // det skal alltid stå én igjen: faller alle samtidig, overlever den som hadde mest liv
+  if (!igjen(n)) {
+    const best = [...levende(g).map((s) => ({ s, hp: g.p[s].hp, navn: nv(s) })), ...lever(g).map((x) => ({ hp: x.hp, navn: x.n }))].sort((a, b) => b.hp - a.hp)[0];
+    if (best.s) n.p[best.s].hp = 1;
+    else { n.n.find((x) => x.n === best.navn).hp = 1; n.fallne = n.fallne.filter((x) => x !== best.navn); }
+    const bort = ev.findIndex((e) => e.startsWith(`💥 Kanonskudd: ${best.navn} `));
+    if (bort >= 0) ev.splice(bort, 1);
+  }
   // en alliert uten leder går sine egne veier
   n.n.forEach((x) => { if (x.led && n.p[x.led].hp <= 0) x.led = null; });
   const antall = igjen(n);
@@ -431,51 +453,42 @@ const naermest = (fra) => NABO[fra].slice().sort((a, b) => avstand(a, 'midt') - 
 function nyeVarsler(n, r, ev, priv) {
   const aapne = Object.keys(STEDER).filter((k) => !stengt(n, k, n.runde));
   n.fare = null;
-  if (n.runde % 3 === 2 && n.runde < 15) {
-    const st = velg(r, aapne.filter((k) => k !== 'midt'));
-    const brann = st === 'skog' || st === 'dyp';
+  const utkant = aapne.filter((k) => k !== 'midt');
+  if (n.runde % 3 === 2 && utkant.length) {
+    const st = velg(r, utkant);
+    const brann = !!STEDER[st].skog;
     n.fare = { st, navn: brann ? 'Skogbrann' : velg(r, ['Flom', 'Gasståke', 'Steinras']), overalt: brann };
     const varsel = `⚠ ${n.fare.navn} treffer ${STEDER[st].navn.toLowerCase()} ved slutten av denne runden.`;
     if (brann) ev.push(varsel);
     else levende(n).filter((s) => kjennerFare(n, s)).forEach((s) => priv[s].push(varsel));
   }
   if (n.skjerm && stengt(n, n.skjerm.st, n.runde)) n.skjerm = null;
-  const gaver = { 3: 'bue', 6: 'medisin', 10: 'sverd' };
+  const gaver = { 3: 'bue', 6: 'medisin', 12: 'sverd' };
   if (gaver[n.runde]) {
-    const st = n.runde === 10 ? 'midt' : velg(r, aapne.filter((k) => k !== 'midt'));
+    const st = n.runde === 12 ? 'midt' : velg(r, utkant);
     n.skjerm = { st, t: gaver[n.runde] };
     ev.push(`🪂 En fallskjerm med ${TING[n.skjerm.t].navn.toLowerCase()} har landet i ${STEDER[st].navn.toLowerCase()}.`);
   }
   const snart = Object.keys(STENGES).filter((k) => STENGES[k] === n.runde + 2);
-  if (snart.length) ev.push(`📢 Om to runder stenges ${snart.map((k) => STEDER[k].navn.toLowerCase()).join(' og ')}.`);
+  if (snart.length) ev.push(`📢 Om to runder stenges ${snart.map((k) => STEDER[k].navn.toLowerCase()).join(', ')}.`);
   if (n.runde === SIDERUNDE) ev.push('📢 Arenaen kollapser. Alle tar skade hver runde.');
 }
 
 export function ferdig(g) {
-  const alle = seter(g), liv = levende(g);
-  const tekstFor = (s) => `${g.navn[s]} ble nr. ${g.plass[s]} av 24.`;
-  const falne = alle.filter((s) => g.p[s].hp <= 0).sort((a, b) => g.plass[a] - g.plass[b]).map(tekstFor).join(' ');
-  const navn = (l) => l.map((s) => g.navn[s]).join(' og ');
-  const ut = (vinnere, tittel, tekst) => ({ vinner: vinnere.length > 1 ? 'begge' : vinnere[0], vinnere, tittel, tekst: `${tekst} ${falne}`.trim() });
-  if (!liv.length) {
-    const best = Math.min(...alle.map((s) => g.plass[s]));
-    const v = alle.filter((s) => g.plass[s] === best);
-    if (v.length > 1) return { vinner: 'uavgjort', vinnere: [], tittel: 'Ingen kom hjem', tekst: falne };
-    return ut(v, `${g.navn[v[0]]} holdt lengst ut`, 'Ingen av dere overlevde.');
-  }
-  if (g.baer) return ut(liv, liv.length > 1 ? 'Dere vant sammen' : `${navn(liv)} vant arenaen`, 'Dere holdt frem bærene, og Capitol ga etter.');
-  if (igjen(g) === 1) return ut(liv, `${navn(liv)} vant arenaen`, 'Den siste i live.');
-  // spiller flere distrikter, er det slutt når bare ett av dem har spillere igjen
-  if (g.lag > 1 && new Set(liv.map((s) => g.p[s].d)).size === 1) return ut(liv, `${navn(liv)} holdt lengst ut`, `${lever(g).length} andre var fortsatt i live.`);
-  return null;
+  if (igjen(g) > 1) return null;
+  const alle = seter(g);
+  const falne = alle.filter((s) => g.p[s].hp <= 0).sort((a, b) => g.plass[a] - g.plass[b]).map((s) => `${g.navn[s]} ble nr. ${g.plass[s]} av 24.`).join(' ');
+  const v = levende(g)[0];
+  if (v) return { vinner: v, vinnere: [v], tittel: `${g.navn[v]} vant arenaen`, tekst: `Den siste i live. ${falne}`.trim() };
+  const x = lever(g)[0];
+  return { vinner: 'ingen', vinnere: [], tittel: `${x.n} vant arenaen`, tekst: `Distrikt ${x.d} tok seieren. ${falne}` };
 }
 
 // ---------- visning ----------
 function kart(g, s) {
   const tv = s === 'tv';
-  const linjer = VEIER.map(([a, b]) => `<line x1="${STEDER[a].x}%" y1="${STEDER[a].y}%" x2="${STEDER[b].x}%" y2="${STEDER[b].y}%"/>`).join('');
   const noder = Object.entries(STEDER).map(([k, st]) => {
-    const kl = ['sted'];
+    const kl = ['sted', st.vann ? 'blaatt' : st.skog ? 'gront' : st.hoyde ? 'graatt' : 'brunt'];
     if (stengt(g, k)) kl.push('stengt');
     else if (stengt(g, k, g.runde + 2)) kl.push('snart');
     const fare = g.fare && g.fare.st === k && (tv ? g.fare.overalt : kjennerFare(g, s));
@@ -492,7 +505,7 @@ function kart(g, s) {
     }
     return `<div class="${kl.join(' ')}" style="left:${st.x}%;top:${st.y}%"><span>${st.kort}${merker.length ? ' ' + merker.join('') : ''}</span>${folk.length ? `<em>${folk.join('')}</em>` : ''}</div>`;
   }).join('');
-  return `<div class="kart" role="img" aria-label="Kart over arenaen"><svg aria-hidden="true">${linjer}</svg>${noder}</div>`;
+  return `<div class="kart" role="img" aria-label="Kart over arenaen">${noder}</div>`;
 }
 
 function felles(g) {
@@ -510,7 +523,7 @@ export function brett(g, sete) {
     ...lever(g).filter((x) => x.al === p.al).map((x) => `${esc(x.n)}${x.d === p.d ? ' fra distriktet ditt' : ''} (${x.st === p.st ? 'her' : STEDER[x.st].kort.toLowerCase()}, slår ${x.s}, ${x.hp} liv)`),
   ];
   const alliste = `<p class="liten">Alliansen: ${allierte.length ? allierte.join(' · ') : 'bare deg'}.</p>`;
-  if (g.runde === 0) return `<div class="fortelling"><h3>Distrikt ${p.d}</h3><p>Du står på plattformen sammen med 23 andre. Midt på sletta glinser hornet, fullt av våpen. Skogen, vannet og fjellet venter rundt.</p>${alliste}<p class="liten">Du får alltid reagere før noen slår deg. Du ser bare stedet du står på, og går ett sted om gangen.</p></div>`;
+  if (g.runde === 0) return `<div class="fortelling"><h3>Distrikt ${p.d}</h3><p>Du står på plattformen sammen med 23 andre. Midt på sletta glinser hornet, fullt av våpen. Rundt ligger skog, vann og fjell. Arenaen krymper utenfra og inn.</p>${alliste}<p class="liten">Du får alltid reagere før noen slår deg. Du ser bare stedet du står på, og går ett sted om gangen.</p></div>`;
   const st = STEDER[p.st];
   const folk = fremmede(g, sete).map((x) => `<li><b>${esc(x.n)}</b> <span class="liten">distrikt ${x.d} · ${TYPE[x.t]} · slår ${x.s} · ${x.hp} liv</span></li>`);
   levende(g).filter((o) => serSpiller(g, sete, o) && g.p[o].al !== p.al && g.p[o].st === p.st).forEach((o) => folk.unshift(`<li><b>${esc(g.navn[o])}</b> <span class="liten">distrikt ${g.p[o].d} · slår ${styrke(g.p[o])} · ${g.p[o].hp} liv</span></li>`));
