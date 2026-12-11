@@ -78,6 +78,8 @@ export function serSted(g, s, st) {
   const p = g.p[s];
   return st === p.st || g.speid[s] || (har(p, 'kikkert') && NABO[p.st].includes(st));
 }
+/** Brann ses over hele arenaen. Andre farer merkes bare på stedet og nabostedene (eller når du speider). */
+const kjennerFare = (g, s) => !!g.fare && (g.fare.overalt || (!!g.p[s] && g.p[s].hp > 0 && (serSted(g, s, g.fare.st) || NABO[g.p[s].st].includes(g.fare.st))));
 /** En annen spiller, hvis du kan se hvor hen er. */
 function serSpiller(g, s, o) {
   const m = g.p[o];
@@ -185,7 +187,7 @@ export function valg(g, s) {
     const merk = [];
     if (STEDER[st].vann) merk.push('vann');
     if (serSted(g, s, st)) { const l = fremmede(g, s, st); merk.push(l.length ? `der er ${l.map((x) => x.n).join(', ')}` : 'ingen fiender å se'); }
-    if (g.fare && g.fare.st === st) merk.push(`⚠ ${g.fare.navn} slår til nå`);
+    if (kjennerFare(g, s) && g.fare.st === st) merk.push(`⚠ ${g.fare.navn} slår til nå`);
     if (g.skjerm && g.skjerm.st === st) merk.push('🪂 fallskjerm');
     if (stengt(g, st, g.runde + 1)) merk.push('⚠ stenger nå');
     v.push({ grp: 'Gå til', id: 'ga:' + st, tekst: STEDER[st].navn, hint: (merk.join(' · ') + farlig).trim() });
@@ -394,7 +396,7 @@ export function avgjor(g, trekk) {
 
   // 5) neste runde: varsler
   n.runde = runde + 1;
-  nyeVarsler(n, r, ev);
+  nyeVarsler(n, r, ev, priv);
   n.priv = priv;
   ev.push(`${igjen(n)} av 24 er igjen.`);
   return { g: n, hendelser: ev };
@@ -426,13 +428,16 @@ function flyttNpc(n, r) {
 }
 const naermest = (fra) => NABO[fra].slice().sort((a, b) => avstand(a, 'midt') - avstand(b, 'midt'))[0];
 
-function nyeVarsler(n, r, ev) {
+function nyeVarsler(n, r, ev, priv) {
   const aapne = Object.keys(STEDER).filter((k) => !stengt(n, k, n.runde));
   n.fare = null;
   if (n.runde % 3 === 2 && n.runde < 15) {
     const st = velg(r, aapne.filter((k) => k !== 'midt'));
-    n.fare = { st, navn: velg(r, ['Skogbrann', 'Flom', 'Gasståke', 'Steinras']) };
-    ev.push(`⚠ ${n.fare.navn} treffer ${STEDER[st].navn.toLowerCase()} ved slutten av denne runden.`);
+    const brann = st === 'skog' || st === 'dyp';
+    n.fare = { st, navn: brann ? 'Skogbrann' : velg(r, ['Flom', 'Gasståke', 'Steinras']), overalt: brann };
+    const varsel = `⚠ ${n.fare.navn} treffer ${STEDER[st].navn.toLowerCase()} ved slutten av denne runden.`;
+    if (brann) ev.push(varsel);
+    else levende(n).filter((s) => kjennerFare(n, s)).forEach((s) => priv[s].push(varsel));
   }
   if (n.skjerm && stengt(n, n.skjerm.st, n.runde)) n.skjerm = null;
   const gaver = { 3: 'bue', 6: 'medisin', 10: 'sverd' };
@@ -473,11 +478,12 @@ function kart(g, s) {
     const kl = ['sted'];
     if (stengt(g, k)) kl.push('stengt');
     else if (stengt(g, k, g.runde + 2)) kl.push('snart');
-    if (g.fare && g.fare.st === k) kl.push('fare');
+    const fare = g.fare && g.fare.st === k && (tv ? g.fare.overalt : kjennerFare(g, s));
+    if (fare) kl.push('fare');
     const merker = [];
     if (st.vann) merker.push('💧');
     if (g.skjerm && g.skjerm.st === k) merker.push('🪂');
-    if (g.fare && g.fare.st === k) merker.push('⚠');
+    if (fare) merker.push('⚠');
     const folk = [];
     if (!tv) {
       if (g.p[s].st === k) { kl.push('her'); folk.push('<b class="du">Du</b>'); }
