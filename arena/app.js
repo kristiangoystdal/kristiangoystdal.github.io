@@ -1,18 +1,18 @@
 // Arena på forsiden. Én enhet (TV eller PC) lager rommet og viser det felles brettet. Mobilene kobler til med koden,
 // styrer og ser sine egne ting. Hovedmenyen er spillkortene i Hunger Games-blokken på forsiden, så det finnes ingen egen side.
-import { LISTE, SPILL, SETER } from './spill/index.js?v=20';
+import { SPILL, SETER } from './spill/index.js?v=21';
 import { GAMES } from '../spill/felles/packs.js';
 import { esc } from './kjerne.js';
 import { askOvertake } from '../spill/felles/overta.js';
 
 const params = new URLSearchParams(location.search);
 let sync = null;
-try { sync = await import(params.has('mem') ? './sync-mem.js?v=20' : './sync.js?v=20'); } catch (e) { sync = null; }
+try { sync = await import(params.has('mem') ? './sync-mem.js?v=21' : './sync.js?v=21'); } catch (e) { sync = null; }
 
 const vert = document.getElementById('arenaApp');
 const strip = document.getElementById('arenaStrip');
 const R = vert.attachShadow({ mode: 'open' });
-R.innerHTML = `<link rel="stylesheet" href="${new URL('style.css?v=6', import.meta.url).href}"><div class="rot" hidden></div>`;
+R.innerHTML = `<link rel="stylesheet" href="${new URL('style.css?v=7', import.meta.url).href}"><div class="rot" hidden></div>`;
 const rot = R.querySelector('.rot');
 
 let S = null;          // rommet: { fase: 'hub' | 'spill' | 'slutt', sete: {a, b}, tick, spill, g, logg, klar, slutt }
@@ -24,7 +24,6 @@ let sendt = -1;
 let feil = '';
 let opptatt = '';
 let vis = false;
-let valgPar = false;
 let mottatt = { tick: -1, alle: {} }; // trekkene verten har fått denne runden
 let sistAvgjort = 0;
 let sistOverlay = '';
@@ -151,6 +150,8 @@ function påRom(val) {
   if (sisteFase === 'hub' && S.fase && S.fase !== 'hub') vis = true;
   // Lastet du siden på nytt midt i et spill, åpnes det igjen.
   if (sisteFase === null && S.fase === 'spill') { vis = true; panel = false; }
+  // Tilbake fra et spill: alle ender på forsiden, med rommet åpent.
+  if (S.fase === 'hub' && sisteFase && sisteFase !== 'hub') { vis = false; panel = true; }
   sisteFase = S.fase;
   if (S.apne && Date.now() - S.apne.t < 20000 && MAL.includes(S.apne.href)) gaTil(S.apne.href, S.apne.t);
   if (rolle === 'tv') { behandleSpillere(val.players || {}); behandleTrekk(val.moves || {}); }
@@ -203,7 +204,9 @@ function behandleTrekk(m) {
 }
 function kommando(k) {
   if (k.kmd === 'apne' && typeof k.href === 'string' && MAL.includes(k.href)) { apneAlle(k.href); return; }
-  if (k.kmd === 'start' && SPILL[k.id] && kanStarte() && S.fase !== 'spill') { valgPar = !!k.par; startSpill(k.id); }
+  if (k.kmd === 'start' && SPILL[k.id] && kanStarte() && S.fase !== 'spill') startSpill(k.id);
+  else if (k.kmd === 'par' && S.fase === 'hub') velgPar(!!k.v);
+  else if (k.kmd === 'par') return;
   else if (k.kmd === 'igjen' && S.fase === 'slutt') startSpill(S.spill);
   else if (k.kmd === 'meny' && S.fase !== 'hub') tilMeny();
 }
@@ -263,10 +266,16 @@ function startSpill(id) {
   if (!kanStarte()) return;
   const sp = SPILL[id];
   S.fase = 'spill'; S.spill = id; S.slutt = null; S.logg = []; S.klar = [];
-  S.g = sp.ny(1 + Math.floor(Math.random() * 1e9), Object.fromEntries(tatte().map((s) => [s, S.sete[s].navn])), { par: valgPar });
+  S.g = sp.ny(1 + Math.floor(Math.random() * 1e9), Object.fromEntries(tatte().map((s) => [s, S.sete[s].navn])), { par: !!S.par });
   S.tick++;
   publiser();
   sync.clearMoves(kode).catch(() => {});
+}
+// Valget ligger i rommet, så det gjelder samme hvor spillet startes fra. Ny tick, så et gammelt valg ikke gjentas.
+function velgPar(v) {
+  if (!!S.par === v) return;
+  S.par = v; S.tick++;
+  publiser();
 }
 function tilMeny() {
   S.fase = 'hub'; S.spill = null; S.g = null; S.slutt = null; S.logg = []; S.klar = []; S.tick++;
@@ -291,35 +300,15 @@ function loggHtml() {
   const l = (S.logg || [])[0];
   return l ? `<section class="logg"><h3>Siste hendelser</h3><ul>${l.l.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></section>` : '';
 }
-function seter() {
-  const rader = tatte().map((s) => `<li class="inne${s === minSete() ? ' meg' : ''}"><span class="prikk"></span>${esc(S.sete[s].navn)}${s === minSete() ? ' (deg)' : ''}${rolle === 'tv' ? `<button type="button" class="chip fjern" data-h="fjern" data-s="${s}">Fjern</button>` : ''}</li>`);
-  while (rader.length < 2) rader.push('<li class="ledig"><span class="prikk"></span>Venter på mobil …</li>');
-  return `<ul class="seter">${rader.join('')}</ul>`;
-}
-function menyKort(sp) {
-  const valgene = [[false, 'Hvert sitt distrikt'], [true, 'To og to sammen']];
-  return `<article class="spillkort"><div><h3>${esc(sp.info.navn)}</h3><p>${esc(sp.info.hjelp)}</p><span class="liten">${esc(sp.info.lengde)}</span>
-  <div class="mentorvalg" role="group" aria-label="Distrikter">${valgene.map(([v, t]) => `<button type="button" class="chip${valgPar === v ? ' på' : ''}" data-h="par" data-v="${v ? 1 : 0}">${t}</button>`).join('')}</div></div>
-  <button class="knapp" data-h="start" data-id="${sp.info.id}"${kanStarte() ? '' : ' disabled'}>Start</button></article>`;
-}
-
 // ---------- TV / PC ----------
 function tvVisning() {
-  const adresse = location.host + location.pathname.replace(/index\.html$/, '');
-  if (S.fase === 'hub') {
-    return `<div class="inn tv">${topp('Hunger Games')}<main class="tvrom"><div><p>Gå til <span class="url">${esc(adresse)}</span> på mobilen og skriv koden</p><b class="kode" aria-label="Romkode ${kode.split('').join(' ')}">${esc(kode)}</b></div>
-      ${seter()}<p>${kanStarte() ? 'Start fra en mobil, eller her.' : 'Spillet kan starte når to mobiler er med. Plass til åtte.'}</p>
-      <section class="spill" style="width:100%;max-width:560px;text-align:left">${LISTE.map(menyKort).join('')}</section>
-      ${feil ? `<p class="feil" role="alert">${esc(feil)}</p>` : ''}
-      <button class="knapp lys" data-h="koble">Avslutt rommet</button></main></div>`;
-  }
   const sp = SPILL[S.spill];
   if (S.fase === 'slutt') {
     const r = S.slutt;
     const tittel = r.vinner === 'uavgjort' ? 'Uavgjort' : r.vinner === 'begge' ? 'Dere overlevde sammen' : r.vinner === 'ingen' ? 'Dere tapte' : `${navnPå(r.vinner)} vant`;
     return `<div class="inn tv">${topp(sp.info.navn)}<main class="spillside"><section class="panel midt resultat"><h2>${esc(r.tittel || tittel)}</h2>${r.tittel ? `<p class="liten">${esc(tittel)}</p>` : ''}<p>${esc(r.tekst)}</p>${r.poeng ? `<p class="liten">Poeng: ${esc(r.poeng)}</p>` : ''}</section>
       <div class="tvspill"><section class="brettboks">${sp.brett(S.g, 'tv')}</section><aside class="tvside">${loggHtml()}</aside></div>
-      <footer class="bunn"><button class="knapp stor" data-h="igjen">Spill igjen</button><button class="knapp lys" data-h="meny">Hovedmeny</button><p class="tvbunn">Det går også an å velge på mobilen.</p></footer></main></div>`;
+      <footer class="bunn"><button class="knapp stor" data-h="igjen">Spill igjen</button><button class="knapp lys" data-h="meny">Til forsiden</button><p class="tvbunn">Det går også an å velge på mobilen.</p></footer></main></div>`;
   }
   const forv = sp.hvem(S.g);
   const klar = S.klar || [];
@@ -334,18 +323,12 @@ function tvVisning() {
 function mobilVisning() {
   const me = minSete();
   const rom = `<span class="runde">${esc(kode)}</span>`;
-  if (!me) return `<div class="inn">${topp('Hunger Games', rom)}<main class="midtskjerm"><div class="snurr" aria-hidden="true"></div><p>${tatte().length >= SETER.length ? 'Hunger Games har åtte plasser, og de er tatt.' : 'Venter på plass i rommet …'}</p></main></div>`;
-  if (S.fase === 'hub') {
-    return `<div class="inn">${topp('Fjernkontroll', rom)}<main class="hjem"><section class="panel">${seter()}<p class="liten">Kartet vises på TV-en eller PC-en. Start spillet her.</p></section>
-      <section class="spill">${LISTE.map(menyKort).join('')}</section>${feil ? `<p class="feil" role="alert">${esc(feil)}</p>` : ''}
-      <footer class="bunn"><button class="knapp lys" data-h="koble">Koble fra</button></footer></main></div>`;
-  }
   const sp = SPILL[S.spill];
   if (S.fase === 'slutt') {
     const r = S.slutt;
     const tittel = r.vinner === 'uavgjort' ? 'Uavgjort' : r.vinner === 'begge' ? 'Dere overlevde sammen' : r.vinner === 'ingen' ? 'Dere tapte' : (r.vinnere || []).includes(me) ? 'Du vant' : 'Du tapte';
     return `<div class="inn">${topp(sp.info.navn, rom)}<main class="spillside"><section class="panel midt resultat"><h2>${esc(r.tittel || tittel)}</h2>${r.tittel ? `<p class="liten">${esc(tittel)}</p>` : ''}<p>${esc(r.tekst)}</p>${r.poeng ? `<p class="liten">Poeng: ${esc(r.poeng)}</p>` : ''}</section>${loggHtml()}
-      <footer class="bunn"><button class="knapp stor" data-h="igjen">Spill igjen</button><button class="knapp lys" data-h="meny">Hovedmeny</button></footer></main></div>`;
+      <footer class="bunn"><button class="knapp stor" data-h="igjen">Spill igjen</button><button class="knapp lys" data-h="meny">Til forsiden</button></footer></main></div>`;
   }
   const forv = sp.hvem(S.g);
   const mitt = forv.includes(me) && sendt !== S.tick && !(S.klar || []).includes(me);
@@ -365,18 +348,26 @@ function stripHtml() {
     return `<form class="rs-rad" data-a="bli"><input id="arenaNavn" maxlength="20" autocomplete="nickname" placeholder="Navnet ditt (mobil)" value="${esc(navn)}" aria-label="Navn"><input id="arenaKode" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="KODE" value="${esc(rom)}" aria-label="Romkode"><button type="submit"${sync ? '' : ' disabled'}>Koble til</button></form>
       <p class="rs-info">Eller <button type="button" class="rs-lenke" data-a="lag"${sync ? '' : ' disabled'}>lag rom på denne skjermen</button> (TV eller PC). Skriv en fast kode i feltet først hvis du vil bruke den, eller <button type="button" class="rs-lenke" data-a="las"${sync ? '' : ' disabled'}>lag et låst rom med passord</button>.</p>${feil ? `<p class="rs-feil" role="alert">${esc(feil)}</p>` : ''}`;
   }
-  const folk = (tatte().length ? tatte().map((s) => `<span class="rs-p inne">${esc(S.sete[s].navn)}</span>`).join('') : '<span class="rs-p">venter …</span>');
+  const me = minSete();
+  const folk = tatte().length ? tatte().map((x) => `<span class="rs-p inne">${esc(S.sete[x].navn)}${rolle === 'tv' ? `<button type="button" class="rs-fjern" data-a="fjern" data-s="${x}" aria-label="Fjern ${esc(S.sete[x].navn)}">×</button>` : ''}</span>`).join('') : '<span class="rs-p">venter …</span>';
   const ekstra = (S.folk || []).length > tatte().length ? `<span class="rs-p">+ ${S.folk.length - tatte().length} til</span>` : '';
+  const igang = S.fase !== 'hub' && !!me;
+  const valg = [[false, 'Hvert sitt distrikt'], [true, 'To og to sammen']];
+  const oppsett = S.fase === 'hub'
+    ? `<div class="rs-oppsett" role="group" aria-label="Hunger Games">${valg.map(([v, t]) => `<button type="button" class="rs-valg${!!S.par === v ? ' på' : ''}" aria-pressed="${!!S.par === v}" data-a="par" data-v="${v ? 1 : 0}">${t}</button>`).join('')}</div>
+      <p class="rs-info">${kanStarte() ? 'Hunger Games: trykk på kortet for å starte. Distriktene trekkes.' : 'Hunger Games trenger minst to mobiler (plass til åtte).'}</p>`
+    : !me ? '<p class="rs-info">Hunger Games er i gang, og plassene er tatt.</p>' : '';
   if (rolle === 'tv') lagQr();
   const qr = rolle === 'tv' && qrSvg ? `<div class="rs-qr" title="Skann med mobilen for å bli med">${qrSvg}</div>` : '';
   const brudd = frakoblet ? `<p class="rs-feil" role="alert">Mistet kontakten med rommet. Kobler til igjen automatisk. <button type="button" class="rs-lenke" data-a="igjen">Prøv nå</button></p>` : '';
-  return `${brudd}<div class="rs-tilkoblet">${qr}<span class="rs-kode">${esc(kode)}</span><span class="rs-folk">${rolle === 'tv' ? 'Brett' : 'Fjernkontroll'}: ${folk}${ekstra}</span><span class="rs-knapper"><button type="button" data-a="apne">Åpne</button><button type="button" class="rs-lenke" data-a="koble">Koble fra</button></span></div>${feil ? `<p class="rs-feil" role="alert">${esc(feil)}</p>` : ''}`;
+  return `${brudd}<div class="rs-tilkoblet">${qr}<span class="rs-kode">${esc(kode)}</span><span class="rs-folk">${rolle === 'tv' ? 'Brett' : 'Fjernkontroll'}: ${folk}${ekstra}</span><span class="rs-knapper">${igang ? '<button type="button" data-a="apne">Til spillet</button>' : ''}<button type="button" class="rs-lenke" data-a="koble">Koble fra</button></span></div>${oppsett}${feil ? `<p class="rs-feil" role="alert">${esc(feil)}</p>` : ''}`;
 }
 function kortKlikk(id) {
   if (!S) { feil = 'Koble til et rom først.'; panel = true; tegn(); const k = document.getElementById('arenaKode'); if (k) k.focus(); return; }
   if (!kanStarte()) { feil = 'Venter på to mobiler i rommet før et Hunger Games-spill kan starte.'; panel = true; tegn(); return; }
-  if (rolle === 'tv') startSpill(id); else sendKmd({ kmd: 'start', id, par: valgPar });
-  vis = true; tegn();
+  // Et spill som er i gang, åpnes. Det startes ikke på nytt.
+  if (S.fase !== 'spill') { if (rolle === 'tv') startSpill(id); else sendKmd({ kmd: 'start', id }); }
+  feil = ''; vis = true; panel = false; tegn();
 }
 
 function tegn() {
@@ -387,7 +378,7 @@ function tegn() {
   document.querySelectorAll('.arena .cards').forEach((c) => c.classList.toggle('arena-av', !S));
   if (strip) strip.hidden = !panel;
   if (knapp) { knapp.classList.toggle('tilkoblet', !!S); knapp.setAttribute('aria-expanded', String(panel)); document.getElementById('romTekst').textContent = S ? (frakoblet ? `Rom ${kode} · frakoblet` : `Rom ${kode}`) : 'Koble til'; knapp.classList.toggle('frakoblet', !!S && frakoblet); }
-  const aktiv = !!S && vis;
+  const aktiv = !!S && vis && S.fase !== 'hub' && !!minSete();
   rot.hidden = !aktiv;
   document.documentElement.style.overflow = aktiv ? 'hidden' : '';
   if (!aktiv) { sistOverlay = ''; return; }
@@ -406,11 +397,7 @@ R.addEventListener('click', (e) => {
   if (!k || k.disabled) return;
   const h = k.dataset.h;
   if (h === 'skjul') { vis = false; tegn(); }
-  else if (h === 'koble') koble();
   else if (h === 'hopp') hoppOver();
-  else if (h === 'par') { valgPar = k.dataset.v === '1'; sistOverlay = ''; tegn(); }
-  else if (h === 'fjern' && rolle === 'tv') { const x = S.sete[k.dataset.s]; if (x) { S.ute = S.ute || {}; S.ute[x.uid] = Date.now(); delete S.sete[k.dataset.s]; publiser(); } }
-  else if (h === 'start') { if (rolle === 'tv') startSpill(k.dataset.id); else sendKmd({ kmd: 'start', id: k.dataset.id, par: valgPar }); }
   else if (h === 'igjen') { if (rolle === 'tv') startSpill(S.spill); else sendKmd({ kmd: 'igjen' }); }
   else if (h === 'meny') { if (rolle === 'tv') tilMeny(); else sendKmd({ kmd: 'meny' }); }
 });
@@ -435,6 +422,8 @@ if (strip) {
     } else if (k.dataset.a === 'lag') { const kk = document.getElementById('arenaKode'); lagRom(kk && sync && sync.validCode(sync.cleanCode(kk.value)) ? sync.cleanCode(kk.value) : undefined); }
     else if (k.dataset.a === 'apne') { vis = true; panel = false; tegn(); }
     else if (k.dataset.a === 'koble') koble();
+    else if (k.dataset.a === 'par') { const v = k.dataset.v === '1'; if (rolle === 'tv') velgPar(v); else sendKmd({ kmd: 'par', v }); }
+    else if (k.dataset.a === 'fjern' && rolle === 'tv') { const x = S.sete[k.dataset.s]; if (x) { S.ute = S.ute || {}; S.ute[x.uid] = Date.now(); delete S.sete[k.dataset.s]; publiser(); } }
     else if (k.dataset.a === 'igjen') { if (kode) { const c = kode; stopp && stopp(); stopp = sync.watch(c, påRom); } }
   });
   strip.addEventListener('submit', (e) => {

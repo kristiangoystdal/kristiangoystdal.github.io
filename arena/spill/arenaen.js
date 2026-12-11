@@ -112,8 +112,9 @@ export function ny(seed, navn, opt = {}) {
   const r = rng(seed);
   const stokk = (l) => l.map((x) => [r(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
   const ids = SETER.filter((s) => navn[s]);
-  // spillerne får distrikt 12 og nedover, enten hver sitt eller to og to
-  const dist = Object.fromEntries(ids.map((s, i) => [s, 12 - (opt.par ? Math.floor(i / 2) : i)]));
+  // distriktene trekkes: enten hvert sitt, eller to og to (da trekkes også hvem som havner sammen)
+  const trukket = stokk(Array.from({ length: 12 }, (_, i) => i + 1));
+  const dist = Object.fromEntries(stokk(ids).map((s, i) => [s, trukket[opt.par ? Math.floor(i / 2) : i]]));
   const plasser = [];
   for (let d = 1; d <= 12; d++) {
     const tatt = ids.filter((s) => dist[s] === d).length;

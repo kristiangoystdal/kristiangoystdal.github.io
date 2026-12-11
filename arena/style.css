@@ -70,17 +70,8 @@ input:focus-visible, button:focus-visible, label.valg:focus-within, a:focus-visi
 
 .rom { display: grid; justify-items: center; gap: 2px; }
 .kode { font-size: 3rem; letter-spacing: 0.3em; padding-left: 0.3em; color: var(--gull); font-weight: 800; text-shadow: 0 0 22px rgba(255, 122, 26, 0.5); }
-.seter { list-style: none; display: grid; gap: 6px; }
-.seter li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--panel2); }
-.seter .prikk { width: 10px; height: 10px; border-radius: 50%; background: var(--kant); }
-.seter .inne .prikk { background: #6fd47a; box-shadow: 0 0 8px #6fd47a; }
-.seter .ledig { color: var(--dempet); font-style: italic; }
-.seter .meg { outline: 1px solid var(--ember); }
 
 .spill { display: grid; gap: 12px; margin-bottom: 14px; }
-.spillkort { display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: center; padding: 16px; border-radius: 16px; background: linear-gradient(135deg, var(--panel2), var(--panel)); border: 1px solid var(--kant); border-left: 5px solid var(--ember); }
-.spillkort p { color: var(--dempet); margin: 4px 0; font-size: 0.92rem; }
-.mentorvalg { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
 .chip { font: inherit; font-size: 0.85rem; padding: 5px 12px; border-radius: 99px; border: 1px solid var(--kant); background: transparent; color: var(--tekst); cursor: pointer; }
 .chip.på { background: var(--ember); border-color: var(--ember); color: #1a0f08; font-weight: 800; }
 .bunn { display: grid; gap: 10px; margin-top: 18px; }
@@ -118,10 +109,6 @@ input:focus-visible, button:focus-visible, label.valg:focus-within, a:focus-visi
 
 /* TV og PC: felles brett */
 .inn.tv { max-width: 1100px; }
-.tvrom { display: grid; gap: 18px; justify-items: center; text-align: center; padding: 3vh 0; }
-.tvrom .kode { font-size: clamp(4rem, 14vw, 9rem); }
-.tvrom p { font-size: 1.15rem; color: var(--dempet); }
-.tvrom .url { color: var(--gull); font-weight: 800; }
 .tvspill { display: grid; grid-template-columns: minmax(0, min(62vw, calc(100vh - 250px))) minmax(0, 1fr); gap: 28px; align-items: start; justify-content: center; }
 .tvspill .brettboks { font-size: 1.15rem; }
 .tvside { display: grid; gap: 14px; align-content: start; }
