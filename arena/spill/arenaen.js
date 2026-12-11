@@ -516,7 +516,7 @@ function omgivelser(g, s, r) {
     naboType: nabo && nabo.t, naboSterk: !!nabo && nabo.s > styrke(p), naboHp: nabo && nabo.hp,
     annenHp: ap ? ap.hp : 99, annenVapen: !!ap && !!vapen(ap), annenDrept: ap ? ap.drept : 0, annenNaer: !!ap && avstand(p.st, ap.st) <= 1,
     igjen: igjen(g), karrierer: !!g.karrierer,
-    skog: !!st.skog, vann: !!st.vann, hoyde: !!st.hoyde, hvile: !!st.hvile, ruin: !!st.ruin, aapen: !st.skog && !st.vann && !st.hoyde && !st.hvile,
+    skog: !!st.skog, vann: !!st.vann, hoyde: !!st.hoyde, hvile: !!st.hvile, ruin: !!st.ruin, midt: p.st === 'midt', aapen: !st.skog && !st.vann && !st.hoyde && !st.hvile,
     runde: g.runde, alene: gruppe(g, p.al) === 1, venn: venn && venn.n, nabo: nabo && nabo.n, annen: annen && g.navn[annen], annenSete: annen,
     har: (t) => har(p, t), husket: (m) => (g.minne[s] || []).includes(m),
   };
@@ -615,7 +615,7 @@ function historie(g, s, i, verktoy) {
 function kanskjeFolge(g, s, valgt, verktoy) {
   if (g.p[s].hp <= 0) return;
   const r = rng(g.seed * 17 + g.runde * 613 + SETER.indexOf(s) * 97 + 29);
-  if (r() > 0.3) return;
+  if (r() > 0.4) return;
   const c = omgivelser(g, s, r);
   const passer = FOLGER.filter((f) => f.etter === valgt && !sett(g, s).includes(f.id) && f.nar(c));
   if (!passer.length) return;

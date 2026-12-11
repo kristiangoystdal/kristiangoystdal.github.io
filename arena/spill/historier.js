@@ -191,8 +191,6 @@ export const SCENER = [
     valg('Stjel mens de krangler', 'Raskt inn og ut.', o(5, 'Du fikk med deg utstyr.', { ting: 'sverd', husk: 'tyv' }), o(5, 'Du ble sett.', { liv: -2, husk: 'tyv' }))),
 ];
 
-// jo mer en hendelse avhenger av situasjonen din, jo større sjanse når den passer
-SCENER.forEach((h) => { h.vekt = h.nar === alltid ? 1 : String(h.nar).includes('husket') ? 6 : 3; });
 
 const folge = (id, etter, tekst, v, nar = alltid, vekt = 1) => ({ id, etter, tekst, v, nar, vekt });
 
@@ -236,3 +234,192 @@ export const FOLGER = [
   folge('uvenner', 'let', '{venn} ville ha det du fant, og tok noe annet i stedet.', { mist: true }, (c) => !!c.venn && c.husket('gjerrig'), 3),
   folge('rykte', 'slaa', 'Ryktet om deg sprer seg. De rundt deg trekker unna.', { jag: true, si: 'Kamplyder: noen er ute etter blod.' }),
 ];
+
+// ---------- flere scener ----------
+SCENER.push(
+  // skog
+  scene('sopp', 'Soppring', 'En ring av bleke sopper vokser rundt en stubbe.', (c) => c.skog,
+    valg('Spis dem', 'Du kan ikke sopp.', o(4, 'De var gode og mettende.', { liv: 3 }), o(4, 'Rommet spinner. Du vandret av gårde.', { flytt: true, liv: -1 }), o(2, 'I rusen så du hele arenaen klart for deg.', { se: true })),
+    valg('Smør dem på våpenet', 'Gift.', o((c) => (c.vapen ? 6 : 0), 'Neste som rører fellen din angrer.', { felle: true }), o((c) => (c.vapen ? 2 : 8), 'Du fikk det på fingrene.', { liv: -2 }))),
+  scene('hulttre', 'Det hule treet', 'Stammen er stor nok til å krype inn i.', (c) => c.skog,
+    valg('Kryp inn og sov', 'Skjult, men trangt.', o(6, 'Du sov trygt.', { liv: 3 }), o(2, 'Der inne lå en glemt sekk.', { ting: 'mat', antall: 2 }), o(2, 'Treet var fullt av veps.', { liv: -3 })),
+    valg('Bruk det som utkikk', 'Vent og se.', o(1, 'Du så hvem som passerte.', { spor: true, se: true }))),
+  scene('ulveulv', 'Ul i det fjerne', 'Noe uler, og det kommer nærmere.', (c) => c.skog && c.runde >= 5,
+    valg('Klatre', 'Opp i høyden.', o(7, 'Flokken løp forbi.', { jag: true }), o(3, 'Greina var råtten.', { liv: -3 })),
+    valg('Løp', 'Bort herfra.', o((c) => (c.har('sko') ? 9 : 5), 'Du løp fra dem.', { flytt: true }), o((c) => (c.har('sko') ? 1 : 5), 'De tok igjen deg.', { flytt: true, liv: -3 }))),
+  scene('honning', 'Villhonning', 'Det drypper honning fra en sprekk høyt oppe.', (c) => c.skog,
+    valg('Røyk ut biene', 'Krever tålmodighet.', o(6, 'Søtt og styrkende.', { liv: 4 }), o(2, 'Røyken avslørte deg.', { lokk: true }), o(2, 'Biene var raskere.', { liv: -2 })),
+    valg('Ta det som har dryppet ned', 'Litt er bedre enn ingenting.', o(1, 'En liten munnfull.', { liv: 1 }))),
+  scene('snarefangst', 'Noe i en snare', 'En hare spreller i en snare noen andre har satt.', (c) => c.skog || c.aapen,
+    valg('Ta haren', 'Eieren kommer nok tilbake.', o(7, 'Middag.', { ting: 'mat', husk: 'tyv' }), o((c) => (c.nabo ? 5 : 1), 'Eieren sto og ventet.', { lokk: true, liv: -2 })),
+    valg('Slipp den løs', 'Barmhjertig.', o(1, 'Publikum smelter.', { husk: 'snill' }), o(1, 'Den løp, og du satte din egen snare.', { felle: true }))),
+
+  // vann
+  scene('igler', 'Igler', 'Du merker noe på leggene etter å ha vasset.', (c) => c.vann,
+    valg('Riv dem av', 'Fort.', o(6, 'Det blør litt.', { liv: -1 }), o(4, 'Det gikk fint.')),
+    valg('Svi dem av med glør', 'Riktig måte, men synlig.', o(7, 'Borte uten et merke.', { liv: 1 }), o(3, 'Røyken lokket noen.', { lokk: true }))),
+  scene('flom_gods', 'Drivgods', 'Strømmen bærer med seg en kasse fra hornet.', (c) => c.vann,
+    valg('Vass ut etter den', 'Sterk strøm.', o(3, 'Et sverd i oljet papir.', { ting: 'sverd', vann: true }), o(3, 'Medisin.', { ting: 'medisin', vann: true }), o((c) => (c.hp <= 4 ? 7 : 3), 'Strømmen tok deg.', { flytt: true, liv: -2, vann: true })),
+    valg('La den flyte', 'Noen andre får den.', o(1, 'Du så den forsvinne.', { vann: true }))),
+  scene('speil', 'Speilblankt vann', 'Du ser ansiktet ditt for første gang på lenge.', (c) => c.vann,
+    valg('Mal deg med gjørme', 'Kamuflasje.', o(7, 'Du går i ett med omgivelsene.', { jag: true }), o(3, 'Gjørmen sved i sårene.', { liv: -1 })),
+    valg('Vask deg ren for kameraene', 'Se bra ut.', o(6, 'Sponsorene legger merke til deg.', { husk: 'populaer', vann: true }), o(4, 'Ingen brydde seg.', { vann: true }))),
+  scene('drikkende', 'Noen drikker', '{nabo} bøyer seg ned ved vannet litt bortenfor.', (c) => c.vann && !!c.nabo,
+    valg('Snik deg innpå', 'Overraskelse.', o((c) => (c.vapen ? 8 : 3), 'Du traff {nabo} før hen rakk å snu seg.', { nabodmg: 4, lokk: true }), o((c) => (c.naboType === 'jeger' ? 6 : 2), '{nabo} hadde ventet på deg.', { liv: -3, lokk: true })),
+    valg('Vent til {nabo} går', 'Tålmodighet.', o(7, '{nabo} gikk sin vei.', { vann: true, jag: true }), o(3, '{nabo} glemte noe.', { ting: 'mat', vann: true }))),
+
+  // høyder
+  scene('vindkast', 'Storm på toppen', 'Vinden river så du må holde deg fast.', (c) => c.hoyde,
+    valg('Hold deg fast og vent', 'Se hva stormen avslører.', o(6, 'Da det lettet så du alt.', { se: true }), o(4, 'Du ble stiv av kulde.', { liv: -2 })),
+    valg('Kom deg ned', 'Ned før det blir verre.', o(7, 'Du kom deg i le.', { flytt: true }), o(3, 'Du skled.', { flytt: true, liv: -2 }))),
+  scene('varde', 'En gammel varde', 'Noen har stablet stein her, med noe under.', (c) => c.hoyde,
+    valg('Riv varden', 'Se hva som ligger der.', o(3, 'En bue og noen piler.', { ting: 'bue' }), o(3, 'En kikkert.', { ting: 'kikkert' }), o(2, 'Steinene raste over foten din.', { liv: -2 }), o(2, 'Bare en lapp: «Ikke stol på noen».', { husk: 'advart' })),
+    valg('Legg en stein oppå', 'Respekt.', o(1, 'Det kjentes riktig.', { liv: 1 }))),
+  scene('advarsel', 'Lappen hadde rett', '{venn} har vært borte litt for lenge.', (c) => c.husket('advart') && !!c.venn,
+    valg('Følg etter', 'Se hva hen gjør.', o(5, '{venn} hentet bare ved.', { glem: 'advart' }), o(5, '{venn} møtte noen andre. Dere skilles.', { vennbort: true, glem: 'advart' })),
+    valg('Ignorer det', 'Paranoia hjelper ingen.', o(7, 'Alt var i orden.', { liv: 1, glem: 'advart' }), o(3, '{venn} tok sekken og forsvant.', { vennbort: true, mist: true, glem: 'advart' }))),
+  scene('ekko', 'Ekko', 'Stemmen din vil bære langt herfra.', (c) => c.hoyde && !!c.annen,
+    valg('Rop navnet til {annen}', 'Uro dem.', o(6, 'Navnet runget over hele arenaen.', { si: 'Noen roper navnet ditt fra høydene.', alle: 'Et navn runger fra høydene.' }), o(4, 'Noen klatrer opp til deg.', { lokk: true, si: 'Noen roper navnet ditt fra høydene.' })),
+    valg('Lytt etter svar', 'Stille.', o(1, 'Du fanger opp hvor folk er.', { spor: true }))),
+
+  // hule, gruve
+  scene('vegg', 'Skrift på veggen', 'En tidligere deltaker har risset inn noe.', (c) => c.hvile,
+    valg('Les det nøye', 'Kanskje et hint.', o(5, 'Et kart over gjemte forråd.', { gave: 'medisin' }), o(3, 'Advarsler om mutter. Du holder vakt.', { husk: 'advart' }), o(2, 'Bare navn på døde. Tungt.', { liv: -1 })),
+    valg('Risse inn ditt eget navn', 'For ettertiden.', o(1, 'Publikum blir stille.', { husk: 'populaer' }))),
+  scene('vogn', 'En gruvevogn', 'En rusten vogn står på skinner som forsvinner inn i mørket.', (c) => c.hvile,
+    valg('Sett deg i og slipp bremsen', 'Hvor ender den?', o(6, 'Du kom ut et helt annet sted.', { flytt: true }), o(2, 'Underveis fant du forsyninger.', { ting: 'medisin', flytt: true }), o(2, 'Den veltet.', { liv: -3 })),
+    valg('Dytt den innover som lokkemat', 'Bråk et annet sted.', o(1, 'Bråket trakk folk bort fra deg.', { jag: true }))),
+  scene('dryp', 'Drypp, drypp', 'Du hører vann innenfor berget.', (c) => c.hvile && c.torst >= 1,
+    valg('Hogg deg inn', 'Slitsomt.', o((c) => (c.vapen ? 8 : 3), 'En liten kilde.', { vann: true }), o(3, 'Taket raste litt.', { liv: -2 })),
+    valg('Samle dråpene', 'Tar hele natten.', o(1, 'Nok til å klare seg.', { vann: true }))),
+
+  // ruin og åpne steder
+  scene('klokke', 'En klokke i ruinen', 'En stor bronseklokke henger fortsatt i en bjelke.', (c) => c.ruin,
+    valg('Ring med den', 'Alle vil høre det.', o(4, 'Capitol belønner dramatikken.', { gave: 'sverd', alle: 'En klokke slår over arenaen.' }), o(6, 'Folk kommer for å se.', { lokk: true, felle: true, alle: 'En klokke slår over arenaen.' })),
+    valg('Kutt tauet til senere', 'Nyttig til en felle.', o(1, 'Tauet ble til en snare.', { felle: true }))),
+  scene('kiste', 'En låst kiste', 'Jernbeslått og tung.', (c) => c.ruin || c.midt,
+    valg('Slå opp låsen', 'Bråkete.', o((c) => (c.vapen ? 6 : 2), 'Full av forsyninger.', { ting: 'medisin' }), o(3, 'Tom.'), o((c) => (c.nabo ? 5 : 2), 'Bråket ble hørt.', { lokk: true })),
+    valg('La den stå', 'Kan være en felle.', o(1, 'Du gikk videre.'))),
+  scene('aksene', 'Det rasler i gresset', 'Noe beveger seg i en bue rundt deg.', (c) => c.aapen,
+    valg('Stå helt stille', 'Kanskje den går.', o(7, 'Raslingen forsvant.'), o(3, 'En mutt bet deg før den stakk.', { liv: -2 })),
+    valg('Sett fyr på gresset', 'Brenn den ut.', o(5, 'Alt rundt deg flyktet.', { jag: true, alle: 'Det stiger røyk fra en slette.' }), o(5, 'Ilden snudde.', { liv: -2, flytt: true, alle: 'Det stiger røyk fra en slette.' }))),
+  scene('hornet', 'Ved selve hornet', 'Midten er forlatt akkurat nå. Det ligger fortsatt ting igjen.', (c) => c.midt,
+    valg('Gå helt inn', 'Alle kan se deg.', o(4, 'Et sverd som ingen hadde sett.', { ting: 'sverd' }), o(3, 'Medisin nederst i en kasse.', { ting: 'medisin' }), o((c) => (c.nabo ? 6 : 2), 'Du ble sett.', { lokk: true })),
+    valg('Grav ned en felle', 'La andre komme.', o(1, 'Fellen ligger klar.', { felle: true }))),
+
+  // kroppen og utstyret
+  scene('gnagsaar', 'Gnagsår', 'Føttene er i elendig forfatning.', (c) => c.runde >= 6,
+    valg('Vask og forbind', 'Tar tid.', o(1, 'Mye bedre.', { liv: 2 })),
+    valg('Bit tennene sammen', 'Ingen tid å miste.', o((c) => (c.har('sko') ? 9 : 4), 'Det går.'), o((c) => (c.har('sko') ? 1 : 6), 'Det ble betent.', { liv: -2 }))),
+  scene('sulten', 'Skrikende sult', 'Du har ingenting å spise.', (c) => !c.har('mat') && c.runde >= 5,
+    valg('Jakt', 'Bruk det du har.', o((c) => (c.vapen ? 7 : 3), 'Du fikk fatt i noe.', { ting: 'mat', antall: 2 }), o(4, 'Ingenting i dag.', { liv: -1 })),
+    valg('Spis røtter og bark', 'Magert.', o(7, 'Det holder deg i gang.', { liv: 1 }), o(3, 'Feil rot.', { liv: -2 }))),
+  scene('bryne', 'En flat stein', 'Perfekt til å slipe noe på.', (c) => c.vapen && !c.har('sverd'),
+    valg('Slip og herd våpenet', 'Gjør deg farligere.', o(3, 'Det ble nesten som et sverd.', { ting: 'sverd' }), o(5, 'Det ble skarpere, men ikke bedre.'), o(2, 'Du skar deg.', { liv: -1 })),
+    valg('La det være', 'Det duger.', o(1, 'Du hvilte i stedet.', { liv: 1 }))),
+  scene('tomflaske', 'En lekkasje', 'Flasken din har fått en sprekk.', (c) => c.har('flaske'),
+    valg('Tett den med kvae', 'Prøv.', o(7, 'Tett igjen.'), o(3, 'Den sprakk helt.', { mist: 'flaske' })),
+    valg('Drikk opp resten nå', 'Ikke sløs.', o(1, 'Du er utørst, men flasken er ferdig.', { vann: true, mist: 'flaske' }))),
+  scene('kikk', 'Gjennom kikkerten', 'Noe beveger seg langt der borte.', (c) => c.har('kikkert'),
+    valg('Følg bevegelsen', 'Tar tid.', o(7, 'Du kartlegger alle.', { se: true }), o(3, 'Solen blinket i glasset og røpet deg.', { se: true, husk: 'avslort' })),
+    valg('Signaliser med glasset', 'Til en spiller?', o((c) => (c.annen ? 7 : 0), 'Blinket ble sett.', { si: 'Du ser et lysblink: noen vil si at de er her.', spor: true }), o((c) => (c.annen ? 1 : 8), 'Ingen svarte.'))),
+  scene('medisinbytte', 'En byttehandel', '{nabo} viser seg med hendene i været og ser på sekken din.', (c) => !!c.nabo && c.har('medisin'),
+    valg('Bytt medisin mot våpen', 'Hvis hen holder ord.', o(6, 'Handelen gikk i orden.', { mist: 'medisin', ting: 'sverd' }), o(4, 'Hen tok medisinen og stakk.', { mist: 'medisin', jag: true })),
+    valg('Jag {nabo} bort', 'Ingen handel.', o(7, '{nabo} trakk seg.', { jag: true }), o(3, '{nabo} gikk til angrep.', { lokk: true, liv: -2 }))),
+
+  // allianse
+  scene('vitser', 'Latter', '{venn} forteller en dårlig vits, og du klarer ikke la være å le.', (c) => !!c.venn,
+    valg('Le høyt', 'Det er lenge siden sist.', o(6, 'Dere føler dere mennesker igjen.', { liv: 2, husk: 'delte' }), o((c) => (c.nabo ? 5 : 2), 'Noen hørte dere.', { lokk: true })),
+    valg('Hysj', 'Ikke her.', o(1, '{venn} blir taus.'))),
+  scene('saaret_venn', '{venn} blør', 'Såret ser stygt ut.', (c) => !!c.venn && (c.har('medisin') || c.har('mat')),
+    valg('Bruk forsyninger på {venn}', 'Dyrt, men lojalt.', o(1, '{venn} glemmer ikke dette.', { mist: 'medisin', husk: 'delte' })),
+    valg('Si at hen må klare seg', 'Hardt.', o(5, '{venn} biter tennene sammen.', { husk: 'gjerrig' }), o(3, 'Såret tok knekken på kreftene til {venn}.', { vennliv: 3 }), o(2, '{venn} forlot deg i natten.', { vennbort: true }))),
+  scene('leder', 'Hvem bestemmer?', '{venn} mener dere går feil vei.', (c) => !!c.venn && c.runde >= 4,
+    valg('La {venn} lede', 'Prøv hens vei.', o(5, 'Hen fant en snarvei til forsyninger.', { ting: 'mat', flytt: true }), o(3, 'Rett i et bakhold.', { flytt: true, liv: -2 }), o(2, 'Utsikten var verdt det.', { se: true, flytt: true })),
+    valg('Hold på ditt', 'Du bestemmer.', o(7, '{venn} gir seg.'), o(3, '{venn} gikk sin egen vei.', { vennbort: true }))),
+  scene('vaktskift', 'Vaktskifte', '{venn} tilbyr seg å ta første vakt.', (c) => !!c.venn,
+    valg('Sov dypt', 'Du trenger det.', o((c) => (c.husket('delte') ? 10 : 6), 'Du våkner uthvilt.', { liv: 3 }), o((c) => (c.husket('gjerrig') ? 6 : 2), 'Du våknet til tom sekk.', { mist: true, vennbort: true })),
+    valg('Ta vakten selv', 'Sikre deg.', o(7, 'Du så noen passere.', { spor: true, se: true }), o(3, 'Du sovnet på post.', { lokk: true }))),
+
+  // motspillere
+  scene('plakat', 'Sponsorskjermen', 'Himmelen viser et kort glimt av {annen}.', (c) => !!c.annen && c.runde >= 3,
+    valg('Studer bildet', 'Kanskje du kjenner igjen stedet.', o(7, 'Du kjente igjen landskapet.', { spor: true }), o(3, 'Det gikk for fort.')),
+    valg('Gjør et tegn tilbake', '{annen} kan se det.', o(1, 'Meldingen gikk ut.', { si: 'På himmelen ser du et tegn fra et annet distrikt.' }))),
+  scene('sabotasje', 'Spillmesterens tilbud', 'En stemme spør: «Vil du gjøre det vanskelig for {annen}?»', (c) => !!c.annen && c.husket('populaer'),
+    valg('Ja', 'Capitol hjelper de underholdende.', o(6, 'Noe er sluppet løs nær {annen}.', { si: 'Mutter uler rett bak deg.', spor: true, glem: 'populaer' }), o(4, 'Stemmen lo og sendte dem til deg.', { liv: -2, glem: 'populaer' })),
+    valg('Nei', 'Du vinner ærlig.', o(1, 'Hjemme i distriktet er de stolte.', { husk: 'snill', gave: 'mat' }))),
+  scene('rival', '{annen} har et sverd', 'Ryktet sier at {annen} er bedre bevæpnet enn før.', (c) => !!c.annen && c.annenVapen && !c.vapen,
+    valg('Skaff deg noe tilsvarende', 'Let.', o(4, 'Du fant en kniv.', { ting: 'kniv' }), o(3, 'Du fant en bue.', { ting: 'bue' }), o(3, 'Ingenting.')),
+    valg('Legg en felle i stedet', 'List slår stål.', o(1, 'Fellen er klar.', { felle: true }))),
+  scene('likemann', 'Samme side?', 'Du og {annen} ser det samme faresignalet på himmelen.', (c) => !!c.annen && c.annenNaer && c.igjen <= 14,
+    valg('Varsle {annen}', 'Kan redde en fremtidig venn.', o(1, 'Varselet ble sendt.', { si: 'Noen varsler deg: se deg for.', husk: 'snill' })),
+    valg('La {annen} gå i fella', 'Konkurranse.', o(5, 'Du vet hvor {annen} er på vei.', { spor: true, husk: 'kald' }), o(5, 'Faren traff deg i stedet.', { liv: -2 }))),
+
+  // de andre deltakerne
+  scene('sistes_ord', 'En døende', '{nabo} ligger skadet og strekker hånden mot deg.', (c) => !!c.nabo && c.naboHp <= 3,
+    valg('Sitt hos {nabo}', 'Ingen bør dø alene.', o(5, '{nabo} ga deg det hen hadde.', { ting: 'medisin', nabodmg: 9, husk: 'snill' }), o(5, 'Capitol viser det på alle skjermer.', { husk: 'populaer', nabodmg: 9 })),
+    valg('Ta tingene og gå', 'Kaldt.', o(7, 'Du fikk med deg mat.', { ting: 'mat', husk: 'kald' }), o(3, '{nabo} hadde krefter igjen.', { liv: -2, husk: 'kald' }))),
+  scene('forfolger', 'Du blir fulgt', '{nabo} har gått i sporene dine lenge.', (c) => !!c.nabo && c.runde >= 3,
+    valg('Snu og møt {nabo}', 'Avklar det.', o((c) => (c.naboType === 'jeger' ? 1 : 6), '{nabo} ville bare ha følge.', { venn: 'nabo' }), o((c) => (c.naboType === 'jeger' ? 7 : 2), '{nabo} gikk rett til angrep.', { lokk: true, liv: -2 }), o(2, '{nabo} flyktet.', { jag: true })),
+    valg('Rist {nabo} av deg', 'Omvei.', o(8, 'Du ble kvitt hen.', { flytt: true }), o(2, 'Du gikk deg inn i noe verre.', { flytt: true, liv: -2 }))),
+
+  // sent i spillet
+  scene('jubileum', 'Festmåltidet', 'Capitol lover mat til den som svarer riktig.', (c) => c.runde >= 8,
+    valg('Svar på gåten', 'Du må rope svaret.', o(6, 'Riktig! Maten kommer.', { gave: 'medisin' }), o(4, 'Feil. De straffer deg.', { liv: -2, alle: 'Capitol ler høyt over arenaen.' })),
+    valg('Nekt å leke', 'Trass.', o((c) => (c.husket('populaer') ? 7 : 4), 'Publikum heier på deg.', { gave: 'sverd', glem: 'populaer' }), o(4, 'Stillhet.'))),
+  scene('minner', 'Hjemme', 'Du ser distriktet ditt for deg, tydeligere enn noen gang.', (c) => c.runde >= 10,
+    valg('Hent styrke i det', 'Kjemp videre.', o(1, 'Beina bærer igjen.', { liv: 3 })),
+    valg('Skyv det bort', 'Ingen distraksjoner.', o(1, 'Blikket blir skarpt.', { se: true, husk: 'kald' }))),
+  scene('skjelv', 'Bakken rister', 'Spillmesteren omformer arenaen.', (c) => c.runde >= 7,
+    valg('Hold deg fast der du er', 'Ri det ut.', o(7, 'Det roet seg.'), o(3, 'Noe falt over deg.', { liv: -3 })),
+    valg('Løp mot midten', 'Der det er tryggest.', o(6, 'Du kom deg unna.', { flytt: true }), o(4, 'Sprekken åpnet seg foran deg.', { liv: -2, flytt: true }))),
+);
+
+// ---------- flere følger ----------
+FOLGER.push(
+  folge('regn', 'ga', 'Et regnskyll fylte hendene dine med vann.', { vann: true }, (c) => c.torst >= 2),
+  folge('sko_funn', 'ga', 'Ved stien sto et par forlatte løpesko.', { ting: 'sko' }, (c) => !c.har('sko')),
+  folge('bakke', 'ga', 'Du rutsjet ned en skråning og slo deg.', { liv: -2 }, (c) => c.hoyde),
+  folge('myrsug', 'ga', 'Myra slukte nesten sekken din.', { mist: true }, (c) => c.vann && c.antallTing >= 2),
+  folge('utsikt', 'ga', 'Underveis fikk du et glimt over hele arenaen.', { se: true }, (c) => c.hoyde),
+  folge('torner', 'ga', 'Tornekrattet rev deg opp.', { liv: -1 }, (c) => c.skog),
+  folge('egg', 'ga', 'Du nesten tråkket på et reir med egg.', { ting: 'mat' }, (c) => c.skog || c.aapen),
+  folge('varsel', 'ga', 'Fuglene tier plutselig. Du kjenner hvor {annen} er.', { spor: true }, (c) => !!c.annen),
+  folge('venn_faller', 'ga', '{venn} vrikket ankelen på veien.', { vennliv: 2 }, (c) => !!c.venn),
+  folge('venn_finner', 'ga', '{venn} fikk øye på noe nyttig.', { ting: 'flaske' }, (c) => !!c.venn && !c.har('flaske')),
+  folge('kjede', 'let', 'Du fant et smykke fra en tidligere deltaker.', { husk: 'populaer' }, (c) => !c.husket('populaer')),
+  folge('felle_funn', 'let', 'Du fant en rusten saks og satte den opp.', { felle: true }, (c) => c.ruin || c.skog || c.aapen),
+  folge('stikk', 'let', 'Noe stakk deg mens du rotet.', { liv: -1 }),
+  folge('vaapen_extra', 'let', 'Nederst lå en kniv.', { ting: 'kniv' }, (c) => !c.vapen),
+  folge('speidet', 'let', 'Mens du lette så du bevegelse i det fjerne.', { se: true }, (c) => c.har('kikkert')),
+  folge('ras_let', 'let', 'Du løsnet en stein, og den rullet mot {nabo}.', { nabodmg: 2 }, (c) => c.hoyde && !!c.nabo),
+  folge('muggent', 'let', 'Du smakte på noe gammelt.', { liv: -2 }, (c) => c.hvile || c.ruin),
+  folge('sol', 'hvil', 'Sola varmet, og sårene lukker seg.', { liv: 1 }, (c) => c.aapen || c.hoyde),
+  folge('lekkasje', 'hvil', 'Du våknet i en vanndam.', { vann: true }, (c) => c.hvile || c.skog),
+  folge('besok', 'hvil', '{nabo} snublet over leiren din.', { lokk: true }, (c) => !!c.nabo),
+  folge('drom_annen', 'hvil', 'Du drømte hvor {annen} var, og det stemte kanskje.', { spor: true }, (c) => !!c.annen),
+  folge('kramper', 'hvil', 'Kramper av tørst vekket deg.', { liv: -1 }, (c) => c.torst >= 3, 3),
+  folge('gjenglemt', 'hvil', 'Under hodet ditt lå det noe hardt.', { ting: 'medisin' }),
+  folge('prat', 'hvil', '{venn} og du snakket til langt på natt.', { husk: 'delte', liv: 1 }, (c) => !!c.venn),
+  folge('jeger_snuser', 'gjem', '{nabo} sto rett ved deg og snuste, men gikk.', { jag: true }, (c) => c.naboType === 'jeger', 3),
+  folge('lytt_alle', 'gjem', 'Fra skjulet kartla du alle bevegelser.', { se: true }),
+  folge('gjemt_kilde', 'gjem', 'Skjulestedet hadde en liten kilde.', { vann: true }, (c) => c.torst >= 1),
+  folge('oppdaget', 'gjem', 'En gren knakk. Noen hørte deg.', { lokk: true }, (c) => !!c.nabo),
+  folge('mus', 'gjem', 'Mus spiste av forrådet ditt.', { mist: 'mat' }, (c) => c.har('mat')),
+  folge('felle_gjem', 'gjem', 'Du brukte ventetiden til å lage en snare.', { felle: true }),
+  folge('klapp', 'slaa', 'Hjemme i distriktet jubler de.', { husk: 'populaer' }, (c) => !c.husket('populaer')),
+  folge('blodspor', 'slaa', 'Du etterlater et spor av blod.', { husk: 'avslort' }, (c) => c.hp <= 5),
+  folge('knekk', 'slaa', 'Våpenet fikk et hakk, og du skar deg.', { liv: -1 }, (c) => c.vapen),
+  folge('venn_traff', 'slaa', '{venn} fikk et slag i tumultene.', { vennliv: 2 }, (c) => !!c.venn),
+  folge('venn_jubler', 'slaa', '{venn} slår deg på skulderen. Dere er et lag.', { husk: 'delte', liv: 1 }, (c) => !!c.venn),
+  folge('anger', 'slaa', 'Hendene dine skjelver etterpå.', { liv: -1 }, (c) => c.drept === 1, 2),
+  folge('spis', 'bruk', 'Lukten av mat bar langt.', { lokk: true }, (c) => !!c.nabo),
+  folge('kreftene', 'bruk', 'Det virket bedre enn ventet.', { liv: 1 }),
+  folge('del_rest', 'bruk', '{venn} så sultent på deg.', { husk: 'gjerrig' }, (c) => !!c.venn),
+  folge('topp_vind', 'speid', 'Et vindkast nesten tok deg av toppen.', { liv: -2 }),
+  folge('topp_funn', 'speid', 'På toppen lå det noe igjen.', { ting: 'kikkert' }, (c) => !c.har('kikkert')),
+  folge('topp_sett', 'speid', 'Du var synlig mot himmelen.', { husk: 'avslort' }),
+);
+
+// jo mer en hendelse avhenger av situasjonen din, jo større sjanse når den passer
+SCENER.forEach((h) => { h.vekt = h.nar === alltid ? 1 : String(h.nar).includes('husket') ? 6 : 3; });
