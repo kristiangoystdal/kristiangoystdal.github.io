@@ -56,6 +56,16 @@ const play = async ({ tv, ph }) => {
       await p.getByRole('button', { name: 'Send svaret' }).click();
       if (i < ph.length - 1) { await p.getByText('Venter på').waitFor(); assert.equal(await tv.locator('.by').count(), 0); }
     }
+    // Med to spillere har prisspillet et steg til: gjett hva den andre svarte.
+    if (ph.length === 2 && g.startsWith('Hva må du ha')) {
+      await tv.getByText('Nå gjetter dere hva den andre svarte.').waitFor();
+      assert.equal(await tv.locator('.by').count(), 0);
+      for (const [i, p] of ph.entries()) {
+        await p.getByText(/Nå gjetter du hva/).waitFor();
+        await p.fill('.price-input', String(2000 - 1000 * i));
+        await p.getByRole('button', { name: 'Send svaret' }).click();
+      }
+    }
     sett.add(g.split(',')[0]);
     await shot(tv, 'egen-' + (g.startsWith('Hvor') ? 'enig' : 'pris'));
   } else for (const p of ph) await p.locator('.choices .choice').first().waitFor();
