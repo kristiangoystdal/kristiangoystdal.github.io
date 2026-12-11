@@ -25,6 +25,8 @@ let feil = '';
 let opptatt = '';
 let vis = false;
 let valgPar = false;
+let mottatt = { tick: -1, alle: {} }; // trekkene verten har fått denne runden
+let sistAvgjort = 0;
 let sistOverlay = '';
 let sistStrip = '';
 let panel = false;
@@ -193,6 +195,7 @@ function behandleTrekk(m) {
     if (v && typeof v === 'object' && v.kmd) return kommando(v);
   }
   if (S.fase !== 'spill') return;
+  mottatt = { tick: S.tick, alle };
   const forv = SPILL[S.spill].hvem(S.g);
   const klar = forv.filter((s) => s in alle);
   if (klar.length === forv.length) return avgjør(Object.fromEntries(klar.map((s) => [s, alle[s]])));
@@ -209,6 +212,7 @@ function publiser() {
   tegn();
 }
 function avgjør(got) {
+  sistAvgjort = Date.now();
   const sp = SPILL[S.spill];
   const r = sp.avgjor(S.g, got);
   S.g = r.g;
@@ -218,6 +222,12 @@ function avgjør(got) {
   if (slutt) { S.fase = 'slutt'; S.slutt = slutt; giPoeng(slutt); }
   publiser();
   sync.clearMoves(kode).catch(() => {});
+}
+/** Har noen gått, kan verten kjøre runden uten dem. De som ikke har valgt, blir stående og hvile. */
+function hoppOver() {
+  // et dobbeltklikk skal ikke hoppe over to runder
+  if (rolle !== 'tv' || S.fase !== 'spill' || Date.now() - sistAvgjort < 1500) return;
+  avgjør(mottatt.tick === S.tick ? { ...mottatt.alle } : {});
 }
 /** Poeng når et spill er over: seier alene 3, felles seier 2 hver. */
 function giPoeng(r) {
@@ -316,6 +326,7 @@ function tvVisning() {
   return `<div class="inn tv">${topp(sp.info.navn, `<span class="runde">${esc(sp.runder(S.g))}</span>`)}<main class="spillside">
     <div class="tvspill"><section class="brettboks">${sp.brett(S.g, 'tv')}</section>
     <aside class="tvside"><div class="klarliste">${forv.map((s) => `<span class="${klar.includes(s) ? 'ok' : ''}">${esc(navnPå(s))} ${klar.includes(s) ? '✓' : '…'}</span>`).join('')}</div>${loggHtml()}
+    ${klar.length < forv.length ? `<button class="knapp lys" data-h="hopp">Hopp over ${esc(forv.filter((s) => !klar.includes(s)).map(navnPå).join(', '))}</button>` : ''}
     <button class="knapp lys" data-h="meny">Avbryt spillet</button></aside></div></main></div>`;
 }
 
@@ -396,6 +407,7 @@ R.addEventListener('click', (e) => {
   const h = k.dataset.h;
   if (h === 'skjul') { vis = false; tegn(); }
   else if (h === 'koble') koble();
+  else if (h === 'hopp') hoppOver();
   else if (h === 'par') { valgPar = k.dataset.v === '1'; sistOverlay = ''; tegn(); }
   else if (h === 'fjern' && rolle === 'tv') { const x = S.sete[k.dataset.s]; if (x) { S.ute = S.ute || {}; S.ute[x.uid] = Date.now(); delete S.sete[k.dataset.s]; publiser(); } }
   else if (h === 'start') { if (rolle === 'tv') startSpill(k.dataset.id); else sendKmd({ kmd: 'start', id: k.dataset.id, par: valgPar }); }

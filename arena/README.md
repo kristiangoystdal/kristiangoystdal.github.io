@@ -3,6 +3,7 @@
 Ett spill, Arenaen (`spill/arenaen.js`): 24 deltakere, 2–8 spillere, resten styres av spillet. Alt ligger på forsiden, og spillet åpnes som et lag over den.
 
 - En enhet (TV eller PC) lager rommet og viser kartet uten posisjoner. Den er verten og kjører spillogikken.
+- Går noen fra midt i spillet, trykker man «Hopp over» på TV-en. Den som ikke har valgt, hviler den runden.
 - Mobilene kobler til med koden, velger hva de gjør og ser sine egne ting.
 - Hver spiller starter alliert med distriktet sitt: en NPC-partner, eller en annen spiller med «To og to sammen». En allianse har maks fire.
 - Kartet er 19 sekskanter og krymper utenfra og inn (runde 7, 10, 13, 16). Spillet går til én står igjen.
