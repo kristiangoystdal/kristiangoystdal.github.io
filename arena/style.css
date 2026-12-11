@@ -163,3 +163,4 @@ input:focus-visible, button:focus-visible, label.valg:focus-within, a:focus-visi
 .kart .fare { background: repeating-linear-gradient(45deg, rgba(214, 58, 47, 0.8) 0 6px, rgba(214, 58, 47, 0.45) 6px 12px); }
 .kart .stengt { opacity: 0.22; text-decoration: line-through; }
 .tvspill .kart { max-width: min(100%, 52vh); }
+.fortelling.scene { border-color: var(--gull); background: rgba(242, 184, 75, 0.12); font-size: 1.05rem; }

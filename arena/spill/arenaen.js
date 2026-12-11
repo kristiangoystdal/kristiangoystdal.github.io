@@ -2,6 +2,7 @@
 // Ingen terninger i kamp. Du ser bare stedet du står på (kikkert viser nabostedene) og går ett sted om gangen (løpesko to).
 // Rekkefølgen i en runde: angrep fra dere, så svar fra de andre, så flytting. Derfor får du alltid reagere før noen slår deg.
 import { rng, velg, annen, esc, kopi, hjerter } from '../kjerne.js';
+import { SCENER, FOLGER } from './historier.js?v=20';
 
 export const info = { id: 'arenaen', navn: 'Arenaen', hjelp: '24 deltakere, 2–8 spillere. Hold sammen med distriktet, bygg allianser og bli den siste.', lengde: 'ca. 15 min' };
 
@@ -68,6 +69,8 @@ const gruppe = (g, al) => lever(g).filter((x) => x.al === al).length + levende(g
 const bareOss = (g) => new Set([...lever(g).map((x) => x.al), ...levende(g).map((s) => g.p[s].al)]).size === 1;
 const har = (p, t) => (p.ting[t] || 0) > 0;
 const vapen = (p) => VAPEN.find((t) => har(p, t));
+/** Det som kan brukes opp kan du ha flere av. Resten trenger du bare én av. */
+const nyttig = (p, t) => !!TING[t].bruk || !har(p, t);
 export const styrke = (p) => 2 + (vapen(p) ? TING[vapen(p)].skade : 0);
 const stengt = (g, st, runde = g.runde) => STENGES[st] !== undefined && runde >= STENGES[st];
 const torstGrense = (p) => (har(p, 'flaske') ? TORST * 2 : TORST);
@@ -135,7 +138,7 @@ export function ny(seed, navn, opt = {}) {
   }).map(([k, l]) => [k, stokk(l.split(' '))]));
   const p = {}, priv = {}, speid = {};
   ids.forEach((s) => { p[s] = { st: 'midt', hp: HP, ting: {}, torst: 0, gjemt: false, drept: 0, d: dist[s], al: 'd' + dist[s] }; priv[s] = []; speid[s] = false; });
-  return { seed, navn, runde: 0, p, n, loot, felle: {}, brukt: {}, speid, priv, fallne: [], fare: null, skjerm: null, plass: {}, karrierer: true };
+  return { seed, navn, runde: 0, p, n, loot, felle: {}, brukt: {}, speid, priv, fallne: [], fare: null, skjerm: null, plass: {}, scene: {}, sett: {}, minne: {}, karrierer: true };
 }
 export const hvem = (g) => levende(g);
 
@@ -166,6 +169,8 @@ function malTekst(g, s, navn, hp, tilbake) {
 
 export function valg(g, s) {
   if (g.runde === 0) return START.map((o) => ({ ...o, grp: 'Gongen går. Hva gjør du?' }));
+  const sc = sceneFor(g, s);
+  if (sc) return sc.valg.map(([tekst, hint], i) => ({ grp: 'Hva gjør du?', id: 'story:' + i, tekst: fyll(tekst, sc.navn), hint: fyll(hint, sc.navn) }));
   const p = g.p[s], v = [];
   const her = fremmede(g, s);
   const andre = levende(g).filter((o) => o !== s && serSpiller(g, s, o));
@@ -202,7 +207,7 @@ export function valg(g, s) {
 
   const g2 = 'Bli her';
   if (g.skjerm && g.skjerm.st === p.st) v.push({ grp: g2, id: 'skjerm', tekst: 'Åpne fallskjermen', hint: 'Gaven fra sponsorene.' });
-  if (g.loot[p.st].length) v.push({ grp: g2, id: 'let', tekst: 'Let etter utstyr', hint: 'Det ligger noe her.' });
+  if (g.loot[p.st].some((t) => nyttig(p, t))) v.push({ grp: g2, id: 'let', tekst: 'Let etter utstyr', hint: 'Det ligger noe her.' });
   if (!p.gjemt) v.push({ grp: g2, id: 'gjem', tekst: 'Gjem deg', hint: 'Ingen jegere finner deg, og du er usynlig neste runde.' });
   Object.keys(TING).filter((t) => TING[t].bruk && har(p, t) && p.hp < HP).forEach((t) => v.push({ grp: g2, id: 'bruk:' + t, tekst: t === 'mat' ? 'Spis' : 'Bruk medisinen', hint: `+${TING[t].bruk} liv.` }));
   if (STEDER[p.st].veps && !g.brukt.veps && her.length) v.push({ grp: g2, id: 'veps', tekst: 'Slipp ned vepsebolet', hint: 'Alle utenfor alliansen din her tar 4 skade. Du tar 1.' });
@@ -253,6 +258,7 @@ function enRunde(g, trekk) {
   };
   const nyAllianse = (s, al) => { folge(n, s).forEach((x) => { x.al = al; }); n.p[s].al = al; };
 
+  const verktoy = { skad, skadNpc, priv, ev };
   if (g.runde === 0) {
     S.forEach((s) => {
       const v = START.find((o) => o.id === T[s]);
@@ -341,12 +347,13 @@ function enRunde(g, trekk) {
       n.speid[s] = false;
       if (p.hp <= 0) return;
       if (k === 'ga') { p.st = arg; priv[s].push(`Du gikk til ${STEDER[arg].navn.toLowerCase()}.`); if (n.felle[arg] && n.p[n.felle[arg]].al !== p.al) { delete n.felle[arg]; skad(s, 5, 'en felle'); } }
-      else if (k === 'let') { const t = n.loot[p.st].shift(); if (t) { p.ting[t] = (p.ting[t] || 0) + 1; priv[s].push(`Du fant ${TING[t].navn.toLowerCase()}: ${TING[t].hva}.`); } else priv[s].push('Noen kom deg i forkjøpet.'); }
+      else if (k === 'let') { const i = n.loot[p.st].findIndex((x) => nyttig(p, x)); const t = i < 0 ? null : n.loot[p.st].splice(i, 1)[0]; if (t) { p.ting[t] = (p.ting[t] || 0) + 1; priv[s].push(`Du fant ${TING[t].navn.toLowerCase()}: ${TING[t].hva}.`); } else priv[s].push('Noen kom deg i forkjøpet.'); }
       else if (k === 'gjem') { p.gjemt = true; priv[s].push('Du gjemte deg.'); }
       else if (k === 'bruk' && har(p, arg)) { p.ting[arg]--; p.hp = Math.min(HP, p.hp + TING[arg].bruk); priv[s].push(`+${TING[arg].bruk} liv.`); }
       else if (k === 'hvil') { p.hp = Math.min(HP, p.hp + (STEDER[p.st].hvile ? 3 : 1)); priv[s].push('Du hvilte.'); }
       else if (k === 'speid') { n.speid[s] = true; priv[s].push('Fra toppen ser du alle.'); }
       else if (k === 'felle') { n.felle[p.st] = s; priv[s].push('Fellen er lagt.'); }
+      else if (k === 'story') historie(n, s, +arg, verktoy);
       else if (k === 'veps') {
         n.brukt.veps = true;
         fremmede(n, s).forEach((x) => skadNpc(x, 4, 'av vepsene'));
@@ -360,6 +367,7 @@ function enRunde(g, trekk) {
         ev.push('🪂 Noen tok fallskjermen.');
         n.skjerm = null;
       }
+      if (k !== 'story') kanskjeFolge(n, s, k === 'skyt' ? 'slaa' : k, verktoy);
       // alliansen din går der du går
       folge(n, s).forEach((x) => { x.st = p.st; });
     });
@@ -419,6 +427,7 @@ function enRunde(g, trekk) {
   // 5) neste runde: varsler
   n.runde = runde + 1;
   nyeVarsler(n, r, ev, priv);
+  nyeScener(n);
   n.priv = priv;
   ev.push(`${igjen(n)} av 24 er igjen.`);
   return { g: n, hendelser: ev };
@@ -431,6 +440,7 @@ function flyttNpc(n, r) {
   const trygt = (st) => !stengt(n, st, n.runde) && !(n.fare && n.fare.st === st);
   const valgt = {}; // allianser uten spiller går samlet
   lever(n).filter((x) => !x.led).forEach((x) => {
+    if (x.holdt) { delete x.holdt; return; }
     if (valgt[x.al] && (valgt[x.al].fra === x.st)) { x.st = valgt[x.al].til; return; }
     const fra = x.st;
     // en jeger blir stående hos et bytte
@@ -472,6 +482,149 @@ function nyeVarsler(n, r, ev, priv) {
   const snart = Object.keys(STENGES).filter((k) => STENGES[k] === n.runde + 2);
   if (snart.length) ev.push(`📢 Om to runder stenges ${snart.map((k) => STEDER[k].navn.toLowerCase()).join(', ')}.`);
   if (n.runde === SIDERUNDE) ev.push('📢 Arenaen kollapser. Alle tar skade hver runde.');
+}
+
+// ---------- historievalg ----------
+/** Bare når det er rolig: ingen fremmede hos deg, ingen fare, og du trenger ikke komme deg unna. */
+function rolig(g, s) {
+  const p = g.p[s];
+  return g.runde < SIDERUNDE && !g.speid[s] && p.torst < torstGrense(p) - 1 && !stengt(g, p.st, g.runde + 1)
+    && !(g.fare && g.fare.st === p.st) && !(g.skjerm && g.skjerm.st === p.st) && !fremmede(g, s).length
+    && !levende(g).some((o) => o !== s && g.p[o].al !== p.al && g.p[o].st === p.st);
+}
+const fyll = (t, navn) => t.replace(/\{(venn|nabo|annen|partner)\}/g, (_, k) => navn[k] || 'noen');
+function sceneFor(g, s) {
+  const v = g.scene[s];
+  return v ? { ...SCENER.find((h) => h.id === v.id), navn: v.navn } : null;
+}
+/** Det hendelsene bryr seg om: stedet, alliansen, hvem som er rundt deg og hva du har gjort. */
+function omgivelser(g, s, r) {
+  const p = g.p[s], st = STEDER[p.st];
+  const venner = lever(g).filter((x) => x.al === p.al && x.st === p.st);
+  const naboer = lever(g).filter((x) => x.al !== p.al && !x.led && NABO[p.st].includes(x.st));
+  const andre = levende(g).filter((o) => o !== s && g.p[o].al !== p.al);
+  const venn = venner.length ? velg(r, venner) : null;
+  const nabo = naboer.length ? velg(r, naboer) : null;
+  const annen = andre.length ? velg(r, andre) : null;
+  const partner = lever(g).find((x) => x.d === p.d && x.al === p.al && x.st === p.st);
+  const ap = annen && g.p[annen];
+  return {
+    hp: p.hp, torst: p.torst, drept: p.drept, vapen: !!vapen(p), antallTing: Object.values(p.ting).filter((v) => v > 0).length, distrikt: p.d,
+    partner: partner && partner.n,
+    mistetPartner: !lever(g).some((x) => x.d === p.d) && !levende(g).some((o) => o !== s && g.p[o].d === p.d),
+    stor: gruppe(g, p.al) >= 3,
+    naboType: nabo && nabo.t, naboSterk: !!nabo && nabo.s > styrke(p), naboHp: nabo && nabo.hp,
+    annenHp: ap ? ap.hp : 99, annenVapen: !!ap && !!vapen(ap), annenDrept: ap ? ap.drept : 0, annenNaer: !!ap && avstand(p.st, ap.st) <= 1,
+    igjen: igjen(g), karrierer: !!g.karrierer,
+    skog: !!st.skog, vann: !!st.vann, hoyde: !!st.hoyde, hvile: !!st.hvile, ruin: !!st.ruin, aapen: !st.skog && !st.vann && !st.hoyde && !st.hvile,
+    runde: g.runde, alene: gruppe(g, p.al) === 1, venn: venn && venn.n, nabo: nabo && nabo.n, annen: annen && g.navn[annen], annenSete: annen,
+    har: (t) => har(p, t), husket: (m) => (g.minne[s] || []).includes(m),
+  };
+}
+const sett = (g, s) => g.sett[s] || (g.sett[s] = []);
+
+function nyeScener(g) {
+  const forrige = g.scene;
+  g.scene = {};
+  levende(g).forEach((s) => {
+    const r = rng(g.seed * 7 + g.runde * 131 + SETER.indexOf(s) * 53 + 11);
+    // aldri to runder på rad, så du får flyttet deg
+    if (forrige[s] || !rolig(g, s) || r() > 0.65) return;
+    const c = omgivelser(g, s, r);
+    const passer = SCENER.filter((h) => !sett(g, s).includes(h.id) && h.nar(c));
+    if (!passer.length) return;
+    // det du har gjort før og de du har rundt deg teller mest
+    let t = r() * passer.reduce((sum, h) => sum + h.vekt, 0);
+    const h = passer.find((x) => (t -= x.vekt) < 0) || passer[passer.length - 1];
+    g.scene[s] = { id: h.id, navn: { venn: c.venn, nabo: c.nabo, annen: c.annen, partner: c.partner } };
+    sett(g, s).push(h.id);
+  });
+}
+
+function utfor(g, s, v, navn, c, r, { skad, skadNpc, priv, ev }) {
+  const p = g.p[s], meg = priv[s];
+  const npc = (hvem) => lever(g).find((x) => x.n === hvem);
+  const nabo = npc(navn.nabo), venn = npc(navn.venn);
+  const gi = (t, antall = 1) => { p.ting[t] = (p.ting[t] || 0) + antall; meg.push(`Du fikk ${TING[t].navn.toLowerCase()}.`); };
+  if (v.husk) g.minne[s] = [...new Set([...(g.minne[s] || []), v.husk])];
+  if (v.glem) g.minne[s] = (g.minne[s] || []).filter((m) => m !== v.glem);
+  if (v.vann) p.torst = 0;
+  if (v.torst) p.torst += 2;
+  if (v.se) g.speid[s] = true;
+  if (v.mist) {
+    const mine = Object.keys(p.ting).filter((t) => p.ting[t] > 0);
+    const t = v.mist === true ? mine.length && velg(r, mine) : mine.includes(v.mist) && v.mist;
+    if (t) { p.ting[t]--; meg.push(`Du mistet ${TING[t].navn.toLowerCase()}.`); }
+  }
+  if (v.ting) gi(nyttig(p, v.ting) ? v.ting : 'mat', v.antall); // har du den fra før, får du mat i stedet
+  if (v.liv > 0) { p.hp = Math.min(HP, p.hp + v.liv); meg.push(`+${v.liv} liv.`); }
+  if (v.vennliv && venn) skadNpc(venn, v.vennliv, '');
+  const forlat = (x) => { if (x && x.hp > 0 && x.al === p.al) { x.led = null; x.al = 'x' + x.n; } };
+  if (v.vennbort) forlat(venn);
+  if (v.partnerbort) forlat(npc(navn.partner));
+  if (v.venn) {
+    const ledig = v.venn === 'nabo' ? [nabo].filter(Boolean) : lever(g).filter((x) => !x.led && x.al !== p.al && x.al !== 'K' && x.t !== 'jeger');
+    if (ledig.length && gruppe(g, p.al) < GRUPPE) {
+      const x = velg(r, ledig);
+      Object.assign(x, { al: p.al, led: s, st: p.st });
+      meg.push(`${x.n} fra distrikt ${x.d} går sammen med deg nå.`);
+    } else { gi('mat'); meg.push('Alliansen har ikke plass.'); }
+  }
+  if (v.nabodmg && nabo) { if (skadNpc(nabo, v.nabodmg, '')) p.drept++; }
+  if (v.lokk) {
+    // {nabo}, eller hvem som helst i nærheten, kommer til deg
+    const x = nabo && nabo.hp > 0 ? nabo : velg(r, lever(g).filter((q) => !q.led && q.al !== p.al && avstand(p.st, q.st) <= 2));
+    if (x && x.al !== p.al) { x.st = p.st; x.holdt = true; meg.push(`${x.n} er her nå.`); }
+  }
+  if (v.jag) {
+    lever(g).filter((x) => !x.led && x.al !== p.al && NABO[p.st].includes(x.st)).forEach((x) => {
+      const bort = NABO[x.st].filter((k) => k !== p.st && !stengt(g, k, g.runde + 1));
+      if (bort.length) x.st = velg(r, bort);
+    });
+  }
+  if (v.liv < 0) skad(s, -v.liv, 'det som skjedde');
+  if (v.flytt && p.hp > 0) {
+    const trygge = NABO[p.st].filter((k) => !stengt(g, k, g.runde + 1) && !(g.fare && g.fare.st === k));
+    if (trygge.length) { p.st = velg(r, trygge); meg.push(`Du er nå ved ${STEDER[p.st].navn.toLowerCase()}.`); }
+  }
+  const o = c.annenSete;
+  if (v.si && o && g.p[o].hp > 0) priv[o].push(v.si);
+  if (v.spor && o && g.p[o].hp > 0) meg.push(`${g.navn[o]} er ved ${STEDER[g.p[o].st].navn.toLowerCase()}.`);
+  if (v.alle) ev.push('📣 ' + v.alle);
+  if (v.gave && !g.skjerm) { g.skjerm = { st: p.st, t: v.gave }; meg.push('🪂 En fallskjerm daler ned der du er.'); }
+  if (v.felle) { g.felle[p.st] = s; meg.push('Du har en felle her.'); }
+}
+/** Vektene kan avhenge av situasjonen. */
+const trekkUtfall = (r, utfall, c) => {
+  const vekt = (u) => (typeof u[0] === 'function' ? u[0](c) : u[0]);
+  let t = r() * utfall.reduce((sum, u) => sum + vekt(u), 0);
+  return utfall.find((u) => (t -= vekt(u)) < 0) || utfall[utfall.length - 1];
+};
+
+function historie(g, s, i, verktoy) {
+  const sc = sceneFor(g, s);
+  const r = rng(g.seed * 13 + g.runde * 389 + SETER.indexOf(s) * 71 + i * 7 + 1);
+  const c = omgivelser(g, s, r);
+  const [, tekst, v] = trekkUtfall(r, sc.valg[i][2], c);
+  const andre = levende(g).find((o) => g.navn[o] === sc.navn.annen);
+  if (andre) c.annenSete = andre;
+  verktoy.priv[s].push(fyll(tekst, sc.navn));
+  utfor(g, s, v, sc.navn, c, r, verktoy);
+}
+/** Etter et vanlig valg kan det skje noe ekstra. */
+function kanskjeFolge(g, s, valgt, verktoy) {
+  if (g.p[s].hp <= 0) return;
+  const r = rng(g.seed * 17 + g.runde * 613 + SETER.indexOf(s) * 97 + 29);
+  if (r() > 0.3) return;
+  const c = omgivelser(g, s, r);
+  const passer = FOLGER.filter((f) => f.etter === valgt && !sett(g, s).includes(f.id) && f.nar(c));
+  if (!passer.length) return;
+  let t = r() * passer.reduce((sum, f) => sum + f.vekt, 0);
+  const f = passer.find((x) => (t -= x.vekt) < 0) || passer[passer.length - 1];
+  sett(g, s).push(f.id);
+  const navn = { venn: c.venn, nabo: c.nabo, annen: c.annen, partner: c.partner };
+  verktoy.priv[s].push(fyll(f.tekst, navn));
+  utfor(g, s, f.v, navn, c, r, verktoy);
 }
 
 export function ferdig(g) {
@@ -523,13 +676,15 @@ export function brett(g, sete) {
     ...lever(g).filter((x) => x.al === p.al).map((x) => `${esc(x.n)}${x.d === p.d ? ' fra distriktet ditt' : ''} (${x.st === p.st ? 'her' : STEDER[x.st].kort.toLowerCase()}, slår ${x.s}, ${x.hp} liv)`),
   ];
   const alliste = `<p class="liten">Alliansen: ${allierte.length ? allierte.join(' · ') : 'bare deg'}.</p>`;
-  if (g.runde === 0) return `<div class="fortelling"><h3>Distrikt ${p.d}</h3><p>Du står på plattformen sammen med 23 andre. Midt på sletta glinser hornet, fullt av våpen. Rundt ligger skog, vann og fjell. Arenaen krymper utenfra og inn.</p>${alliste}<p class="liten">Du får alltid reagere før noen slår deg. Du ser bare stedet du står på, og går ett sted om gangen.</p></div>`;
+  if (g.runde === 0) return `<div class="fortelling"><h3>Distrikt ${p.d}</h3><p>Du står på plattformen sammen med 23 andre. Midt på sletta glinser hornet, fullt av våpen. Rundt ligger skog, vann og fjell. Arenaen krymper utenfra og inn.</p>${alliste}<p class="liten">Fiender angriper aldri før du har fått velge, men arenaen kan overraske deg. Du ser bare stedet du står på, og går ett sted om gangen.</p></div>`;
   const st = STEDER[p.st];
   const folk = fremmede(g, sete).map((x) => `<li><b>${esc(x.n)}</b> <span class="liten">distrikt ${x.d} · ${TYPE[x.t]} · slår ${x.s} · ${x.hp} liv</span></li>`);
   levende(g).filter((o) => serSpiller(g, sete, o) && g.p[o].al !== p.al && g.p[o].st === p.st).forEach((o) => folk.unshift(`<li><b>${esc(g.navn[o])}</b> <span class="liten">distrikt ${g.p[o].d} · slår ${styrke(g.p[o])} · ${g.p[o].hp} liv</span></li>`));
   const ting = Object.entries(p.ting).filter(([, v]) => v > 0).map(([t, v]) => `${TING[t].navn}${v > 1 && TING[t].bruk ? ` ×${v}` : ''}`);
   const tor = p.torst >= torstGrense(p) ? '<span class="advar">Du må ha vann nå.</span>' : p.torst >= torstGrense(p) - 1 ? '<span class="advar">Du begynner å bli tørst.</span>' : '';
-  return `${hendte}<div class="fortelling"><h3>${st.navn}</h3><p>${st.tekst}</p>${folk.length ? `<ul class="folk">${folk.join('')}</ul>` : '<p class="liten">Ingen fiender her.</p>'}</div>
+  const sc = sceneFor(g, sete);
+  const scene = sc ? `<div class="fortelling scene"><h3>${esc(fyll(sc.tittel, sc.navn))}</h3><p>${esc(fyll(sc.tekst, sc.navn))}</p></div>` : '';
+  return `${hendte}${scene}<div class="fortelling"><h3>${st.navn}</h3><p>${st.tekst}</p>${folk.length ? `<ul class="folk">${folk.join('')}</ul>` : '<p class="liten">Ingen fiender her.</p>'}</div>
 <div class="stat"><b><span class="liv">${hjerter(p.hp, HP)}</span></b><span>Du slår ${styrke(p)}${slag(g, sete) > styrke(p) ? `, ${slag(g, sete)} med allierte` : ''}. ${ting.length ? 'Utstyr: ' + esc(ting.join(', ')) : 'Ingen utstyr.'}</span>${tor}</div>${alliste}${kart(g, sete)}`;
 }
 
