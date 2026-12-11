@@ -87,23 +87,6 @@ input:focus-visible, button:focus-visible, label.valg:focus-within, a:focus-visi
 
 .spillside { display: grid; gap: 14px; }
 .brettboks { display: grid; gap: 10px; }
-.varsel { padding: 10px 14px; border-radius: 10px; font-weight: 800; background: rgba(214, 58, 47, 0.22); border: 1px solid var(--fare); text-align: center; }
-.varsel.take { background: rgba(95, 179, 217, 0.18); border-color: var(--blaa); }
-.rutenett { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 3px; width: 100%; }
-.rutenett.arenaen { grid-template-columns: 1.3rem repeat(7, 1fr); }
-.hode { display: grid; place-items: center; font-size: 0.75rem; color: var(--dempet); }
-.rute { position: relative; aspect-ratio: 1; background: var(--panel2); border-radius: 6px; display: grid; place-items: center; font-size: clamp(0.7rem, 3.4vw, 1rem); overflow: hidden; }
-.rute.fare { background: repeating-linear-gradient(45deg, rgba(214, 58, 47, 0.55) 0 6px, rgba(214, 58, 47, 0.3) 6px 12px); }
-.rute.taake { background: #0e0b09; }
-.rute i { font-style: normal; position: absolute; inset: 0; display: grid; place-items: center; }
-.forsyn { color: var(--gull); }
-.vann { color: var(--blaa); font-weight: 800; }
-.fjell { color: #8a7a6e; }
-.felle { color: var(--fare); font-weight: 800; }
-.brikke { position: relative; z-index: 1; min-width: 74%; padding: 1px 3px; text-align: center; border-radius: 99px; font-size: 0.8em; font-weight: 800; }
-.brikke.du { background: var(--ember); color: #1a0f08; box-shadow: 0 0 10px rgba(255, 122, 26, 0.8); }
-.brikke.mot { background: var(--blaa); color: #08202c; }
-.brikke.rival { background: transparent; font-size: 1.15em; }
 .stater { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .stat { display: grid; gap: 3px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--kant); border-radius: 12px; font-size: 0.88rem; align-content: start; }
 .stat b { color: var(--gull); }
@@ -125,9 +108,6 @@ input:focus-visible, button:focus-visible, label.valg:focus-within, a:focus-visi
 .valg span { display: block; padding: 13px 14px; background: var(--panel2); border: 1px solid var(--kant); border-radius: 12px; font-weight: 600; }
 .valg input:checked + span { background: rgba(255, 122, 26, 0.22); border-color: var(--ember); box-shadow: inset 0 0 0 1px var(--ember); }
 .valg.av { opacity: 0.4; cursor: not-allowed; }
-.bud { display: grid; grid-template-columns: 1fr 3rem; gap: 12px; align-items: center; }
-.bud input { width: 100%; accent-color: var(--ember); height: 36px; }
-.bud output { font-size: 1.6rem; font-weight: 800; color: var(--gull); text-align: center; }
 .feil { color: #ffb4a8; background: rgba(214, 58, 47, 0.18); border: 1px solid var(--fare); border-radius: 10px; padding: 10px 12px; }
 
 .midtskjerm { min-height: 60vh; display: grid; place-content: center; justify-items: center; gap: 14px; color: var(--dempet); }
@@ -152,20 +132,29 @@ input:focus-visible, button:focus-visible, label.valg:focus-within, a:focus-visi
 .klarliste .ok { border-color: #6fd47a; color: #6fd47a; }
 .lukk { background: none; border: 0; color: var(--dempet); font: inherit; font-size: 0.9rem; cursor: pointer; padding: 6px 0; }
 
-/* Valg med forklaring, og spor etter faren på brettet */
+/* Valg med forklaring */
 .valg span small { display: block; margin-top: 3px; font-weight: 400; font-size: 0.82rem; color: var(--dempet); }
-.rute.gjorme { background: #3a2c1f; }
-.rute.aske { background: #2b2623; }
-.rute.stein { background: #3b3835; }
-.rute.barr { background: #4a3322; }
-.rute.fare.gjorme, .rute.fare.aske, .rute.fare.stein { background: repeating-linear-gradient(45deg, rgba(214, 58, 47, 0.55) 0 6px, rgba(214, 58, 47, 0.3) 6px 12px); }
-.rute .spor { color: var(--dempet); opacity: 0.7; }
-.brikke.rival.alliert { color: #6fd47a; }
 .stat span + span { display: block; }
 .stater > .stat:only-child { grid-column: 1 / -1; }
-.rute.ring { background: repeating-linear-gradient(135deg, rgba(120, 60, 200, 0.45) 0 5px, rgba(60, 30, 110, 0.5) 5px 10px); }
-.rute.fare.ring { background: repeating-linear-gradient(45deg, rgba(214, 58, 47, 0.6) 0 6px, rgba(120, 60, 200, 0.5) 6px 12px); }
-.brikke.spokelse { opacity: 0.55; border: 1px dashed currentColor; background: transparent; color: var(--blaa); }
-.liten.neste { margin-top: -4px; color: var(--gull); }
-.forsyn { font-weight: 800; }
-.stasjon { color: var(--gull); font-size: 1.2em; text-shadow: 0 0 8px rgba(242, 184, 75, 0.9); }
+
+/* Arenaen: fortellingen, kartet og valgene */
+.fortelling { display: grid; gap: 8px; padding: 14px 16px; border-radius: 16px; background: var(--panel); border: 1px solid var(--kant); border-left: 5px solid var(--ember); }
+.fortelling h3 { color: var(--gull); }
+.folk { list-style: none; display: grid; gap: 4px; }
+.valgliste.to { grid-template-columns: 1fr 1fr; }
+.valgliste.to legend { grid-column: 1 / -1; }
+.chip.fjern { margin-left: auto; font-size: 0.75rem; }
+.kart { position: relative; width: 100%; aspect-ratio: 4 / 3; margin: 4px 0; font-size: 0.78rem; }
+.kart svg { position: absolute; inset: 0; width: 100%; height: 100%; stroke: var(--kant); stroke-width: 3; }
+.kart .sted { position: absolute; transform: translate(-50%, -50%); width: 23%; min-height: 2.6rem; display: grid; place-content: center; justify-items: center; gap: 2px; padding: 3px; text-align: center; border-radius: 10px; background: var(--panel2); border: 1px solid var(--kant); }
+.kart .sted em { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; font-style: normal; }
+.kart .sted b { padding: 0 5px; border-radius: 99px; font-size: 0.7rem; }
+.kart .du { background: var(--ember); color: #1a0f08; }
+.kart .venn { background: #6fd47a; color: #0c2410; }
+.kart .mot { background: var(--blaa); color: #08202c; }
+.kart .npc { background: var(--fare); color: #fff; }
+.kart .her { border-color: var(--ember); box-shadow: 0 0 10px rgba(255, 122, 26, 0.6); }
+.kart .ukjent { opacity: 0.75; }
+.kart .snart { border-style: dashed; border-color: var(--gull); }
+.kart .fare { background: repeating-linear-gradient(45deg, rgba(214, 58, 47, 0.55) 0 6px, rgba(214, 58, 47, 0.3) 6px 12px); }
+.kart .stengt { opacity: 0.3; text-decoration: line-through; }

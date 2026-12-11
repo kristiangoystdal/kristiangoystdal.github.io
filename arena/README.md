@@ -1,10 +1,11 @@
 # Arena
 
-Seks spill for to. Alt ligger på forsiden: romlinjen og de tre spillkortene i Arena-blokken, og spillet åpnes som et lag over forsiden. Det finnes ingen egen Arena-side.
+Ett spill, Arenaen (`spill/arenaen.js`): 24 deltakere, 2–8 spillere, resten styres av spillet. Alt ligger på forsiden, og spillet åpnes som et lag over den.
 
-- En enhet (TV eller PC) lager rommet og viser det felles brettet. Den er verten og kjører spillogikken.
-- To mobiler kobler til med koden og er fjernkontroll: de velger spill, gjør trekkene og ser sine egne ting (mentoren ser hele kartet, deltakeren bare nærmiljøet).
-- `app.js` er hele grensesnittet (i et shadow root, stilene ligger i `style.css`). Forsideblokken lages av `homepage/build.mjs` fra `homepage/pages.json`.
-- `spill/*.js`: ren logikk (`ny`, `hvem`, `avgjor`, `ferdig`) pluss visning (`brett`, `trekkUI`, `les`). `brett(g, 'tv')` er det felles brettet. Kan testes i Node.
-- `sync.js`: Firebase (`arena/<KODE>`, regler i `spill/firebase/database.rules.json`, må publiseres med `firebase deploy --only database`). `sync-mem.js` er samme grensesnitt i localStorage: åpne forsiden med `?mem` i flere faner for å teste uten Firebase.
+- En enhet (TV eller PC) lager rommet og viser kartet uten posisjoner. Den er verten og kjører spillogikken.
+- Mobilene kobler til med koden, velger hva de gjør og ser sine egne ting.
+- Hver spiller starter alliert med distriktet sitt: en NPC-partner, eller en annen spiller med «To og to sammen». En allianse har maks fire.
+- Rekkefølgen i en runde er angrep, svar, flytting. Ingen terninger i kamp.
+- `app.js` er grensesnittet (shadow root, stilene i `style.css`). Spillfilen har ren logikk (`ny`, `hvem`, `avgjor`, `ferdig`) og visning (`brett`, `trekkUI`, `les`), og kan testes i Node.
+- `sync.js`: Firebase (`rom/<KODE>/arena`, regler i `spill/firebase/database.rules.json`). `sync-mem.js` er samme grensesnitt i localStorage: åpne forsiden med `?mem` i flere faner for å teste uten Firebase.
 - Firebase-nøkkelen i `firebase-config.js` settes inn av GitHub Actions ved publisering.
