@@ -412,7 +412,7 @@ try {
   await lock(tv); await tv.locator('.code-big').waitFor();
   await join_(p1, '1210', 'Ada'); await p1.getByText('Du er med').waitFor();
   await join_(p2, '1210', 'Bo'); await p2.getByText('Når alle er klare').waitFor();
-  await p3.reload(); await join_(p3, '1210', 'Cy'); await p3.getByText('virker ikke på denne mobilen').waitFor();
+  await p3.reload(); await join_(p3, '1210', 'Cy'); await p3.getByText('Alle plassene er tatt').waitFor();
   const tv2 = await open(1600, 900); await lock(tv2); await tv2.getByText('virker ikke på denne skjermen').waitFor();
   step('fast rom: fremmed mobil og fremmed TV avvises');
   await enter('men');
