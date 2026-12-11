@@ -176,7 +176,8 @@ export function valg(g, s) {
   const andre = levende(g).filter((o) => o !== s && serSpiller(g, s, o));
 
   her.forEach((x) => {
-    v.push({ grp: 'Her hos deg', id: 'slaa:' + x.n, tekst: `Angrip ${x.n} (distrikt ${x.d})`, hint: malTekst(g, s, x.n, x.hp, x.s) });
+    const flere = !p.gjemt && her.some((q) => q !== x && q.t === 'jeger') ? ' En annen jeger her kan også slå.' : '';
+    v.push({ grp: 'Her hos deg', id: 'slaa:' + x.n, tekst: `Angrip ${x.n} (distrikt ${x.d})`, hint: malTekst(g, s, x.n, x.hp, x.s) + flere });
     const sv = svar(g, s, x);
     v.push({ grp: 'Her hos deg', id: 'spor:' + x.n, tekst: `Be ${x.n} bli med deg`, hint: sv.hvorfor, av: !sv.ja });
   });
@@ -366,7 +367,7 @@ function enRunde(g, trekk) {
         priv[s].push(`Fallskjermen: ${TING[t].navn.toLowerCase()}${t === 'medisin' ? ' (du er helt frisk igjen)' : ''}.`);
         ev.push('🪂 Noen tok fallskjermen.');
         n.skjerm = null;
-      }
+      } else if (k === 'skjerm') priv[s].push('Noen kom deg i forkjøpet.');
       if (k !== 'story') kanskjeFolge(n, s, k === 'skyt' ? 'slaa' : k, verktoy);
       // alliansen din går der du går
       folge(n, s).forEach((x) => { x.st = p.st; });
@@ -474,7 +475,7 @@ function nyeVarsler(n, r, ev, priv) {
   }
   if (n.skjerm && stengt(n, n.skjerm.st, n.runde)) n.skjerm = null;
   const gaver = { 3: 'bue', 6: 'medisin', 12: 'sverd' };
-  if (gaver[n.runde]) {
+  if (gaver[n.runde] && !(n.skjerm && n.skjerm.fra >= n.runde - 1)) { // en fersk gave får ligge
     const st = n.runde === 12 ? 'midt' : velg(r, utkant);
     n.skjerm = { st, t: gaver[n.runde] };
     ev.push(`🪂 En fallskjerm med ${TING[n.skjerm.t].navn.toLowerCase()} har landet i ${STEDER[st].navn.toLowerCase()}.`);
@@ -563,18 +564,19 @@ function utfor(g, s, v, navn, c, r, { skad, skadNpc, priv, ev }) {
   if (v.vennbort) forlat(venn);
   if (v.partnerbort) forlat(npc(navn.partner));
   if (v.venn) {
-    const ledig = v.venn === 'nabo' ? [nabo].filter(Boolean) : lever(g).filter((x) => !x.led && x.al !== p.al && x.al !== 'K' && x.t !== 'jeger');
+    const ledig = v.venn === 'nabo' ? [nabo].filter((x) => x && x.hp > 0 && !x.led && x.al !== p.al) : lever(g).filter((x) => !x.led && x.al !== p.al && x.al !== 'K' && x.t !== 'jeger');
     if (ledig.length && gruppe(g, p.al) < GRUPPE) {
       const x = velg(r, ledig);
       Object.assign(x, { al: p.al, led: s, st: p.st });
       meg.push(`${x.n} fra distrikt ${x.d} går sammen med deg nå.`);
-    } else { gi('mat'); meg.push('Alliansen har ikke plass.'); }
+    } else { gi('mat'); meg.push('Ingen ble med likevel, men du fikk litt mat.'); }
   }
   if (v.nabodmg && nabo) { if (skadNpc(nabo, v.nabodmg, '')) p.drept++; }
   if (v.lokk) {
     // {nabo}, eller hvem som helst i nærheten, kommer til deg
-    const x = nabo && nabo.hp > 0 ? nabo : velg(r, lever(g).filter((q) => !q.led && q.al !== p.al && avstand(p.st, q.st) <= 2));
+    const x = nabo && nabo.hp > 0 && !nabo.led && nabo.al !== p.al ? nabo : velg(r, lever(g).filter((q) => !q.led && q.al !== p.al && avstand(p.st, q.st) <= 2));
     if (x && x.al !== p.al) { x.st = p.st; x.holdt = true; meg.push(`${x.n} er her nå.`); }
+    else meg.push('Men ingen rakk helt frem til deg.');
   }
   if (v.jag) {
     lever(g).filter((x) => !x.led && x.al !== p.al && NABO[p.st].includes(x.st)).forEach((x) => {
@@ -591,7 +593,10 @@ function utfor(g, s, v, navn, c, r, { skad, skadNpc, priv, ev }) {
   if (v.si && o && g.p[o].hp > 0) priv[o].push(v.si);
   if (v.spor && o && g.p[o].hp > 0) meg.push(`${g.navn[o]} er ved ${STEDER[g.p[o].st].navn.toLowerCase()}.`);
   if (v.alle) ev.push('📣 ' + v.alle);
-  if (v.gave && !g.skjerm) { g.skjerm = { st: p.st, t: v.gave }; meg.push('🪂 En fallskjerm daler ned der du er.'); }
+  if (v.gave) {
+    if (!g.skjerm) { g.skjerm = { st: p.st, t: v.gave, fra: g.runde }; meg.push('🪂 En fallskjerm daler ned der du er.'); }
+    else { meg.push('🪂 En liten pakke lander rett i hendene dine.'); gi(nyttig(p, v.gave) ? v.gave : 'mat'); } // det ligger alt en skjerm ute
+  }
   if (v.felle) { g.felle[p.st] = s; meg.push('Du har en felle her.'); }
 }
 /** Vektene kan avhenge av situasjonen. */
@@ -683,15 +688,19 @@ export function brett(g, sete) {
   const ting = Object.entries(p.ting).filter(([, v]) => v > 0).map(([t, v]) => `${TING[t].navn}${v > 1 && TING[t].bruk ? ` ×${v}` : ''}`);
   const tor = p.torst >= torstGrense(p) ? '<span class="advar">Du må ha vann nå.</span>' : p.torst >= torstGrense(p) - 1 ? '<span class="advar">Du begynner å bli tørst.</span>' : '';
   const sc = sceneFor(g, sete);
-  const scene = sc ? `<div class="fortelling scene"><h3>${esc(fyll(sc.tittel, sc.navn))}</h3><p>${esc(fyll(sc.tekst, sc.navn))}</p></div>` : '';
-  return `${hendte}${scene}<div class="fortelling"><h3>${st.navn}</h3><p>${st.tekst}</p>${folk.length ? `<ul class="folk">${folk.join('')}</ul>` : '<p class="liten">Ingen fiender her.</p>'}</div>
-<div class="stat"><b><span class="liv">${hjerter(p.hp, HP)}</span></b><span>Du slår ${styrke(p)}${slag(g, sete) > styrke(p) ? `, ${slag(g, sete)} med allierte` : ''}. ${ting.length ? 'Utstyr: ' + esc(ting.join(', ')) : 'Ingen utstyr.'}</span>${tor}</div>${alliste}${kart(g, sete)}`;
+  const sted = `<div class="fortelling"><h3>${st.navn}</h3><p>${st.tekst}</p>${folk.length ? `<ul class="folk">${folk.join('')}</ul>` : '<p class="liten">Ingen fiender her.</p>'}</div>`;
+  const stat = `<div class="stat"><b><span class="liv">${hjerter(p.hp, HP)}</span></b><span>Du slår ${styrke(p)}${slag(g, sete) > styrke(p) ? `, ${slag(g, sete)} med allierte` : ''}. ${ting.length ? 'Utstyr: ' + esc(ting.join(', ')) : 'Ingen utstyr.'}</span>${tor}</div>`;
+  // i et historievalg skal valgene stå øverst, så resten pakkes sammen
+  if (sc) return `${hendte}${stat}<details class="mer"><summary>${st.navn}: kart og allianse</summary>${alliste}${kart(g, sete)}</details>`;
+  return `${hendte}${sted}${stat}${alliste}${kart(g, sete)}`;
 }
 
 export function trekkUI(g, sete) {
   const grupper = {};
   valg(g, sete).forEach((o) => { (grupper[o.grp] = grupper[o.grp] || []).push(o); });
-  return Object.entries(grupper).map(([t, l]) => `<fieldset class="valgliste${t === 'Gå til' ? ' to' : ''}"><legend>${esc(t)}</legend>${l.map((o) => `<label class="valg${o.av ? ' av' : ''}"><input type="radio" name="t" value="${esc(o.id)}"${o.av ? ' disabled' : ''}><span>${esc(o.tekst)}${o.hint ? `<small>${esc(o.hint)}</small>` : ''}</span></label>`).join('')}</fieldset>`).join('');
+  const sc = sceneFor(g, sete);
+  const scene = sc ? `<div class="fortelling scene"><h3>${esc(fyll(sc.tittel, sc.navn))}</h3><p>${esc(fyll(sc.tekst, sc.navn))}</p></div>` : '';
+  return scene + Object.entries(grupper).map(([t, l]) => `<fieldset class="valgliste${t === 'Gå til' ? ' to' : ''}"><legend>${esc(t)}</legend>${l.map((o) => `<label class="valg${o.av ? ' av' : ''}"><input type="radio" name="t" value="${esc(o.id)}"${o.av ? ' disabled' : ''}><span>${esc(o.tekst)}${o.hint ? `<small>${esc(o.hint)}</small>` : ''}</span></label>`).join('')}</fieldset>`).join('');
 }
 export function les(el) {
   const c = el.querySelector('input[name=t]:checked');

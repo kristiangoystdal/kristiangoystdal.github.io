@@ -85,9 +85,9 @@ input:focus-visible, button:focus-visible, label.valg:focus-within, a:focus-visi
 .chip.på { background: var(--ember); border-color: var(--ember); color: #1a0f08; font-weight: 800; }
 .bunn { display: grid; gap: 10px; margin-top: 18px; }
 
-.spillside { display: grid; gap: 14px; }
+.spillside { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; overflow-wrap: anywhere; }
 .brettboks { display: grid; gap: 10px; }
-.stater { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.stater { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .stat { display: grid; gap: 3px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--kant); border-radius: 12px; font-size: 0.88rem; align-content: start; }
 .stat b { color: var(--gull); }
 .liv { color: var(--fare); letter-spacing: 2px; }
@@ -164,3 +164,4 @@ input:focus-visible, button:focus-visible, label.valg:focus-within, a:focus-visi
 .kart .stengt { opacity: 0.22; text-decoration: line-through; }
 .tvspill .kart { max-width: min(100%, 52vh); }
 .fortelling.scene { border-color: var(--gull); background: rgba(242, 184, 75, 0.12); font-size: 1.05rem; }
+.mer summary { cursor: pointer; padding: 6px 2px; color: var(--dempet); font-size: 0.9rem; }

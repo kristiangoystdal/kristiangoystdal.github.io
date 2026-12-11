@@ -147,6 +147,8 @@ function påRom(val) {
   try { S = JSON.parse(val.state); } catch (e) { return; }
   // Starter noen et Hunger Games-spill, åpnes det på alle enheter i rommet.
   if (sisteFase === 'hub' && S.fase && S.fase !== 'hub') vis = true;
+  // Lastet du siden på nytt midt i et spill, åpnes det igjen.
+  if (sisteFase === null && S.fase === 'spill') { vis = true; panel = false; }
   sisteFase = S.fase;
   if (S.apne && Date.now() - S.apne.t < 20000 && MAL.includes(S.apne.href)) gaTil(S.apne.href, S.apne.t);
   if (rolle === 'tv') { behandleSpillere(val.players || {}); behandleTrekk(val.moves || {}); }
