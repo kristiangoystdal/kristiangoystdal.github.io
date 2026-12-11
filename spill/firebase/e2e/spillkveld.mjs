@@ -204,6 +204,8 @@ try {
   const result = async (pct, name) => { await tv.locator('.verdict b').filter({ hasText: `${pct} % like` }).waitFor(); await shot(tv, name); };
   const stop = () => stopAll(p1);
   const before = async () => { await score(p1); const n = (await tv.locator('.points p b').allInnerTexts()).map(Number); await stopAll(p1); return n; };
+  // Med to spillere kommer «gjett den andre» og felles kart etter svarene. Det testes for seg under, så her slås det av.
+  await menuTap(p1, 'Slå av gjett den andre og felles kart');
   const pts0 = await before();
   await start('enig');
   const scale = (p, f, n) => p.locator(`[data-field=${f}] button`).nth(n).click();
@@ -254,6 +256,21 @@ try {
   await shot(tv, 'stilling3');
   await stopAll(p1); await tv.locator('.games').waitFor(); await shot(tv, 'meny3');
   step('fase 3: alle seks spill, poeng for å gjette, omlasting og stilling');
+  // Gjett den andre: etter svarene gjetter begge hva den andre svarte, og poengene gis for hvor nær man var.
+  await menuTap(p1, 'Slå på gjett den andre og felles kart');
+  const pg0 = await before();
+  await start('pris');
+  await p1.fill('.price-input', '1000'); await send(p1);
+  await p2.fill('.price-input', '4000'); await send(p2);
+  await tv.getByText('Nå gjetter dere hva den andre svarte.').waitFor();
+  assert.equal(await tv.locator('.verdict').count(), 0);
+  await p1.getByText('Nå gjetter du hva Bo svarte.').waitFor(); await p1.fill('.price-input', '4000'); await send(p1);
+  await p2.getByText('Nå gjetter du hva Ada svarte.').waitFor(); await p2.fill('.price-input', '1000'); await send(p2);
+  await tv.locator('.verdict').waitFor(); await stop();
+  const pg1 = await before();
+  assert.deepEqual([pg1[0] - pg0[0], pg1[1] - pg0[1]], [4, 4]);
+  await menuTap(p1, 'Slå av gjett den andre og felles kart');
+  step('gjett den andre: eget steg, og full pott for riktig gjetning');
   // Fase 4 med to
   await enter('topp');
   const write5 = async (p, list) => { for (const [n, t] of list.entries()) await p.locator('.five').nth(n).fill(t); await p.getByRole('button', { name: 'Send svaret' }).click(); };
