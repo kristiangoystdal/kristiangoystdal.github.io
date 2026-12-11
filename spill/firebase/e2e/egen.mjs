@@ -138,7 +138,7 @@ try {
   for (const [i, p] of b.ph.entries()) { await fill(p, 'Pakke' + i); await sendIn(p); }
   const first = await play(b); assert(!first.g.startsWith('Men'));
   // 👎 fra én av to sperrer
-  if (first.by.includes('en pakke')) { await b.ph[0].getByRole('button', { name: 'Dårlig oppgave' }).click(); await b.ph[0].locator('.thumbs .on').waitFor(); for (let i = 0; i < 40 && !(await admin(`spillkveld/${b.code}/sperret/egen`)); i++) await b.tv.waitForTimeout(100); assert.equal(JSON.parse(await admin(`spillkveld/${b.code}/sperret/egen`)).length, 1); }
+  if (first.by.includes('en pakke')) { await b.ph[0].getByRole('button', { name: 'Dårlig oppgave' }).click(); await b.ph[0].locator('.thumbs .on').waitFor(); for (let i = 0; i < 40 && !(await admin(`rom/${b.code}/spillkveld/sperret/egen`)); i++) await b.tv.waitForTimeout(100); assert.equal(JSON.parse(await admin(`rom/${b.code}/spillkveld/sperret/egen`)).length, 1); }
   await klar(b.ph);
   for (let i = 1; i < 6; i++) { const x = await play(b); assert(!x.g.startsWith('Men')); await klar(b.ph); }
   await b.ph[0].getByText('Alle rundene er spilt').waitFor();
@@ -149,11 +149,11 @@ try {
   await klar(b.ph); for (const p of b.ph) await p.locator('[data-vote=dom]').click();
   for (const p of b.ph) await p.locator('.choices .choice').first().click();
   await b.tv.locator('.verdict').waitFor(); await b.ph[1].getByRole('button', { name: 'Bra oppgave' }).click(); await b.ph[0].getByRole('button', { name: 'Dårlig oppgave' }).click();
-  for (let i = 0; i < 40 && !(await admin(`spillkveld/${b.code}/sperret/dom`)); i++) await b.tv.waitForTimeout(100);
-  const sperret = JSON.parse(await admin(`spillkveld/${b.code}/sperret/dom`)); assert.equal(sperret.length, 1); assert.deepEqual(sperret, JSON.parse(await admin(`spillkveld/${b.code}/brukt/dom`)));
+  for (let i = 0; i < 40 && !(await admin(`rom/${b.code}/spillkveld/sperret/dom`)); i++) await b.tv.waitForTimeout(100);
+  const sperret = JSON.parse(await admin(`rom/${b.code}/spillkveld/sperret/dom`)); assert.equal(sperret.length, 1); assert.deepEqual(sperret, JSON.parse(await admin(`rom/${b.code}/spillkveld/brukt/dom`)));
   await b.ph[0].getByRole('button', { name: 'Dårlig oppgave' }).click(); // angrer
-  for (let i = 0; i < 40 && (await admin(`spillkveld/${b.code}/sperret/dom`)) !== '[]'; i++) await b.tv.waitForTimeout(100);
-  assert.equal(await admin(`spillkveld/${b.code}/sperret/dom`), '[]');
+  for (let i = 0; i < 40 && (await admin(`rom/${b.code}/spillkveld/sperret/dom`)) !== '[]'; i++) await b.tv.waitForTimeout(100);
+  assert.equal(await admin(`rom/${b.code}/spillkveld/sperret/dom`), '[]');
   step('👎 på innebygd oppgave sperrer, og kan angres');
 
   // Middels, n = 3, fire spillere. Én går før de har sendt, én etter.
