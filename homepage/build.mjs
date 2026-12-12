@@ -45,7 +45,7 @@ const card = (p) =>
     `\t\t\t\t\t</a>`,
   ].join('\n');
 
-const CHIP = { spill: '#3d6bff', potter: '#d9a45a', jetlag: '#d9530b', pokemon: '#ffcb3d', arena: '#ff7a1a' };
+const CHIP = { spill: '#1f8a8f', potter: '#d9a45a', jetlag: '#d9530b', pokemon: '#ffcb3d', arena: '#ff7a1a' };
 const visible = THEMES.filter(([id]) => shown.some((p) => p.theme === id));
 const chips = [
   `\t\t\t<nav class="chips" aria-label="Hopp til">`,
