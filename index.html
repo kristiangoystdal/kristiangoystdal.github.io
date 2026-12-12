@@ -338,65 +338,148 @@
 				margin-top: 0.3rem;
 				opacity: 0.75;
 			}
-			.poengtavle {
-				grid-column: span 12;
-				border-radius: 22px;
-				padding: 18px 24px 22px;
-				background: #1f2230;
-				box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06);
+			.poeng-knapp {
+				position: fixed;
+				bottom: 14px;
+				right: 14px;
+				z-index: 60;
+				display: flex;
+				align-items: center;
+				gap: 8px;
+				font: inherit;
+				font-weight: 700;
+				font-size: 0.95rem;
+				color: #1a1405;
+				background: #ffcb3d;
+				border: 0;
+				border-radius: 999px;
+				padding: 11px 16px;
+				cursor: pointer;
+				box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
 			}
-			.poengtavle[hidden] {
+			.poeng-knapp[hidden],
+			.poeng-vindu[hidden] {
 				display: none;
 			}
-			.poengtavle h3 {
-				font-size: 1.1rem;
-				margin-bottom: 10px;
+			.poeng-knapp:focus-visible,
+			.poeng-vindu button:focus-visible {
+				outline: 3px solid #fff;
+				outline-offset: 2px;
 			}
-			.poengtavle ol {
+			.poeng-vindu {
+				position: fixed;
+				inset: 0;
+				z-index: 70;
+				display: grid;
+				place-items: center;
+				padding: 16px;
+				background: rgba(5, 6, 10, 0.72);
+			}
+			.poeng-boks {
+				width: min(560px, 100%);
+				max-height: 86vh;
+				overflow-y: auto;
+				background: #171923;
+				color: #eceaf5;
+				border: 1px solid #7c9cff;
+				border-radius: 20px;
+				padding: 18px 20px 22px;
+			}
+			.poeng-topp {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 12px;
+				margin-bottom: 4px;
+			}
+			.poeng-topp h3 {
+				font-size: 1.25rem;
+			}
+			.poeng-topp button {
+				font: inherit;
+				font-size: 1.4rem;
+				line-height: 1;
+				color: inherit;
+				background: none;
+				border: 0;
+				padding: 4px 8px;
+				cursor: pointer;
+			}
+			.poeng-boks .pt-rom {
+				opacity: 0.65;
+				font-size: 0.85rem;
+				margin-bottom: 12px;
+			}
+			.poeng-boks ol,
+			.poeng-boks ul {
 				list-style: none;
 				padding: 0;
+				margin: 0;
+			}
+			.poeng-boks .pt-rang {
 				display: grid;
 				gap: 8px;
 			}
-			.poengtavle li {
-				display: flex;
-				align-items: baseline;
-				gap: 12px;
-				flex-wrap: wrap;
-			}
-			.poengtavle li b {
-				font-size: 1.5rem;
-				min-width: 2ch;
-				color: #7c9cff;
-			}
-			.poengtavle .pt-spill {
+			.poeng-boks .pt-rang li {
 				display: grid;
-				grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-				gap: 12px;
-				margin-top: 16px;
-			}
-			.poengtavle .pt-spill section {
-				background: #171923;
-				border-radius: 14px;
+				grid-template-columns: 2rem 1fr auto;
+				align-items: center;
+				gap: 10px;
 				padding: 10px 14px;
+				border-radius: 14px;
+				background: #1f2230;
 			}
-			.poengtavle .pt-spill h4 {
-				font-size: 0.85rem;
-				margin-bottom: 6px;
+			.poeng-boks .pt-rang li.forst {
+				background: #2c2a1a;
+				box-shadow: inset 0 0 0 1px #ffcb3d;
+			}
+			.poeng-boks .pt-rang .pl {
+				font-size: 1.2rem;
+				text-align: center;
+			}
+			.poeng-boks .pt-rang .nv {
+				font-weight: 700;
+				overflow-wrap: anywhere;
+			}
+			.poeng-boks .pt-rang .sm {
+				font-size: 1.6rem;
+				font-weight: 800;
+				color: #ffcb3d;
+			}
+			.poeng-boks h4 {
+				font-size: 0.8rem;
+				letter-spacing: 0.08em;
+				text-transform: uppercase;
+				color: #aebfff;
+				margin: 18px 0 8px;
+			}
+			.poeng-boks .pt-tab {
+				width: 100%;
+				border-collapse: collapse;
+				font-size: 0.9rem;
+			}
+			.poeng-boks .pt-tab th,
+			.poeng-boks .pt-tab td {
+				padding: 6px 8px;
+				text-align: right;
+				border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+			}
+			.poeng-boks .pt-tab th:first-child,
+			.poeng-boks .pt-tab td:first-child {
+				text-align: left;
+				overflow-wrap: anywhere;
+			}
+			.poeng-boks .pt-tab th {
+				font-weight: 600;
 				color: #aebfff;
 			}
-			.poengtavle .pt-spill ul {
-				list-style: none;
-				padding: 0;
-				display: grid;
-				gap: 2px;
+			.poeng-boks .pt-tab .best {
+				color: #ffcb3d;
+				font-weight: 800;
 			}
-			.poengtavle .pt-spill li b {
-				color: #7c9cff;
-				margin-right: 6px;
-			}
-			.poengtavle li small {
-				opacity: 0.65;
+			.poeng-boks .pt-tom {
+				opacity: 0.75;
+				padding: 14px 0 6px;
 			}
 			.world {
 				position: relative;
@@ -628,7 +711,6 @@
 			</nav>
 
 			<header class="gruppe" id="g-tv"><h2>Spill med TV og mobil</h2><p>Én romkode gjelder alle spillene her. Poengene teller sammen.</p></header>
-			<section class="poengtavle" id="poengtavle" aria-label="Poengtavle" hidden></section>
 			<section class="world spill" id="spill" aria-labelledby="w-spill">
 				<div class="head"><h2 id="w-spill">Spillkveld</h2><p>For TV-en og mobilene.</p></div>
 				<div class="cards">
@@ -703,7 +785,9 @@
 		</button>
 		<div class="arena-rom" id="arenaStrip" role="dialog" aria-label="Rom: koble til TV eller mobil" hidden></div>
 		<div id="arenaApp"></div>
+		<button type="button" id="poengKnapp" class="poeng-knapp" aria-haspopup="dialog" hidden><span aria-hidden="true">🏆</span> <span>Poeng</span></button>
+		<div class="poeng-vindu" id="poengVindu" role="dialog" aria-modal="true" aria-labelledby="poengTittel" hidden></div>
 		<script src="arena/firebase-config.js"></script>
-		<script type="module" src="arena/app.js?v=21"></script>
+		<script type="module" src="arena/app.js?v=22"></script>
 	</body>
 </html>
