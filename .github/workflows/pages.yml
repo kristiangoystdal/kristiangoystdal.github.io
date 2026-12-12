@@ -223,6 +223,15 @@ jobs:
       - name: Forsiden stemmer med homepage/pages.json
         run: node homepage/build.mjs --check
 
+      # En skrivefeil i en modul gir en blank side. Stopp før publisering, også på main der testene ikke kjøres.
+      - name: Ingen syntaksfeil i spillene
+        run: |
+          bad=0
+          for f in $(git ls-files 'arena/*.js' 'spill/felles/*.js' 'spill/rangeringshatten/*.js'); do
+            node --input-type=module --check < "$f" || { echo "Syntaksfeil i $f"; bad=1; }
+          done
+          exit $bad
+
       - name: Sett sammen nettsiden
         run: |
           mkdir _site
