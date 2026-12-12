@@ -1,18 +1,18 @@
 // Arena på forsiden. Én enhet (TV eller PC) lager rommet og viser det felles brettet. Mobilene kobler til med koden,
 // styrer og ser sine egne ting. Hovedmenyen er spillkortene i Hunger Games-blokken på forsiden, så det finnes ingen egen side.
-import { SPILL, SETER } from './spill/index.js?v=26';
+import { SPILL, SETER } from './spill/index.js?v=27';
 import { GAMES } from '../spill/felles/packs.js';
 import { esc } from './kjerne.js';
 import { askOvertake } from '../spill/felles/overta.js';
 
 const params = new URLSearchParams(location.search);
 let sync = null;
-try { sync = await import(params.has('mem') ? './sync-mem.js?v=26' : './sync.js?v=26'); } catch (e) { sync = null; }
+try { sync = await import(params.has('mem') ? './sync-mem.js?v=27' : './sync.js?v=27'); } catch (e) { sync = null; }
 
 const vert = document.getElementById('arenaApp');
 const strip = document.getElementById('arenaStrip');
 const R = vert.attachShadow({ mode: 'open' });
-R.innerHTML = `<link rel="stylesheet" href="${new URL('style.css?v=10', import.meta.url).href}"><div class="rot" hidden></div>`;
+R.innerHTML = `<link rel="stylesheet" href="${new URL('style.css?v=11', import.meta.url).href}"><div class="rot" hidden></div>`;
 const rot = R.querySelector('.rot');
 
 let S = null;          // rommet: { fase: 'hub' | 'spill' | 'slutt', sete: {a, b}, tick, spill, g, logg, klar, slutt }
@@ -254,24 +254,32 @@ let poeng = {}, poengStopp = null;
 const SPILLNAVN = Object.assign(Object.fromEntries(GAMES.map((g) => [g.id, g.navn])), Object.fromEntries(Object.entries(SPILL).map(([id, sp]) => [id, sp.info.navn])), { rangeringshatten: 'Rangeringshatten', sponsor: 'Sponsorpoeng', mentor: 'Mentor og deltaker', overlevelsen: 'Overlevelsen', forsyning: 'Forsyningsdrop', alliansen: 'Alliansen' });
 let poengApen = false;
 function poengHtml() {
-  const spill = Object.entries(poeng).filter(([, tab]) => tab && Object.keys(tab).length);
-  const sum = {};
-  spill.forEach(([, tab]) => Object.entries(tab).forEach(([n, p]) => { sum[n] = (sum[n] || 0) + p; }));
+  const stat = Array.isArray(poeng.stat) ? poeng.stat : [];
+  const spill = Object.entries(poeng).filter(([k, tab]) => k !== 'stat' && tab && !Array.isArray(tab) && Object.keys(tab).length);
+  const sum = {}, seiere = {};
+  spill.forEach(([, tab]) => {
+    const best = Math.max(...Object.values(tab));
+    Object.entries(tab).forEach(([n, p]) => { sum[n] = (sum[n] || 0) + p; if (best > 0 && p === best) seiere[n] = (seiere[n] || 0) + 1; });
+  });
   // Spillere i rommet som ikke har fått poeng ennå, står med 0.
   tatte().forEach((x) => { const n = S.sete[x].navn; if (!(n in sum)) sum[n] = 0; });
   const rader = Object.entries(sum).sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0], 'nb'));
   const navnene = rader.map(([n]) => n);
   const topp = rader.length ? rader[0][1] : 0;
+  const maks = Math.max(topp, 1);
   const medalje = ['🥇', '🥈', '🥉'];
   // Delt plassering gir samme plass: 1, 1, 3 …
-  const plass = rader.map(([, p], i) => (rader.findIndex(([, q]) => q === p) + 1));
-  const rang = rader.map(([n, p], i) => `<li class="${topp > 0 && p === topp ? 'forst' : ''}"><span class="pl">${topp > 0 && plass[i] <= 3 ? medalje[plass[i] - 1] : plass[i]}</span><span class="nv">${esc(n)}</span><span class="sm">${p}</span></li>`).join('');
-  const tab = spill.length ? `<h4>Per spill</h4><table class="pt-tab"><thead><tr><th>Spill</th>${navnene.map((n) => `<th>${esc(n)}</th>`).join('')}</tr></thead><tbody>${spill.map(([sp, t]) => {
+  const plass = rader.map(([, p]) => (rader.findIndex(([, q]) => q === p) + 1));
+  const rang = rader.map(([n, p], i) => `<li class="${topp > 0 && p === topp ? 'forst' : ''}"><span class="pl">${topp > 0 && plass[i] <= 3 ? medalje[plass[i] - 1] : plass[i]}</span><span class="nv">${esc(n)}<small>${seiere[n] ? `${seiere[n]} ${seiere[n] === 1 ? 'seier' : 'seiere'}` : 'ingen seiere ennå'}</small><i style="--w:${Math.round(100 * p / maks)}%"></i></span><span class="sm">${p}</span></li>`).join('');
+  const tab = spill.length ? `<h4>Per spill</h4><div class="pt-skroll"><table class="pt-tab"><thead><tr><th>Spill</th>${navnene.map((n) => `<th>${esc(n)}</th>`).join('')}</tr></thead><tbody>${spill.map(([sp, t]) => {
     const best = Math.max(...navnene.map((n) => t[n] || 0));
     return `<tr><td>${esc(SPILLNAVN[sp] || sp)}</td>${navnene.map((n) => `<td class="${best > 0 && (t[n] || 0) === best ? 'best' : ''}">${t[n] || 0}</td>`).join('')}</tr>`;
-  }).join('')}</tbody><tfoot><tr><th>Sum</th>${rader.map(([, p]) => `<th class="${topp > 0 && p === topp ? 'best' : ''}">${p}</th>`).join('')}</tr></tfoot></table>` : '<p class="pt-tom">Ingen poeng ennå. De kommer når det første spillet er over.</p>';
+  }).join('')}</tbody><tfoot><tr><th>Sum</th>${rader.map(([, p]) => `<th class="${topp > 0 && p === topp ? 'best' : ''}">${p}</th>`).join('')}</tr></tfoot></table></div>` : '<p class="pt-tom">Ingen poeng ennå. De kommer når det første spillet er over.</p>';
+  const navnPa = Object.fromEntries(GAMES.map((g) => [g.id, g.navn]));
+  const likhet = stat.filter((x) => Array.isArray(x) && navnPa[x[0]]).map(([id, pct, n]) => `<li><span>${esc(navnPa[id])}<small>${n} ${n === 1 ? 'runde' : 'runder'}</small></span><i style="--w:${Math.max(0, Math.min(100, pct))}%"></i><b>${pct} %</b></li>`).join('');
+  const lik = likhet ? `<h4>Enighet og likhet</h4><p class="pt-rom">Fra Spillkveld: hvor mye dere svarer likt, uten poeng.</p><ul class="pt-lik">${likhet}</ul>` : '';
   return `<div class="poeng-boks"><div class="poeng-topp"><h3 id="poengTittel">Poeng i rom ${esc(kode)}</h3><button type="button" data-p="lukk" aria-label="Lukk">×</button></div>
-    <p class="pt-rom">Alle spillene i rommet teller sammen.</p><ol class="pt-rang">${rang}</ol>${tab}</div>`;
+    <p class="pt-rom">Alle spillene i rommet teller sammen.</p><ol class="pt-rang">${rang}</ol>${tab}${lik}</div>`;
 }
 function fulgPoeng() {
   if (poengStopp) { poengStopp(); poengStopp = null; }
@@ -376,20 +384,27 @@ function stripHtml() {
   const brudd = frakoblet ? `<p class="rs-feil" role="alert">Mistet kontakten med rommet. Kobler til igjen automatisk. <button type="button" class="rs-lenke" data-a="igjen">Prøv nå</button></p>` : '';
   return `${brudd}<div class="rs-tilkoblet">${qr}<span class="rs-kode">${esc(kode)}</span><span class="rs-folk">${rolle === 'tv' ? 'Brett' : 'Fjernkontroll'}: ${folk}${ekstra}</span><span class="rs-knapper">${igang ? '<button type="button" data-a="apne">Til spillet</button>' : ''}<button type="button" class="rs-lenke" data-a="koble">Koble fra</button></span></div>${oppsett}${feil ? `<p class="rs-feil" role="alert">${esc(feil)}</p>` : ''}`;
 }
-let intro = null; // id på spillet hvis introsiden er åpen på denne enheten
+let intro = null; // spillet introsiden gjelder på denne enheten: en arena-id, eller en adresse (spill/ …)
+const INTRO = {
+  'spill/': { navn: 'Spillkveld', tekst: '23 spill og egen modus. Alle svarer i hemmelighet på sin egen mobil, svarene vises på TV-en, og dere diskuterer. Poengene og enigheten dere får, samles i poengoversikten.', knapp: 'Åpne Spillkveld', min: 1 },
+  'spill/rangeringshatten/': { navn: 'Rangeringshatten', tekst: 'Alle rangerer i hemmelighet på mobilen, og listene sammenlignes på TV-en. Poeng for å være enige.', knapp: 'Åpne Rangeringshatten', min: 1 },
+  'spill/hollow-bell/': { navn: 'The Hollow Bell', tekst: 'Et interaktivt eventyr i akvarell, på engelsk, med valg, terninger og mange slutter. Mobilen kan være fjernkontroll. Kan bare spilles i det låste rommet 1210.', knapp: 'Åpne The Hollow Bell', min: 0 },
+};
 function introHtml() {
-  const sp = SPILL[intro];
+  const arena = !!SPILL[intro];
+  const info = arena ? { navn: SPILL[intro].info.navn, tekst: '24 deltakere i arenaen, og bare én kan vinne. Hver runde velger alle hva de gjør, på mobilen. Du ser bare det som er nær deg, og arenaen krymper helt til én står igjen.', knapp: 'Start spillet', min: 2 } : INTRO[intro];
+  const klar = tatte().length >= info.min;
   const folk = tatte().map((x) => `<li>${esc(S.sete[x].navn)}</li>`).join('');
   const valg = [[false, 'Hvert sitt distrikt', 'Alle starter alliert med en datter eller sønn fra sitt eget distrikt.'], [true, 'To og to sammen', 'Spillerne parres, og hvert par deler distrikt og allianse.']];
-  return `<div class="inn intro${rolle === 'tv' ? ' tv' : ''}"><header class="topp"><button class="chip" data-h="introtilbake">← Forsiden</button><h1>${esc(sp.info.navn)}</h1><span class="runde">${esc(kode)}</span></header><main class="spillside">
-    <section class="panel midt"><h2>Slik spilles det</h2><p>24 deltakere i arenaen, og bare én kan vinne. Hver runde velger alle hva de gjør, på mobilen. Du ser bare det som er nær deg, og arenaen krymper helt til én står igjen.</p></section>
-    <section class="panel midt"><h2>Spillerne (${tatte().length})</h2><ul class="introfolk">${folk}</ul>${kanStarte() ? '' : '<p class="liten">Minst to mobiler må være med.</p>'}</section>
-    <section class="panel midt"><h2>Oppsett</h2><div class="introvalg" role="group" aria-label="Distrikter">${valg.map(([v, t, h]) => `<button type="button" class="introknapp${!!S.par === v ? ' på' : ''}" aria-pressed="${!!S.par === v}" data-h="par" data-v="${v ? 1 : 0}"><b>${t}</b><span>${h}</span></button>`).join('')}</div><p class="liten">Distriktene trekkes tilfeldig.</p></section>
-    <footer class="bunn"><button class="knapp stor" data-h="introstart"${kanStarte() ? '' : ' disabled'}>Start spillet</button></footer></main></div>`;
+  const oppsett = arena ? `<section class="panel midt"><h2>Oppsett</h2><div class="introvalg" role="group" aria-label="Distrikter">${valg.map(([v, t, h]) => `<button type="button" class="introknapp${!!S.par === v ? ' på' : ''}" aria-pressed="${!!S.par === v}" data-h="par" data-v="${v ? 1 : 0}"><b>${t}</b><span>${h}</span></button>`).join('')}</div><p class="liten">Distriktene trekkes tilfeldig.</p></section>` : '';
+  return `<div class="inn intro${rolle === 'tv' ? ' tv' : ''}"><header class="topp"><button class="chip" data-h="introtilbake">← Forsiden</button><h1>${esc(info.navn)}</h1><span class="runde">${esc(kode)}</span></header><main class="spillside">
+    <section class="panel midt"><h2>Slik spilles det</h2><p>${esc(info.tekst)}</p></section>
+    <section class="panel midt"><h2>Spillerne (${tatte().length})</h2><ul class="introfolk">${folk || '<li>Ingen mobiler er med ennå</li>'}</ul>${klar ? '' : `<p class="liten">Minst ${info.min} ${info.min === 1 ? 'mobil' : 'mobiler'} må være med.</p>`}</section>
+    ${oppsett}
+    <footer class="bunn"><button class="knapp stor" data-h="introstart"${klar ? '' : ' disabled'}>${esc(info.knapp)}</button></footer></main></div>`;
 }
 function kortKlikk(id) {
   if (!S) { feil = 'Koble til et rom først.'; panel = true; tegn(); const k = document.getElementById('arenaKode'); if (k) k.focus(); return; }
-  if (!kanStarte()) { feil = 'Venter på to mobiler i rommet før et Hunger Games-spill kan starte.'; panel = true; tegn(); return; }
   feil = ''; panel = false;
   // Et spill som er i gang, åpnes. Ellers kommer introsiden med oppsettet.
   if (S.fase === 'spill') vis = true; else intro = id;
@@ -409,8 +424,8 @@ function tegn() {
   document.querySelectorAll('.arena .cards').forEach((c) => c.classList.toggle('arena-av', !S));
   if (strip) strip.hidden = !panel;
   if (knapp) { knapp.classList.toggle('tilkoblet', !!S); knapp.setAttribute('aria-expanded', String(panel)); document.getElementById('romTekst').textContent = S ? (frakoblet ? `Rom ${kode} · frakoblet` : `Rom ${kode}`) : 'Koble til'; knapp.classList.toggle('frakoblet', !!S && frakoblet); }
-  if (!S || S.fase !== 'hub') intro = null;
-  const aktiv = !!S && ((vis && S.fase !== 'hub' && !!minSete()) || (!!intro && !!minSete()));
+  if (!S || (S.fase !== 'hub' && SPILL[intro])) intro = null;
+  const aktiv = !!S && ((vis && S.fase !== 'hub' && !!minSete()) || (!!intro && (!!minSete() || rolle === 'tv')));
   rot.hidden = !aktiv;
   document.documentElement.style.overflow = aktiv ? 'hidden' : '';
   if (!aktiv) { sistOverlay = ''; return; }
@@ -430,9 +445,13 @@ R.addEventListener('click', (e) => {
   const h = k.dataset.h;
   if (h === 'skjul') { vis = false; tegn(); }
   else if (h === 'hopp') hoppOver();
-  else if (h === 'introtilbake') { intro = null; tegn(); }
+  else if (h === 'introtilbake') { intro = null; panel = true; tegn(); }
   else if (h === 'par') { const v = k.dataset.v === '1'; if (rolle === 'tv') velgPar(v); else sendKmd({ kmd: 'par', v }); }
-  else if (h === 'introstart') { const id = intro; intro = null; vis = true; if (rolle === 'tv') startSpill(id); else sendKmd({ kmd: 'start', id }); tegn(); }
+  else if (h === 'introstart') {
+    const id = intro; intro = null;
+    if (!SPILL[id]) { tegn(); apneAlle(id); return; }
+    vis = true; if (rolle === 'tv') startSpill(id); else sendKmd({ kmd: 'start', id }); tegn();
+  }
   else if (h === 'igjen') { if (rolle === 'tv') startSpill(S.spill); else sendKmd({ kmd: 'igjen' }); }
   else if (h === 'meny') { if (rolle === 'tv') tilMeny(); else sendKmd({ kmd: 'meny' }); }
 });
@@ -478,7 +497,7 @@ document.addEventListener('click', (e) => {
   if (!MAL.includes(h)) return;
   e.preventDefault();
   if (h === 'spill/hollow-bell/' && kode !== '1210') { feil = 'The Hollow Bell kan bare spilles i det låste rommet 1210.'; panel = true; tegn(); return; }
-  apneAlle(h);
+  feil = ''; panel = false; intro = h; tegn();
 });
 document.querySelectorAll('[data-spill]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); kortKlikk(a.dataset.spill); }));
 
