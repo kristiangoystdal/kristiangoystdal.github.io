@@ -947,6 +947,12 @@ registrer(createApp({
         if (Object.keys(tabell).length && sendtPoeng[code.value + g] !== k) { sendtPoeng[code.value + g] = k; S.writePoints(code.value, g, tabell).catch(() => {}); }
       });
     }, { immediate: true });
+    // Enighet og likhet per spill, til poengoversikten på forsiden (nøkkelen «stat»; tall som [id, prosent, runder]).
+    let sendtStat = '';
+    watch(() => (screen.value === 'host' && code.value ? JSON.stringify([...perGame.value.map((g) => [g.id, g.pct, g.n]), ...likeness.value.map((g) => [g.id, g.pct, st.value.stats[g.id].n])].slice(0, 30)) : ''), (v) => {
+      if (!v || v === '[]' || v === sendtStat) return;
+      sendtStat = v; S.writePoints(code.value, 'stat', JSON.parse(v)).catch(() => {});
+    }, { immediate: true });
     more(() => players.value.length, 'join');
     more(() => readyCount.value, 'ready');
     more(() => voteCount.value, 'vote');
