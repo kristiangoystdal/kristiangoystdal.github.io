@@ -30,6 +30,8 @@ let sistOverlay = '';
 let sistStrip = '';
 let panel = false;
 const knapp = document.getElementById('romKnapp');
+const pKnapp = document.getElementById('poengKnapp');
+const pVindu = document.getElementById('poengVindu');
 let navn = localStorage.getItem('arena-navn') || '';
 
 const lagreNavn = (n) => { navn = (n || '').trim().slice(0, 20); try { localStorage.setItem('arena-navn', navn); } catch (e) {} };
@@ -248,19 +250,31 @@ function giPoeng(r) {
 // Poengtavlen for hele rommet. Hvert spill har sin egen oversikt, og øverst står summen.
 let poeng = {}, poengStopp = null;
 const SPILLNAVN = Object.assign(Object.fromEntries(GAMES.map((g) => [g.id, g.navn])), Object.fromEntries(Object.entries(SPILL).map(([id, sp]) => [id, sp.info.navn])), { rangeringshatten: 'Rangeringshatten', sponsor: 'Sponsorpoeng', mentor: 'Mentor og deltaker', overlevelsen: 'Overlevelsen', forsyning: 'Forsyningsdrop', alliansen: 'Alliansen' });
+let poengApen = false;
 function poengHtml() {
-  const sum = {};
-  Object.values(poeng).forEach((tab) => Object.entries(tab || {}).forEach(([n, p]) => { sum[n] = (sum[n] || 0) + p; }));
-  const rader = Object.entries(sum).sort((x, y) => y[1] - x[1]);
-  if (!rader.length) return '';
   const spill = Object.entries(poeng).filter(([, tab]) => tab && Object.keys(tab).length);
-  return `<h3>Poengtavle</h3><ol>${rader.map(([n, p]) => `<li><b>${p}</b> <span>${esc(n)}</span></li>`).join('')}</ol>
-    <div class="pt-spill">${spill.map(([sp, tab]) => `<section><h4>${esc(SPILLNAVN[sp] || sp)}</h4><ul>${Object.entries(tab).sort((x, y) => y[1] - x[1]).map(([n, p]) => `<li><b>${p}</b> ${esc(n)}</li>`).join('')}</ul></section>`).join('')}</div>`;
+  const sum = {};
+  spill.forEach(([, tab]) => Object.entries(tab).forEach(([n, p]) => { sum[n] = (sum[n] || 0) + p; }));
+  // Spillere i rommet som ikke har fått poeng ennå, står med 0.
+  tatte().forEach((x) => { const n = S.sete[x].navn; if (!(n in sum)) sum[n] = 0; });
+  const rader = Object.entries(sum).sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0], 'nb'));
+  const navnene = rader.map(([n]) => n);
+  const topp = rader.length ? rader[0][1] : 0;
+  const medalje = ['🥇', '🥈', '🥉'];
+  // Delt plassering gir samme plass: 1, 1, 3 …
+  const plass = rader.map(([, p], i) => (rader.findIndex(([, q]) => q === p) + 1));
+  const rang = rader.map(([n, p], i) => `<li class="${topp > 0 && p === topp ? 'forst' : ''}"><span class="pl">${topp > 0 && plass[i] <= 3 ? medalje[plass[i] - 1] : plass[i]}</span><span class="nv">${esc(n)}</span><span class="sm">${p}</span></li>`).join('');
+  const tab = spill.length ? `<h4>Per spill</h4><table class="pt-tab"><thead><tr><th>Spill</th>${navnene.map((n) => `<th>${esc(n)}</th>`).join('')}</tr></thead><tbody>${spill.map(([sp, t]) => {
+    const best = Math.max(...navnene.map((n) => t[n] || 0));
+    return `<tr><td>${esc(SPILLNAVN[sp] || sp)}</td>${navnene.map((n) => `<td class="${best > 0 && (t[n] || 0) === best ? 'best' : ''}">${t[n] || 0}</td>`).join('')}</tr>`;
+  }).join('')}</tbody><tfoot><tr><th>Sum</th>${rader.map(([, p]) => `<th class="${topp > 0 && p === topp ? 'best' : ''}">${p}</th>`).join('')}</tr></tfoot></table>` : '<p class="pt-tom">Ingen poeng ennå. De kommer når det første spillet er over.</p>';
+  return `<div class="poeng-boks"><div class="poeng-topp"><h3 id="poengTittel">Poeng i rom ${esc(kode)}</h3><button type="button" data-p="lukk" aria-label="Lukk">×</button></div>
+    <p class="pt-rom">Alle spillene i rommet teller sammen.</p><ol class="pt-rang">${rang}</ol>${tab}</div>`;
 }
 function fulgPoeng() {
   if (poengStopp) { poengStopp(); poengStopp = null; }
   poeng = {};
-  if (kode && sync && sync.watchPoints) poengStopp = sync.watchPoints(kode, (p) => { poeng = p; sistStrip = ''; tegn(); });
+  if (kode && sync && sync.watchPoints) poengStopp = sync.watchPoints(kode, (p) => { poeng = p; tegn(); });
 }
 function startSpill(id) {
   if (!kanStarte()) return;
@@ -373,8 +387,13 @@ function kortKlikk(id) {
 function tegn() {
   const sh = strip ? stripHtml() : '';
   if (strip && sh !== sistStrip) { sistStrip = sh; strip.innerHTML = sh; }
-  const tavle = document.getElementById('poengtavle');
-  if (tavle) { const ph = S ? poengHtml() : ''; tavle.hidden = !ph; if (tavle.dataset.h !== ph) { tavle.dataset.h = ph; tavle.innerHTML = ph; } }
+  if (!S) poengApen = false;
+  if (pKnapp) pKnapp.hidden = !S;
+  if (pVindu) {
+    pVindu.hidden = !(S && poengApen);
+    const ph = S && poengApen ? poengHtml() : '';
+    if (pVindu.dataset.h !== ph) { pVindu.dataset.h = ph; pVindu.innerHTML = ph; }
+  }
   document.querySelectorAll('.arena .cards').forEach((c) => c.classList.toggle('arena-av', !S));
   if (strip) strip.hidden = !panel;
   if (knapp) { knapp.classList.toggle('tilkoblet', !!S); knapp.setAttribute('aria-expanded', String(panel)); document.getElementById('romTekst').textContent = S ? (frakoblet ? `Rom ${kode} · frakoblet` : `Rom ${kode}`) : 'Koble til'; knapp.classList.toggle('frakoblet', !!S && frakoblet); }
@@ -409,6 +428,9 @@ R.addEventListener('submit', (e) => {
   if (m !== null && m !== undefined) sendTrekk(m);
 });
 if (knapp) knapp.addEventListener('click', () => { panel = !panel; tegn(); });
+if (pKnapp) pKnapp.addEventListener('click', () => { poengApen = true; tegn(); const x = pVindu && pVindu.querySelector('[data-p=lukk]'); if (x) x.focus(); });
+if (pVindu) pVindu.addEventListener('click', (e) => { if (e.target === pVindu || e.target.closest('[data-p=lukk]')) { poengApen = false; tegn(); if (pKnapp) pKnapp.focus(); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && poengApen) { poengApen = false; tegn(); if (pKnapp) pKnapp.focus(); } });
 if (strip) {
   strip.addEventListener('click', (e) => {
     const k = e.target.closest('[data-a]');
