@@ -1,18 +1,18 @@
 // Arena på forsiden. Én enhet (TV eller PC) lager rommet og viser det felles brettet. Mobilene kobler til med koden,
 // styrer og ser sine egne ting. Hovedmenyen er spillkortene i Hunger Games-blokken på forsiden, så det finnes ingen egen side.
-import { SPILL, SETER } from './spill/index.js?v=28';
+import { SPILL, SETER } from './spill/index.js?v=30';
 import { GAMES } from '../spill/felles/packs.js';
 import { esc } from './kjerne.js';
 import { askOvertake } from '../spill/felles/overta.js';
 
 const params = new URLSearchParams(location.search);
 let sync = null;
-try { sync = await import(params.has('mem') ? './sync-mem.js?v=28' : './sync.js?v=28'); } catch (e) { sync = null; }
+try { sync = await import(params.has('mem') ? './sync-mem.js?v=30' : './sync.js?v=30'); } catch (e) { sync = null; }
 
 const vert = document.getElementById('arenaApp');
 const strip = document.getElementById('arenaStrip');
 const R = vert.attachShadow({ mode: 'open' });
-R.innerHTML = `<link rel="stylesheet" href="${new URL('style.css?v=13', import.meta.url).href}"><div class="rot" hidden></div>`;
+R.innerHTML = `<link rel="stylesheet" href="${new URL('style.css?v=14', import.meta.url).href}"><div class="rot" hidden></div>`;
 const rot = R.querySelector('.rot');
 
 let S = null;          // rommet: { fase: 'hub' | 'spill' | 'slutt', sete: {a, b}, tick, spill, g, logg, klar, slutt }
@@ -257,29 +257,33 @@ function poengHtml() {
   const stat = Array.isArray(poeng.stat) ? poeng.stat : [];
   const spill = Object.entries(poeng).filter(([k, tab]) => k !== 'stat' && tab && !Array.isArray(tab) && Object.keys(tab).length);
   const sum = {}, seiere = {};
-  spill.forEach(([, tab]) => {
+  const vinnere = spill.map(([id, tab]) => {
     const best = Math.max(...Object.values(tab));
-    Object.entries(tab).forEach(([n, p]) => { sum[n] = (sum[n] || 0) + p; if (best > 0 && p === best) seiere[n] = (seiere[n] || 0) + 1; });
+    const navn = Object.entries(tab).filter(([, p]) => p === best && best > 0).map(([n]) => n);
+    navn.forEach((n) => { seiere[n] = (seiere[n] || 0) + 1; });
+    Object.entries(tab).forEach(([n, p]) => { sum[n] = (sum[n] || 0) + p; });
+    return { id, navn, poeng: best, alle: tab };
   });
   // Spillere i rommet som ikke har fått poeng ennå, står med 0.
   tatte().forEach((x) => { const n = S.sete[x].navn; if (!(n in sum)) sum[n] = 0; });
   const rader = Object.entries(sum).sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0], 'nb'));
-  const navnene = rader.map(([n]) => n);
   const topp = rader.length ? rader[0][1] : 0;
   const maks = Math.max(topp, 1);
   const medalje = ['🥇', '🥈', '🥉'];
   // Delt plassering gir samme plass: 1, 1, 3 …
   const plass = rader.map(([, p]) => (rader.findIndex(([, q]) => q === p) + 1));
   const rang = rader.map(([n, p], i) => `<li class="${topp > 0 && p === topp ? 'forst' : ''}"><span class="pl">${topp > 0 && plass[i] <= 3 ? medalje[plass[i] - 1] : plass[i]}</span><span class="nv">${esc(n)}<small>${seiere[n] ? `${seiere[n]} ${seiere[n] === 1 ? 'seier' : 'seiere'}` : 'ingen seiere ennå'}</small><i style="--w:${Math.round(100 * p / maks)}%"></i></span><span class="sm">${p}</span></li>`).join('');
-  const tab = spill.length ? `<h4>Per spill</h4><div class="pt-skroll"><table class="pt-tab"><thead><tr><th>Spill</th>${navnene.map((n) => `<th>${esc(n)}</th>`).join('')}</tr></thead><tbody>${spill.map(([sp, t]) => {
-    const best = Math.max(...navnene.map((n) => t[n] || 0));
-    return `<tr><td>${esc(SPILLNAVN[sp] || sp)}</td>${navnene.map((n) => `<td class="${best > 0 && (t[n] || 0) === best ? 'best' : ''}">${t[n] || 0}</td>`).join('')}</tr>`;
-  }).join('')}</tbody><tfoot><tr><th>Sum</th>${rader.map(([, p]) => `<th class="${topp > 0 && p === topp ? 'best' : ''}">${p}</th>`).join('')}</tr></tfoot></table></div>` : '<p class="pt-tom">Ingen poeng ennå. De kommer når det første spillet er over.</p>';
+  // Spillkveld-spill uten poeng (enighet, likhet) har ingen vinner, de vises med prosent.
   const navnPa = Object.fromEntries(GAMES.map((g) => [g.id, g.navn]));
-  const likhet = stat.filter((x) => Array.isArray(x) && navnPa[x[0]]).map(([id, pct, n]) => `<li><span>${esc(navnPa[id])}<small>${n} ${n === 1 ? 'runde' : 'runder'}</small></span><i style="--w:${Math.max(0, Math.min(100, pct))}%"></i><b>${pct} %</b></li>`).join('');
-  const lik = likhet ? `<h4>Enighet og likhet</h4><p class="pt-rom">Fra Spillkveld: hvor mye dere svarer likt, uten poeng.</p><ul class="pt-lik">${likhet}</ul>` : '';
+  const samarbeid = stat.filter((x) => Array.isArray(x) && navnPa[x[0]] && !poeng[x[0]]).map(([id, pct, n]) => ({ id, pct, n }));
+  const kort = vinnere.map((v) => {
+    const rest = Object.entries(v.alle).filter(([n]) => !v.navn.includes(n)).sort((x, y) => y[1] - x[1]).map(([n, p]) => `${esc(n)} ${p}`).join(' · ');
+    return `<li class="pk-v"><b>${esc(SPILLNAVN[v.id] || v.id)}</b><span class="pk-vinner">🏆 ${v.navn.length ? v.navn.map(esc).join(' og ') : 'ingen vinner'}<em>${v.poeng}</em></span>${rest ? `<small>${rest}</small>` : ''}</li>`;
+  }).concat(samarbeid.map((g) => `<li class="pk-v pk-s"><b>${esc(navnPa[g.id])}</b><span class="pk-vinner">🤝 ${g.pct} % enige<em>${g.n} ${g.n === 1 ? 'runde' : 'runder'}</em></span><small>Spilles sammen, ingen vinner</small></li>`));
+  const tett = kort.length > 12 ? 'tett' : kort.length > 6 ? 'middels' : 'rom';
+  const hoyre = kort.length ? `<ul class="pk-kort ${tett}">${kort.join('')}</ul>` : '<p class="pt-tom">Ingen spill er ferdige ennå. Vinnerne dukker opp her etter hvert spill.</p>';
   return `<div class="poeng-boks"><div class="poeng-topp"><h3 id="poengTittel">Poeng i rom ${esc(kode)}</h3><button type="button" data-p="lukk" aria-label="Lukk">×</button></div>
-    <p class="pt-rom">Alle spillene i rommet teller sammen.</p><ol class="pt-rang">${rang}</ol>${tab}${lik}</div>`;
+    <div class="pt-rutenett"><section><h4>Stilling</h4><ol class="pt-rang">${rang}</ol></section><section><h4>Vinner per spill</h4>${hoyre}</section></div></div>`;
 }
 function fulgPoeng() {
   if (poengStopp) { poengStopp(); poengStopp = null; }

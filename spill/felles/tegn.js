@@ -1,7 +1,7 @@
 // Halv tegning: hver tegner sin del av samme figur. Ren logikk, uten Vue og Firebase.
 // En tegning er en liste med streker: [farge, x, y, x, y, ...] i et felt på B × H.
 export const B = 300, H = 220;
-export const FARGER = ['#1c1b4b', '#d8315b', '#17a673', '#3d6bff', '#f08a24'];
+export const FARGER = ['#0f2a2e', '#d8315b', '#17a673', '#1f8a8f', '#f08a24'];
 export const MAKS = 7600; // tegn i databasen
 export const MERKER = [120, 180]; // der delene møtes
 const int = (x, max) => Number.isInteger(x) && x >= 0 && x <= max;
