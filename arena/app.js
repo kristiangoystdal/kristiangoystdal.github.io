@@ -1,18 +1,18 @@
 // Arena på forsiden. Én enhet (TV eller PC) lager rommet og viser det felles brettet. Mobilene kobler til med koden,
 // styrer og ser sine egne ting. Hovedmenyen er spillkortene i Hunger Games-blokken på forsiden, så det finnes ingen egen side.
-import { SPILL, SETER } from './spill/index.js?v=27';
+import { SPILL, SETER } from './spill/index.js?v=28';
 import { GAMES } from '../spill/felles/packs.js';
 import { esc } from './kjerne.js';
 import { askOvertake } from '../spill/felles/overta.js';
 
 const params = new URLSearchParams(location.search);
 let sync = null;
-try { sync = await import(params.has('mem') ? './sync-mem.js?v=27' : './sync.js?v=27'); } catch (e) { sync = null; }
+try { sync = await import(params.has('mem') ? './sync-mem.js?v=28' : './sync.js?v=28'); } catch (e) { sync = null; }
 
 const vert = document.getElementById('arenaApp');
 const strip = document.getElementById('arenaStrip');
 const R = vert.attachShadow({ mode: 'open' });
-R.innerHTML = `<link rel="stylesheet" href="${new URL('style.css?v=11', import.meta.url).href}"><div class="rot" hidden></div>`;
+R.innerHTML = `<link rel="stylesheet" href="${new URL('style.css?v=12', import.meta.url).href}"><div class="rot" hidden></div>`;
 const rot = R.querySelector('.rot');
 
 let S = null;          // rommet: { fase: 'hub' | 'spill' | 'slutt', sete: {a, b}, tick, spill, g, logg, klar, slutt }
@@ -386,18 +386,18 @@ function stripHtml() {
 }
 let intro = null; // spillet introsiden gjelder på denne enheten: en arena-id, eller en adresse (spill/ …)
 const INTRO = {
-  'spill/': { navn: 'Spillkveld', tekst: '23 spill og egen modus. Alle svarer i hemmelighet på sin egen mobil, svarene vises på TV-en, og dere diskuterer. Poengene og enigheten dere får, samles i poengoversikten.', knapp: 'Åpne Spillkveld', min: 1 },
-  'spill/rangeringshatten/': { navn: 'Rangeringshatten', tekst: 'Alle rangerer i hemmelighet på mobilen, og listene sammenlignes på TV-en. Poeng for å være enige.', knapp: 'Åpne Rangeringshatten', min: 1 },
-  'spill/hollow-bell/': { navn: 'The Hollow Bell', tekst: 'Et interaktivt eventyr i akvarell, på engelsk, med valg, terninger og mange slutter. Mobilen kan være fjernkontroll. Kan bare spilles i det låste rommet 1210.', knapp: 'Åpne The Hollow Bell', min: 0 },
+  'spill/': { tema: 'spill', ikon: '🎲', undertittel: 'Svar i hemmelighet, diskuter høyt', navn: 'Spillkveld', tekst: '23 spill og egen modus. Alle svarer i hemmelighet på sin egen mobil, svarene vises på TV-en, og dere diskuterer. Poengene og enigheten dere får, samles i poengoversikten.', knapp: 'Åpne Spillkveld', min: 1 },
+  'spill/rangeringshatten/': { tema: 'hatt', ikon: '🎩', undertittel: 'Hatten hører alles lister', navn: 'Rangeringshatten', tekst: 'Alle rangerer i hemmelighet på mobilen, og listene sammenlignes på TV-en. Poeng for å være enige.', knapp: 'Åpne Rangeringshatten', min: 1 },
+  'spill/hollow-bell/': { tema: 'bjelle', ikon: '🔔', undertittel: 'An interactive tale in watercolour', navn: 'The Hollow Bell', tekst: 'Et interaktivt eventyr i akvarell, på engelsk, med valg, terninger og mange slutter. Mobilen kan være fjernkontroll. Kan bare spilles i det låste rommet 1210.', knapp: 'Åpne The Hollow Bell', min: 0 },
 };
 function introHtml() {
   const arena = !!SPILL[intro];
-  const info = arena ? { navn: SPILL[intro].info.navn, tekst: '24 deltakere i arenaen, og bare én kan vinne. Hver runde velger alle hva de gjør, på mobilen. Du ser bare det som er nær deg, og arenaen krymper helt til én står igjen.', knapp: 'Start spillet', min: 2 } : INTRO[intro];
+  const info = arena ? { ikon: '🔥', undertittel: 'Én står igjen',  navn: SPILL[intro].info.navn, tekst: '24 deltakere i arenaen, og bare én kan vinne. Hver runde velger alle hva de gjør, på mobilen. Du ser bare det som er nær deg, og arenaen krymper helt til én står igjen.', knapp: 'Start spillet', min: 2 } : INTRO[intro];
   const klar = tatte().length >= info.min;
   const folk = tatte().map((x) => `<li>${esc(S.sete[x].navn)}</li>`).join('');
   const valg = [[false, 'Hvert sitt distrikt', 'Alle starter alliert med en datter eller sønn fra sitt eget distrikt.'], [true, 'To og to sammen', 'Spillerne parres, og hvert par deler distrikt og allianse.']];
   const oppsett = arena ? `<section class="panel midt"><h2>Oppsett</h2><div class="introvalg" role="group" aria-label="Distrikter">${valg.map(([v, t, h]) => `<button type="button" class="introknapp${!!S.par === v ? ' på' : ''}" aria-pressed="${!!S.par === v}" data-h="par" data-v="${v ? 1 : 0}"><b>${t}</b><span>${h}</span></button>`).join('')}</div><p class="liten">Distriktene trekkes tilfeldig.</p></section>` : '';
-  return `<div class="inn intro${rolle === 'tv' ? ' tv' : ''}"><header class="topp"><button class="chip" data-h="introtilbake">← Forsiden</button><h1>${esc(info.navn)}</h1><span class="runde">${esc(kode)}</span></header><main class="spillside">
+  return `<div class="inn intro${rolle === 'tv' ? ' tv' : ''}"><header class="topp"><button class="chip" data-h="introtilbake">← Forsiden</button><h1>${esc(info.navn)}</h1><span class="runde">${esc(kode)}</span></header><main class="spillside"><div class="introhode"><span class="introikon" aria-hidden="true">${info.ikon}</span><p>${esc(info.undertittel)}</p></div>
     <section class="panel midt"><h2>Slik spilles det</h2><p>${esc(info.tekst)}</p></section>
     <section class="panel midt"><h2>Spillerne (${tatte().length})</h2><ul class="introfolk">${folk || '<li>Ingen mobiler er med ennå</li>'}</ul>${klar ? '' : `<p class="liten">Minst ${info.min} ${info.min === 1 ? 'mobil' : 'mobiler'} må være med.</p>`}</section>
     ${oppsett}
@@ -427,6 +427,7 @@ function tegn() {
   if (!S || (S.fase !== 'hub' && SPILL[intro])) intro = null;
   const aktiv = !!S && ((vis && S.fase !== 'hub' && !!minSete()) || (!!intro && (!!minSete() || rolle === 'tv')));
   rot.hidden = !aktiv;
+  rot.dataset.tema = intro && aktiv ? (INTRO[intro] ? INTRO[intro].tema : 'arena') : '';
   document.documentElement.style.overflow = aktiv ? 'hidden' : '';
   if (!aktiv) { sistOverlay = ''; return; }
   const html = intro ? introHtml() : (rolle === 'tv' ? tvVisning() : mobilVisning());
