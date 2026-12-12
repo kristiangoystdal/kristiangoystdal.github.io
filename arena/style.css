@@ -152,3 +152,11 @@ input:focus-visible, button:focus-visible, label.valg:focus-within, a:focus-visi
 .tvspill .kart { max-width: min(100%, 52vh); }
 .fortelling.scene { border-color: var(--gull); background: rgba(242, 184, 75, 0.12); font-size: 1.05rem; }
 .mer summary { cursor: pointer; padding: 6px 2px; color: var(--dempet); font-size: 0.9rem; }
+
+.introfolk { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 8px 0; }
+.introfolk li { padding: 6px 12px; border-radius: 999px; background: var(--panel2); font-weight: 700; }
+.introvalg { display: grid; gap: 10px; margin: 8px 0; }
+.introknapp { display: grid; gap: 4px; text-align: left; font: inherit; color: inherit; padding: 14px 16px; border-radius: 14px; background: var(--panel2); border: 2px solid var(--kant); cursor: pointer; }
+.introknapp span { color: var(--dempet); font-size: 0.9rem; }
+.introknapp.på { border-color: var(--ember); box-shadow: 0 0 0 1px var(--ember) inset; }
+.intro .topp h1 { font-size: clamp(1.3rem, 5vw, 2rem); letter-spacing: 0.12em; text-align: center; }
