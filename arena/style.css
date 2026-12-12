@@ -168,11 +168,12 @@ input:focus-visible, button:focus-visible, label.valg:focus-within, a:focus-visi
 .introikon { font-size: 3.2rem; line-height: 1; filter: drop-shadow(0 0 18px var(--ember)); }
 .introhode p { color: var(--dempet); font-style: italic; }
 .rot[data-tema=spill] {
-  --bg: #1c1b4b; --panel: #272666; --panel2: #34338a; --kant: #4b4aa8; --ember: #3d6bff; --gull: #ffc93c; --tekst: #f1f0fb; --dempet: #b6b5e6;
-  background: radial-gradient(90% 55% at 50% -10%, rgba(61, 107, 255, 0.45), transparent 70%), radial-gradient(60% 40% at 0% 100%, rgba(255, 201, 60, 0.18), transparent 70%), var(--bg);
+  --bg: #0f2a2e; --panel: #17383d; --panel2: #1f4a50; --kant: #2f6b72; --ember: #e8765a; --gull: #f3c9a0; --tekst: #eef3ee; --dempet: #9fbfbc;
+  background: radial-gradient(90% 55% at 50% -10%, rgba(232, 118, 90, 0.28), transparent 70%), radial-gradient(60% 40% at 0% 100%, rgba(63, 160, 160, 0.22), transparent 70%), var(--bg);
   font-family: Lexend, Overpass, system-ui, sans-serif;
 }
-.rot[data-tema=spill] .knapp { color: #1c1b4b; background: var(--gull); box-shadow: 0 4px 0 #b88a00; }
+.rot[data-tema=spill] .knapp { color: #0f2a2e; background: linear-gradient(#f3c9a0, #e8765a); box-shadow: 0 4px 0 #8f3a26; }
+.rot[data-tema=spill] .introikon { filter: drop-shadow(0 0 16px rgba(232, 118, 90, 0.7)); }
 .rot[data-tema=hatt] {
   --bg: #14122a; --panel: #1d1a3a; --panel2: #302b55; --kant: #4a4478; --ember: #d9a45a; --gull: #f0cf95; --tekst: #f3ead7; --dempet: #b9aec8;
   background: radial-gradient(80% 50% at 50% -10%, rgba(217, 164, 90, 0.2), transparent 70%), radial-gradient(60% 40% at 50% 110%, rgba(120, 96, 190, 0.22), transparent 70%), var(--bg);

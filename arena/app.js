@@ -12,7 +12,7 @@ try { sync = await import(params.has('mem') ? './sync-mem.js?v=28' : './sync.js?
 const vert = document.getElementById('arenaApp');
 const strip = document.getElementById('arenaStrip');
 const R = vert.attachShadow({ mode: 'open' });
-R.innerHTML = `<link rel="stylesheet" href="${new URL('style.css?v=12', import.meta.url).href}"><div class="rot" hidden></div>`;
+R.innerHTML = `<link rel="stylesheet" href="${new URL('style.css?v=13', import.meta.url).href}"><div class="rot" hidden></div>`;
 const rot = R.querySelector('.rot');
 
 let S = null;          // rommet: { fase: 'hub' | 'spill' | 'slutt', sete: {a, b}, tick, spill, g, logg, klar, slutt }
