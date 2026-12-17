@@ -142,6 +142,10 @@ export async function migrate1210() {
 /** Poengene i rommet: hvert spill skriver sin egen del (navn -> poeng som JSON), og forsiden summerer. */
 const poengRef = (code, ...p) => ref(db, ['rom', code, 'poeng', ...p].join('/'));
 export const writePoints = (code, spill, tabell) => guarded(code, () => withTimeout(set(poengRef(code, spill), JSON.stringify(tabell))));
+/** Hele spillet som tekst (replay): rom/<kode>/replay/<id>, lastes først når noen åpner det. */
+const replayRef = (code, id) => ref(db, `rom/${code}/replay/${id}`);
+export const writeReplay = (code, id, data) => guarded(code, () => withTimeout(set(replayRef(code, id), JSON.stringify(data))));
+export const readReplay = async (code, id) => { const s = await withTimeout(get(replayRef(code, id))); try { return JSON.parse(s.val()); } catch (e) { return null; } };
 export const watchPoints = (code, cb) => onValue(poengRef(code), (snap) => {
   const ut = {};
   Object.entries(snap.val() || {}).forEach(([k, v]) => { try { ut[k] = JSON.parse(v); } catch (e) {} });

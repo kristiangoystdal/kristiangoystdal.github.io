@@ -6,7 +6,7 @@ import { SCENER, FOLGER } from './historier.js?v=20';
 
 export const info = { id: 'arenaen', navn: 'Arenaen', hjelp: '24 deltakere, 2–8 spillere. Hold sammen med distriktet, bygg allianser og bli den siste.', lengde: 'ca. 15 min' };
 
-const HP = 10;
+const HP = 14;
 const TORST = 4; // runder uten vann før det koster liv
 const SIDERUNDE = 19; // etter dette tar arenaen liv overalt
 const GRUPPE = 4; // største allianse
@@ -253,6 +253,7 @@ function enRunde(g, trekk) {
   /** Et slag mot spilleren. En alliert ved siden av med mer liv tar støyten. */
   const mot = (s, v, hva) => {
     if (v <= 0) return;
+    if (v >= 3) v -= 1; // hardere slag svekkes litt: det skal ikke gå fort å dø
     const vakt = folge(n, s).filter((x) => x.st === g.p[s].st && x.hp > n.p[s].hp).sort((a, b) => b.hp - a.hp)[0];
     if (!vakt) return skad(s, v, hva);
     priv[s].push(`${vakt.n} tok imot slaget for deg (−${v}).`);
@@ -406,11 +407,11 @@ function enRunde(g, trekk) {
     if (stengt(n, p.st, runde)) skad(s, 3, `${STEDER[p.st].navn.toLowerCase()} er stengt`);
     if (STEDER[p.st].vann) p.torst = 0; else if (Object.keys(STEDER).some((k) => STEDER[k].vann && !stengt(n, k, runde))) p.torst++;
     if (p.torst > torstGrense(p)) skad(s, 1, 'tørst');
-    if (runde >= SIDERUNDE) skad(s, 3, 'arenaen kollapser');
+    if (runde >= SIDERUNDE) skad(s, 2, 'arenaen kollapser');
   });
   lever(n).forEach((x) => {
     if (stengt(n, x.st, runde)) skadNpc(x, 3, 'utenfor grensen');
-    if (runde >= SIDERUNDE) skadNpc(x, 3, 'da arenaen kollapset');
+    if (runde >= SIDERUNDE) skadNpc(x, 2, 'da arenaen kollapset');
   });
   // det skal alltid stå én igjen: faller alle samtidig, overlever den som hadde mest liv
   if (!igjen(n)) {
@@ -530,8 +531,8 @@ function nyeScener(g) {
   g.scene = {};
   levende(g).forEach((s) => {
     const r = rng(g.seed * 7 + g.runde * 131 + SETER.indexOf(s) * 53 + 11);
-    // aldri to runder på rad, så du får flyttet deg
-    if (forrige[s] || !rolig(g, s) || r() > 0.65) return;
+    // sjelden to runder på rad, så du får flyttet deg
+    if ((forrige[s] && r() > 0.3) || !rolig(g, s) || r() > 0.85) return;
     const c = omgivelser(g, s, r);
     const passer = SCENER.filter((h) => !sett(g, s).includes(h.id) && h.nar(c));
     if (!passer.length) return;
@@ -621,7 +622,7 @@ function historie(g, s, i, verktoy) {
 function kanskjeFolge(g, s, valgt, verktoy) {
   if (g.p[s].hp <= 0) return;
   const r = rng(g.seed * 17 + g.runde * 613 + SETER.indexOf(s) * 97 + 29);
-  if (r() > 0.4) return;
+  if (r() > 0.6) return;
   const c = omgivelser(g, s, r);
   const passer = FOLGER.filter((f) => f.etter === valgt && !sett(g, s).includes(f.id) && f.nar(c));
   if (!passer.length) return;

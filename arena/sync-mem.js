@@ -40,4 +40,6 @@ export const migrate1210 = async () => [];
 const pk = (c) => 'arena-mem-poeng-' + c;
 const les = (c) => { try { return JSON.parse(localStorage.getItem(pk(c))) || {}; } catch (e) { return {}; } };
 export const writePoints = async (c, spill, t) => { const o = les(c); o[spill] = t; localStorage.setItem(pk(c), JSON.stringify(o)); };
+export const writeReplay = async (c, id, d) => { localStorage.setItem('arena-mem-replay-' + c + '-' + id, JSON.stringify(d)); };
+export const readReplay = async (c, id) => { try { return JSON.parse(localStorage.getItem('arena-mem-replay-' + c + '-' + id)); } catch (e) { return null; } };
 export const watchPoints = (c, cb) => { cb(les(c)); const i = setInterval(() => cb(les(c)), 1000); return () => clearInterval(i); };
