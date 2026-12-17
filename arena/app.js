@@ -1,13 +1,13 @@
 // Arena på forsiden. Én enhet (TV eller PC) lager rommet og viser det felles brettet. Mobilene kobler til med koden,
 // styrer og ser sine egne ting. Hovedmenyen er spillkortene i Hunger Games-blokken på forsiden, så det finnes ingen egen side.
-import { SPILL, SETER } from './spill/index.js?v=30';
+import { SPILL, SETER } from './spill/index.js?v=32';
 import { GAMES } from '../spill/felles/packs.js';
 import { esc } from './kjerne.js';
 import { askOvertake } from '../spill/felles/overta.js';
 
 const params = new URLSearchParams(location.search);
 let sync = null;
-try { sync = await import(params.has('mem') ? './sync-mem.js?v=30' : './sync.js?v=30'); } catch (e) { sync = null; }
+try { sync = await import(params.has('mem') ? './sync-mem.js?v=32' : './sync.js?v=32'); } catch (e) { sync = null; }
 
 const vert = document.getElementById('arenaApp');
 const strip = document.getElementById('arenaStrip');
@@ -184,7 +184,8 @@ function behandleSpillere(players) {
     if (ledig) { S.sete[ledig] = { uid: u, navn: n, at: (p && p.at) || Date.now() }; endret = true; }
   });
   // Alle i rommet, også de uten plass i Hunger Games (de blir med når et annet spill åpnes).
-  const folk = Object.values(players).map((raw) => { try { return String(JSON.parse(raw).navn || 'Spiller').slice(0, 20); } catch (e) { return null; } }).filter(Boolean);
+  // Samme navn fra en ny enhet (ny uid etter omlasting) telles bare én gang.
+  const folk = Object.values(players).map((raw) => { try { return String(JSON.parse(raw).navn || 'Spiller').slice(0, 20); } catch (e) { return null; } }).filter(Boolean).filter((n, i, a) => a.findIndex((m) => m.trim().toLowerCase() === n.trim().toLowerCase()) === i);
   if (JSON.stringify(folk) !== JSON.stringify(S.folk || [])) { S.folk = folk; endret = true; }
   if (endret) publiser();
 }
@@ -248,6 +249,12 @@ function giPoeng(r) {
   fikk.forEach((k) => { tab[S.sete[k].navn] = (tab[S.sete[k].navn] || 0) + p[k]; });
   r.poeng = fikk.length ? fikk.map((k) => `${S.sete[k].navn} +${p[k]}`).join(', ') : 'Ingen poeng denne gangen.';
   if (sync.writePoints) sync.writePoints(kode, S.spill, S.poeng[S.spill]).catch(() => {});
+  // Logg over ferdige runder (de siste 10), til «Siste runder» i poengvinduet.
+  const hist = Array.isArray(poeng.historikk) ? poeng.historikk.slice(-9) : [];
+  const alle = Object.values(S.sete).filter(Boolean).map((x) => x.navn);
+  hist.push([S.spill, String(r.tittel || '').slice(0, 40), (r.vinnere || []).filter((k) => S.sete[k]).map((k) => S.sete[k].navn).join(', ').slice(0, 30), alle.join(', ').slice(0, 30), Date.now()]);
+  poeng.historikk = hist;
+  if (sync.writePoints) sync.writePoints(kode, 'historikk', hist).catch(() => {});
 }
 // Poengtavlen for hele rommet. Hvert spill har sin egen oversikt, og øverst står summen.
 let poeng = {}, poengStopp = null;
@@ -255,7 +262,7 @@ const SPILLNAVN = Object.assign(Object.fromEntries(GAMES.map((g) => [g.id, g.nav
 let poengApen = false;
 function poengHtml() {
   const stat = Array.isArray(poeng.stat) ? poeng.stat : [];
-  const spill = Object.entries(poeng).filter(([k, tab]) => k !== 'stat' && tab && !Array.isArray(tab) && Object.keys(tab).length);
+  const spill = Object.entries(poeng).filter(([k, tab]) => k !== 'stat' && k !== 'historikk' && tab && !Array.isArray(tab) && Object.keys(tab).length);
   const sum = {}, seiere = {};
   const vinnere = spill.map(([id, tab]) => {
     const best = Math.max(...Object.values(tab));
@@ -281,9 +288,13 @@ function poengHtml() {
     return `<li class="pk-v"><b>${esc(SPILLNAVN[v.id] || v.id)}</b><span class="pk-vinner">🏆 ${v.navn.length ? v.navn.map(esc).join(' og ') : 'ingen vinner'}<em>${v.poeng}</em></span>${rest ? `<small>${rest}</small>` : ''}</li>`;
   }).concat(samarbeid.map((g) => `<li class="pk-v pk-s"><b>${esc(navnPa[g.id])}</b><span class="pk-vinner">🤝 ${g.pct} % enige<em>${g.n} ${g.n === 1 ? 'runde' : 'runder'}</em></span><small>Spilles sammen, ingen vinner</small></li>`));
   const tett = kort.length > 12 ? 'tett' : kort.length > 6 ? 'middels' : 'rom';
+  const hist = (Array.isArray(poeng.historikk) ? poeng.historikk : []).slice(-6).reverse().map((h) => {
+    const d = new Date(h[4]); const nar = `${d.getDate()}.${d.getMonth() + 1}. ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    return `<li><span>${esc(nar)}</span><b>${esc(SPILLNAVN[h[0]] || navnPa[h[0]] || h[0])}</b><span>${esc(h[1])}${h[2] ? ` · 🏆 ${esc(h[2])}` : ' · ingen vinner'}</span></li>`;
+  }).join('');
   const hoyre = kort.length ? `<ul class="pk-kort ${tett}">${kort.join('')}</ul>` : '<p class="pt-tom">Ingen spill er ferdige ennå. Vinnerne dukker opp her etter hvert spill.</p>';
   return `<div class="poeng-boks"><div class="poeng-topp"><h3 id="poengTittel">Poeng i rom ${esc(kode)}</h3><button type="button" data-p="lukk" aria-label="Lukk">×</button></div>
-    <div class="pt-rutenett"><section><h4>Stilling</h4><ol class="pt-rang">${rang}</ol></section><section><h4>Vinner per spill</h4>${hoyre}</section></div></div>`;
+    <div class="pt-rutenett"><section><h4>Stilling</h4><ol class="pt-rang">${rang}</ol></section><section><h4>Vinner per spill</h4>${hoyre}</section></div>${hist ? `<div class="pk-hist"><h4>Siste runder</h4><ul>${hist}</ul></div>` : ''}</div>`;
 }
 function fulgPoeng() {
   if (poengStopp) { poengStopp(); poengStopp = null; }
