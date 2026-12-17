@@ -640,7 +640,10 @@ export function ferdig(g) {
   const v = levende(g)[0];
   if (v) return { vinner: v, vinnere: [v], tittel: `${g.navn[v]} vant arenaen`, tekst: `Den siste i live. ${falne}`.trim() };
   const x = lever(g)[0];
-  return { vinner: 'ingen', vinnere: [], tittel: `${x.n} vant arenaen`, tekst: `Distrikt ${x.d} tok seieren. ${falne}` };
+  // En NPC står igjen: spillere i samme allianse (distrikt) deler seieren, også om de selv er falt.
+  const medvinnere = alle.filter((s) => g.p[s].al === x.al);
+  const vinner = medvinnere[0] || 'ingen';
+  return { vinner, vinnere: medvinnere, tittel: `${x.n} vant arenaen`, tekst: `Distrikt ${x.d} tok seieren${medvinnere.length ? `, og ${medvinnere.map((s) => g.navn[s]).join(' og ')} ${medvinnere.length > 1 ? 'delte' : 'delte'} den` : ''}. ${falne}` };
 }
 
 // ---------- visning ----------

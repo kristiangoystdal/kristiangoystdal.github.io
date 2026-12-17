@@ -1,4 +1,4 @@
-import * as arenaen from './arenaen.js?v=30';
+import * as arenaen from './arenaen.js?v=32';
 export const SETER = arenaen.SETER;
 export const SPILL = { arenaen };
 export const LISTE = [arenaen];
