@@ -1,13 +1,13 @@
 // Arena på forsiden. Én enhet (TV eller PC) lager rommet og viser det felles brettet. Mobilene kobler til med koden,
 // styrer og ser sine egne ting. Hovedmenyen er spillkortene i Hunger Games-blokken på forsiden, så det finnes ingen egen side.
-import { SPILL, SETER } from './spill/index.js?v=32';
+import { SPILL, SETER } from './spill/index.js?v=33';
 import { GAMES } from '../spill/felles/packs.js';
 import { esc } from './kjerne.js';
 import { askOvertake } from '../spill/felles/overta.js';
 
 const params = new URLSearchParams(location.search);
 let sync = null;
-try { sync = await import(params.has('mem') ? './sync-mem.js?v=32' : './sync.js?v=32'); } catch (e) { sync = null; }
+try { sync = await import(params.has('mem') ? './sync-mem.js?v=33' : './sync.js?v=33'); } catch (e) { sync = null; }
 
 const vert = document.getElementById('arenaApp');
 const strip = document.getElementById('arenaStrip');
@@ -225,9 +225,10 @@ function avgjør(got) {
   const r = sp.avgjor(S.g, got);
   S.g = r.g;
   S.logg = [{ t: S.tick, l: r.hendelser }].concat(S.logg || []).filter((x) => x.l.length).slice(0, 2);
+  if (r.hendelser.length) spillLogg.push({ t: S.tick, l: r.hendelser });
   S.tick++; S.klar = [];
   const slutt = sp.ferdig(S.g);
-  if (slutt) { S.fase = 'slutt'; S.slutt = slutt; giPoeng(slutt); }
+  if (slutt) { S.fase = 'slutt'; S.slutt = slutt; giPoeng(slutt, lagreReplay(slutt)); }
   publiser();
   sync.clearMoves(kode).catch(() => {});
 }
@@ -238,7 +239,15 @@ function hoppOver() {
   avgjør(mottatt.tick === S.tick ? { ...mottatt.alle } : {});
 }
 /** Poeng når et spill er over: seier alene 3, felles seier 2 hver. */
-function giPoeng(r) {
+/** Hele spillet som tekst, lagret i rommet så det kan sees igjen etterpå. Returnerer id-en. */
+function lagreReplay(slutt) {
+  const id = 'r' + Date.now().toString(36);
+  const data = { spill: S.spill, navn: Object.values(S.sete).filter(Boolean).map((x) => x.navn), t: Date.now(), tittel: slutt.tittel || '', tekst: slutt.tekst || '', logg: spillLogg.slice() };
+  while (JSON.stringify(data).length > 45000 && data.logg.length > 1) data.logg.shift();
+  if (sync.writeReplay) sync.writeReplay(kode, id, data).catch(() => {});
+  return id;
+}
+function giPoeng(r, replayId) {
   const p = {};
   const v = r.vinnere || [];
   v.forEach((s) => { p[s] = v.length > 1 ? 2 : 3; });
@@ -252,7 +261,7 @@ function giPoeng(r) {
   // Logg over ferdige runder (de siste 10), til «Siste runder» i poengvinduet.
   const hist = Array.isArray(poeng.historikk) ? poeng.historikk.slice(-9) : [];
   const alle = Object.values(S.sete).filter(Boolean).map((x) => x.navn);
-  hist.push([S.spill, String(r.tittel || '').slice(0, 40), (r.vinnere || []).filter((k) => S.sete[k]).map((k) => S.sete[k].navn).join(', ').slice(0, 30), alle.join(', ').slice(0, 30), Date.now()]);
+  hist.push([S.spill, String(r.tittel || '').slice(0, 40), (r.vinnere || []).filter((k) => S.sete[k]).map((k) => S.sete[k].navn).join(', ').slice(0, 30), alle.join(', ').slice(0, 30), Date.now(), replayId || '']);
   poeng.historikk = hist;
   if (sync.writePoints) sync.writePoints(kode, 'historikk', hist).catch(() => {});
 }
@@ -260,7 +269,19 @@ function giPoeng(r) {
 let poeng = {}, poengStopp = null;
 const SPILLNAVN = Object.assign(Object.fromEntries(GAMES.map((g) => [g.id, g.navn])), Object.fromEntries(Object.entries(SPILL).map(([id, sp]) => [id, sp.info.navn])), { rangeringshatten: 'Rangeringshatten', sponsor: 'Sponsorpoeng', mentor: 'Mentor og deltaker', overlevelsen: 'Overlevelsen', forsyning: 'Forsyningsdrop', alliansen: 'Alliansen' });
 let poengApen = false;
+let replayVis = null; // { id } eller et lastet replay-objekt i poengvinduet
+let spillLogg = [];   // alle hendelser i spillet som pågår (hos TV-en), skrives som replay når det er slutt
+function replayHtml() {
+  const d = replayVis;
+  const topp = (t) => `<div class="poeng-boks rep"><div class="poeng-topp"><h3 id="poengTittel">${t}</h3><button type="button" data-p="lukk" aria-label="Lukk">×</button></div>`;
+  if (!d || d.laster) return `${topp('Replay')}<p class="pt-tom">Henter spillet …</p></div>`;
+  if (d.feil) return `${topp('Replay')}<p class="pt-tom">Fant ikke dette spillet.</p><button type="button" class="chip" data-p="tilbake">← Tilbake</button></div>`;
+  const navnPa = Object.fromEntries(GAMES.map((g) => [g.id, g.navn]));
+  const rader = (d.logg || []).map((x) => `<li><b>Runde ${x.t}</b><ul>${x.l.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></li>`).join('');
+  return `${topp(esc(SPILLNAVN[d.spill] || navnPa[d.spill] || 'Replay'))}<p class="pt-rom">${esc(d.tittel)}. ${esc(d.tekst)}</p><ol class="rep-logg">${rader}</ol><button type="button" class="chip" data-p="tilbake">← Tilbake til poeng</button></div>`;
+}
 function poengHtml() {
+  if (replayVis) return replayHtml();
   const stat = Array.isArray(poeng.stat) ? poeng.stat : [];
   const spill = Object.entries(poeng).filter(([k, tab]) => k !== 'stat' && k !== 'historikk' && tab && !Array.isArray(tab) && Object.keys(tab).length);
   const sum = {}, seiere = {};
@@ -290,7 +311,8 @@ function poengHtml() {
   const tett = kort.length > 12 ? 'tett' : kort.length > 6 ? 'middels' : 'rom';
   const hist = (Array.isArray(poeng.historikk) ? poeng.historikk : []).slice(-6).reverse().map((h) => {
     const d = new Date(h[4]); const nar = `${d.getDate()}.${d.getMonth() + 1}. ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-    return `<li><span>${esc(nar)}</span><b>${esc(SPILLNAVN[h[0]] || navnPa[h[0]] || h[0])}</b><span>${esc(h[1])}${h[2] ? ` · 🏆 ${esc(h[2])}` : ' · ingen vinner'}</span></li>`;
+    const tekst = `<span>${esc(nar)}</span><b>${esc(SPILLNAVN[h[0]] || navnPa[h[0]] || h[0])}</b><span>${esc(h[1])}${h[2] ? ` · 🏆 ${esc(h[2])}` : ' · ingen vinner'}</span>`;
+    return h[5] ? `<li><button type="button" class="pk-rep" data-p="replay" data-id="${esc(h[5])}">${tekst}<em>▶ Se</em></button></li>` : `<li>${tekst}</li>`;
   }).join('');
   const hoyre = kort.length ? `<ul class="pk-kort ${tett}">${kort.join('')}</ul>` : '<p class="pt-tom">Ingen spill er ferdige ennå. Vinnerne dukker opp her etter hvert spill.</p>';
   return `<div class="poeng-boks"><div class="poeng-topp"><h3 id="poengTittel">Poeng i rom ${esc(kode)}</h3><button type="button" data-p="lukk" aria-label="Lukk">×</button></div>
@@ -304,7 +326,7 @@ function fulgPoeng() {
 function startSpill(id) {
   if (!kanStarte()) return;
   const sp = SPILL[id];
-  S.fase = 'spill'; S.spill = id; S.slutt = null; S.logg = []; S.klar = [];
+  S.fase = 'spill'; S.spill = id; S.slutt = null; S.logg = []; S.klar = []; spillLogg = [];
   S.g = sp.ny(1 + Math.floor(Math.random() * 1e9), Object.fromEntries(tatte().map((s) => [s, S.sete[s].navn])), { par: !!S.par });
   S.tick++;
   publiser();
@@ -434,6 +456,7 @@ function tegn() {
   if (pVindu) {
     pVindu.hidden = !(S && poengApen);
     const ph = S && poengApen ? poengHtml() : '';
+    if (!poengApen) replayVis = null;
     if (pVindu.dataset.h !== ph) { pVindu.dataset.h = ph; pVindu.innerHTML = ph; }
   }
   document.querySelectorAll('.arena .cards').forEach((c) => c.classList.toggle('arena-av', !S));
@@ -480,7 +503,11 @@ R.addEventListener('submit', (e) => {
 });
 if (knapp) knapp.addEventListener('click', () => { panel = !panel; tegn(); });
 if (pKnapp) pKnapp.addEventListener('click', () => { poengApen = true; tegn(); const x = pVindu && pVindu.querySelector('[data-p=lukk]'); if (x) x.focus(); });
-if (pVindu) pVindu.addEventListener('click', (e) => { if (e.target === pVindu || e.target.closest('[data-p=lukk]')) { poengApen = false; tegn(); if (pKnapp) pKnapp.focus(); } });
+if (pVindu) pVindu.addEventListener('click', async (e) => {
+  const rep = e.target.closest('[data-p=replay]');
+  if (rep) { const id = rep.dataset.id; replayVis = { laster: true }; tegn(); try { replayVis = (await sync.readReplay(kode, id)) || { feil: true }; } catch (er) { replayVis = { feil: true }; } tegn(); return; }
+  if (e.target.closest('[data-p=tilbake]')) { replayVis = null; tegn(); return; }
+  if (e.target === pVindu || e.target.closest('[data-p=lukk]')) { poengApen = false; tegn(); if (pKnapp) pKnapp.focus(); } });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && poengApen) { poengApen = false; tegn(); if (pKnapp) pKnapp.focus(); } });
 if (strip) {
   strip.addEventListener('click', (e) => {
