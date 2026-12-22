@@ -4,7 +4,7 @@
 //   innhold  det spillet viser: { tekst, items, top, bottom, left, right }
 //   kilde    innebygd eller egen
 // Id-ene er stabile og kan brukes som nøkler i databasen.
-import { TASKS } from './packs.js';
+import { TASKS, JULTASKS } from './packs.js';
 import { MALER } from './maler.js';
 
 /** Spillene som har en pakkefil i pakker/<spill>.json. */
@@ -57,6 +57,9 @@ export function utvalg(spill, pakke = [], par = true) {
     return seen.has(k) ? false : seen.add(k);
   });
 }
+/** Juleutgaven: bare juleoppgavene til spillet. */
+export const juleutvalg = (spill) => JULTASKS.filter((t) => t.spill === spill).map(fraTask);
+export const erJul = (id) => id.includes('~jul');
 const pick = (list, rand) => list[Math.floor(rand() * list.length)];
 /**
  * Trekker en oppgave som ikke er brukt eller sperret. Er alt brukt, begynner spillet på nytt (nytt: true).

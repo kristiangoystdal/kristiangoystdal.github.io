@@ -59,3 +59,10 @@ export function consensus(lists) {
   const avg = (item) => lists.reduce((t, o) => t + o.indexOf(item), 0) / lists.length;
   return [...Array(SIZE).keys()].sort((x, y) => avg(x) - avg(y) || lists[0].indexOf(x) - lists[0].indexOf(y));
 }
+
+/** Poeng (0–4) etter hvor nær en liste er snittplasseringen til alle. */
+export function nearAverage(list, lists) {
+  let d = 0;
+  for (let i = 0; i < SIZE; i++) d += Math.abs(list.indexOf(i) - lists.reduce((t, l) => t + l.indexOf(i), 0) / lists.length);
+  return Math.max(0, Math.round(4 * (1 - d / (SIZE * SIZE / 2))));
+}

@@ -13,6 +13,12 @@ export function pageFor(game, html) {
     .replace(/<title>[^<]*<\/title>/, `<title>${esc(game.navn)}</title>`)
     .replace(/(<meta name="description" content=")[^"]*/, `$1${esc(game.hjelp)}`);
 }
+export function julPage(html) {
+  return html
+    .replace('<head>', '<head>\n  <base href="../">')
+    .replace('<html lang="no">', '<html lang="no" data-jul class="jul">')
+    .replace(/<title>[^<]*<\/title>/, '<title>Julespillkveld</title>');
+}
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const out = process.argv[2];
   if (!out) throw new Error('Bruk: node spill/felles/sider.mjs <mappe>');
@@ -21,5 +27,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     mkdirSync(join(out, g.mappe), { recursive: true });
     writeFileSync(join(out, g.mappe, 'index.html'), pageFor(g, html));
   }
+  mkdirSync(join(out, 'jul'), { recursive: true });
+  writeFileSync(join(out, 'jul', 'index.html'), julPage(html));
   console.log(`Spillsider: ${GAMES.length}`);
 }

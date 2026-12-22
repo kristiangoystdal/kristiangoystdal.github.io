@@ -35,7 +35,7 @@ const pVindu = document.getElementById('poengVindu');
 let navn = localStorage.getItem('arena-navn') || '';
 
 const lagreNavn = (n) => { navn = (n || '').trim().slice(0, 20); try { localStorage.setItem('arena-navn', navn); } catch (e) {} };
-const MAL = ['spill/', 'spill/rangeringshatten/', 'spill/hollow-bell/'];
+const MAL = ['spill/', 'spill/jul/', 'spill/rangeringshatten/', 'spill/hollow-bell/'];
 const nyttRom = () => ({ apne: null, fase: 'hub', sete: {}, tick: 0, spill: null, g: null, logg: [], klar: [], slutt: null });
 const navnPå = (s) => (S && S.sete[s] ? S.sete[s].navn : 'Spiller');
 const minSete = () => (!S || rolle === 'tv' ? 'tv' : SETER.find((s) => S.sete[s] && S.sete[s].uid === uid) || null);
@@ -424,6 +424,7 @@ function stripHtml() {
 let intro = null; // spillet introsiden gjelder på denne enheten: en arena-id, eller en adresse (spill/ …)
 const INTRO = {
   'spill/': { tema: 'spill', ikon: '🎲', undertittel: 'Svar i hemmelighet, diskuter høyt', navn: 'Spillkveld', tekst: '23 spill og egen modus. Alle svarer i hemmelighet på sin egen mobil, svarene vises på TV-en, og dere diskuterer. Poengene og enigheten dere får, samles i poengoversikten.', knapp: 'Åpne Spillkveld', min: 1 },
+  'spill/jul/': { tema: 'spill', ikon: '🎄', undertittel: 'Ribbe, gaver og uenighet', navn: 'Julespillkveld', tekst: 'Alle 23 spillene med juleoppgaver. Alle svarer i hemmelighet på sin egen mobil, svarene vises på TV-en, og dere diskuterer.', knapp: 'Åpne Julespillkveld', min: 1 },
   'spill/rangeringshatten/': { tema: 'hatt', ikon: '🎩', undertittel: 'Hatten hører alles lister', navn: 'Rangeringshatten', tekst: 'Alle rangerer i hemmelighet på mobilen, og listene sammenlignes på TV-en. Poeng for å være enige.', knapp: 'Åpne Rangeringshatten', min: 1 },
   'spill/hollow-bell/': { tema: 'bjelle', ikon: '🔔', undertittel: 'An interactive tale in watercolour', navn: 'The Hollow Bell', tekst: 'Et interaktivt eventyr i akvarell, på engelsk, med valg, terninger og mange slutter. Mobilen kan være fjernkontroll. Kan bare spilles i det låste rommet 1210.', knapp: 'Åpne The Hollow Bell', min: 0 },
 };

@@ -2,8 +2,8 @@
 // Skriver bare antall og id-er, aldri teksten, så ingen får sett oppgavene på forhånd.
 import { readFileSync } from 'node:fs';
 import { GAMES } from './packs.js';
-import { PAKKER, LISTER, pakkeNavn, utvalg, fraPakke, fraMal, fraTask, fraLister } from './trekk.js';
-import { TASKS } from './packs.js';
+import { PAKKER, LISTER, pakkeNavn, utvalg, juleutvalg, fraPakke, fraMal, fraTask, fraLister } from './trekk.js';
+import { TASKS, FORMAT } from './packs.js';
 import { MALER } from './maler.js';
 
 const START = { kjenner: /\?$/, tegning: /[^.?]$/,  enig: /\.$/, pris: /[^.?]$/, topp: /[^.?]$/, teller: /^Teller .+\?$/, men: /^Du .+, men .+[^.]$/, flagg: /[^.?]$/,  hvem: /^Hvem av oss .+\?$/, dom: /^Å .+[^.]$/, forsvarer: /[^.?]$/, vurdert: /[^.?]$/ };
@@ -73,6 +73,17 @@ export function problemer() {
     });
     antall[g.id] = { ferdige: ferdige.length, maler: fraMal(g.id).length, lister: LISTER[g.id] ? fraLister(g.id, pakke).reduce((m, k) => m + k.runder, 0) : 0 };
     antall[g.id].total = utvalg(g.id, pakke).filter((t) => !t.ting).length + antall[g.id].lister;
+  }
+  for (const g of GAMES.filter((x) => !x.egen)) {
+    const jul = juleutvalg(g.id);
+    if (!jul.length) feil.push(`${g.id}: mangler juleoppgaver`);
+    for (const t of jul) {
+      const { tekst, items } = t.innhold, f = FORMAT[g.id];
+      if (typeof tekst !== 'string' || tekst.length < 2 || tekst.length > 110) feil.push(`${t.id}: format`);
+      if (START[g.id] && !START[g.id].test(tekst)) feil.push(`${t.id}: form`);
+      const n = g.id === 'hjerne' ? 2 : f && f !== 1 ? f.items : 0;
+      if (n && (!items || items.length !== n || new Set(items.map(norm)).size !== n || items.some((x) => !x || x.length > 30))) feil.push(`${t.id}: valg`);
+    }
   }
   listeFeil(JSON.parse(readFileSync(new URL('./pakker/lister.json', import.meta.url), 'utf8')), feil);
   return { feil, advarsler, antall };
