@@ -8,6 +8,7 @@
 //   4. Mobil: <mobil-runde> mens man svarer, og <mobil-dom> etterpå.
 //   5. Resultatet: legg det i dommen (app.js) som { title, text, agree, apart }.
 // Maler i index.html leses av nettleseren, så komponentene må lukkes (<klar-fot></klar-fot>), og props skrives med bindestrek.
+import { GAMES, REGLER } from './packs.js';
 const { inject } = Vue;
 const del = (o) => ({ setup: () => inject('spill'), ...o });
 
@@ -18,6 +19,7 @@ const komponenter = {
     template: `<section :class="rot">
       <div class="question" :key="naar">
         <p class="game-name"><spill-navn></spill-navn></p>
+        <p class="forklaring">{{ game.hjelp }}</p>
         <slot name="tittel"><h1>{{ task.tekst }}</h1></slot>
         <slot name="linje"></slot>
       </div>
@@ -26,6 +28,8 @@ const komponenter = {
       <klar-fot></klar-fot>
     </section>`
   }),
+  /** Mobil: reglene for alle spillene, foldet sammen til man vil lese dem. */
+  RegelListe: { setup: () => ({ GAMES, REGLER }), template: `<details class="regler"><summary>Les reglene for spillene</summary><details v-for="g in GAMES" :key="g.id"><summary>{{ g.navn }}</summary><p v-for="t in REGLER[g.id]" :key="t">{{ t }}</p></details></details>` },
   /** Navnet på spillet, med rundenummer i egen modus. */
   SpillNavn: del({ template: `{{ game.navn }}<template v-if="st.mode === 'egen' && egen">, runde {{ egen.pos }} av {{ egen.rekke.length }}</template>` }),
   /** TV: hvem som er klare for neste. */

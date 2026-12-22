@@ -427,3 +427,17 @@ p.slot { margin: 0; }
 .felles li { display: flex; align-items: center; gap: 8px; }
 .felles li span { flex: 1; text-align: left; }
 .felles button { min-height: 40px; }
+
+/* Juleutgaven: granbar, rødt og gull */
+:root.jul { --a: #a4243b; --b: #f4c95d; --ink: #12352a; --paper: #fbf6ec; }
+.jul .c-a { --c: #a4243b; --on: #fff; }
+.jul .c-b { --c: #f4c95d; --on: #12352a; }
+@media (max-width: 520px) { .jul .logo { font-size: 2.6rem; } }
+
+/* Reglene på mobilen, og den korte forklaringen på TV-en */
+.regler { width: 100%; background: #fff; color: var(--ink); border-radius: 12px; padding: .6em .8em; text-align: left; }
+.regler summary { cursor: pointer; font-weight: 700; padding: .35em 0; }
+.regler details { border-top: 1px solid rgba(15, 42, 46, .15); }
+.regler p { margin: 0 0 .6em; font-size: .92em; }
+.forklaring { margin: 0 0 .5em; font-size: .9em; opacity: .75; }
+.many .question .forklaring, .ranking .question .forklaring, .compact .question .forklaring { margin: 0 0 .2em; font-size: .75em; }

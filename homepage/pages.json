@@ -10,6 +10,14 @@
       "theme": "spill"
     },
     {
+      "href": "spill/jul/",
+      "title": "Julespillkveld",
+      "desc": "Alle 23 spillene med juleoppgaver: ribbe, gaver, pynt og familiekaos. Samme rom og samme mobiler.",
+      "show": true,
+      "icon": "tree",
+      "theme": "spill"
+    },
+    {
       "href": "pokemon/pokeregnskap/",
       "title": "Pokéregnskap",
       "desc": "Spor Pokémon-kortsamlingen din og hvor mye du har tjent på salg, importert fra en Collectr-eksport.",

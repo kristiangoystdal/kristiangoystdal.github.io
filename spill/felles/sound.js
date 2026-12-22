@@ -44,6 +44,7 @@ const SOUNDS = {
   sold: (c, out, t) => { thump(c, out, t, { f: 700, v: 0.6 }); thump(c, out, t + 0.16, { f: 700, v: 0.6 }); run([659, 988], 0.1)(c, out, t + 0.3); },
   done: run([523, 523, 523, 698, 880, 1047], 0.11, { d: 0.24 })
 };
+export const lydkontekst = () => ctx;
 export const NAMES = Object.keys(SOUNDS);
 /** Legger lyden inn i en lydkontekst på et gitt tidspunkt (også for opptak). */
 export const schedule = (c, out, name, at) => SOUNDS[name](c, out, at);

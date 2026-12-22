@@ -21,7 +21,7 @@
   <main v-if="screen === 'start'" class="start">
     <a v-if="preset" class="back" :href="pageUrl('')">Alle spillene</a>
     <h1 v-if="preset" class="game-hero">{{ preset.navn }}</h1>
-    <h1 v-else class="logo"><span>Spill</span><span>kveld</span></h1>
+    <h1 v-else class="logo"><span>{{ jul ? 'Julespill' : 'Spill' }}</span><span>kveld</span></h1>
     <p class="lede">{{ preset ? preset.hjelp : 'Svar i hemmelighet på hver deres mobil. Se på TV-en om dere er enige. Diskuter.' }}</p>
     <div class="start-cols">
       <form class="join" @submit.prevent="join">
@@ -64,7 +64,7 @@
     <!-- Rom og meny -->
     <section v-if="st.phase === 'menu' || st.phase === 'vote'" class="sheet menu">
       <header class="menu-head">
-        <h1 class="logo small"><span>Spill</span><span>kveld</span></h1>
+        <h1 class="logo small"><span>{{ jul ? 'Julespill' : 'Spill' }}</span><span>kveld</span></h1>
         <ul class="seats">
           <li v-for="s in locked ? seats : players" :key="s.seat" :class="['c-' + s.seat, 'seat-' + s.seat]">
             <template v-if="s.uid"><span class="tick" aria-hidden="true">{{ isReady(s.seat) || voteOf(s.seat) ? '✓' : '' }}</span>{{ s.name }} </template>
@@ -308,6 +308,7 @@
       <button v-if="egen" type="button" @click="menuCommand('slutt', true)">{{ confirming === 'slutt' ? 'Trykk igjen' : 'Avslutt egen modus' }}</button>
       <button v-if="two" type="button" @click="menuCommand('par')">{{ st.par === false ? 'Slå på gjett den andre og felles kart' : 'Slå av gjett den andre og felles kart' }}</button>
       <button type="button" @click="menuCommand('lyd')">{{ st.muted ? 'Slå på lyden på TV-en' : 'Slå av lyden på TV-en' }}</button>
+      <button v-if="jul" type="button" @click="menuCommand('musikk')">{{ st.musikk === false ? 'Slå på julemusikken' : 'Slå av julemusikken' }}</button>
       <button type="button" @click="menuCommand('igjen', true)">{{ confirming === 'igjen' ? 'Trykk igjen' : 'Glem hvilke oppgaver som er brukt' }}</button>
       <button type="button" @click="menuCommand('nullstill', true)">{{ confirming === 'nullstill' ? 'Trykk igjen' : 'Nullstill stillingen' }}</button>
       <button v-for="p in players.filter((x) => x.seat !== mySeat)" :key="p.seat" type="button" @click="menuCommand('fjern ' + p.seat, true)">{{ confirming === 'fjern ' + p.seat ? 'Trykk igjen' : (locked ? 'Frigjør plassen til ' : 'Fjern ') + p.name }}</button>
@@ -318,6 +319,7 @@
 
     <section v-if="st.phase === 'vote'" class="ask tall">
       <h1>Hva skal dere spille?</h1>
+      <regel-liste></regel-liste>
       <div class="ballot">
         <button type="button" data-vote="mix" :class="{ on: voteOf(mySeat) === 'mix' }" :aria-pressed="voteOf(mySeat) === 'mix'" :disabled="sending" @click="castVote('mix')">Overrask oss</button>
         <button v-for="g in menu" :key="g.id" type="button" :data-vote="g.id" :class="{ on: voteOf(mySeat) === g.id }" :aria-pressed="voteOf(mySeat) === g.id" :disabled="sending" @click="castVote(g.id)">{{ g.egen && egen ? 'Fortsett egen modus' : g.navn }}</button>
@@ -568,6 +570,7 @@
       <h1>Du er med</h1>
       <p class="lede">{{ !full ? 'Venter på flere.' : home ? home.navn + ' starter når alle er klare.' : 'Når alle er klare, stemmer dere på spill.' }}</p>
       <klar-knapp v-if="['menu', 'score'].includes(st.phase)" tekst="Klar"></klar-knapp>
+      <regel-liste v-if="st.phase === 'menu'"></regel-liste>
     </section>
     <p v-if="error" class="error toast" role="alert" @click="error = ''">{{ error }}</p>
   </main>

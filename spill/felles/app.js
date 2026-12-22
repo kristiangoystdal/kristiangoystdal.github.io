@@ -10,7 +10,8 @@ import * as E from './egen.js';
 import * as H from './hjerne.js';
 import * as D from './tegn.js';
 import * as M from './midt.js';
-import { sfx, setMuted, unlock } from './sound.js';
+import { sfx, setMuted, unlock, lydkontekst } from './sound.js';
+import * as Julemusikk from './julemusikk.js';
 import { Sorter } from './sorter.js';
 import { registrer } from './komponenter.js';
 
@@ -47,6 +48,8 @@ const GAME = Object.fromEntries(GAMES.map((g) => [g.id, g]));
 // Siden spill/<mappe>/ åpner rett i ett spill.
 const PRESET = GAME[document.documentElement.dataset.spill] ? document.documentElement.dataset.spill : null;
 const BASE = new URL('.', document.baseURI);
+// Juleutgaven: spill/jul/ slår den på for hele rommet, og oversikten spill/ slår den av. Siden til ett spill beholder den.
+const JULSIDE = document.documentElement.dataset.jul !== undefined;
 const TASK = Object.fromEntries(TASKS.map((t) => [t.id, t]));
 
 // vote: alle stemmer på neste spill. I menu og etter en runde melder alle seg klare først (svar i runde + 1).
@@ -61,7 +64,7 @@ const TASK = Object.fromEntries(TASKS.map((t) => [t.id, t]));
 // rank: { step: blind | full | swap | again, order, lists: {a, b}, sims: [], fight, end, swaps, moved, done: [] }
 // TV-en styres ikke. Verten går videre av seg selv, og mobilene sender beskjeder (cmd teller dem).
 // home: spillet dere er inne i, eller null for oversikten
-const freshState = (home = null) => ({ phase: 'menu', cmd: 0, muted: false, home, round: 0, mode: null, game: null, task: null, duel: null, rank: null, turn: null, hjerne: null, tegn: null, midt: null, midtGiver: null, result: null, used: [], egen: null, av: null, pakker: [], stats: {}, points: {} });
+const freshState = (home = null) => ({ phase: 'menu', cmd: 0, muted: false, home, round: 0, mode: null, game: null, task: null, duel: null, rank: null, turn: null, hjerne: null, tegn: null, midt: null, midtGiver: null, result: null, used: [], egen: null, av: null, pakker: [], jul: JULSIDE, stats: {}, points: {} });
 
 registrer(createApp({
   components: { Sorter },
@@ -82,7 +85,7 @@ registrer(createApp({
 
     /* ---------- Det vi vet om rommet ---------- */
     const st = computed(() => {
-      const s = { ...freshState(), ...(parse(data.value && data.value.state) || {}) };
+      const s = { ...freshState(), jul: false, ...(parse(data.value && data.value.state) || {}) };
       // Før oppdelingen lå poengene samlet. De kom fra Forsvareren og Hvor enig?, og beholdes samlet.
       if (typeof s.points.a === 'number') s.points = s.points.a || s.points.b ? { forsvarer: s.points } : {};
       // Spillet dere var i, kan være fjernet siden sist.
@@ -307,7 +310,9 @@ registrer(createApp({
       return `Enige ${s.agree} av ${s.n} ganger.`;
     });
     /** Adressen til et spill, eller til oversikten. */
-    const pageUrl = (path) => new URL(path, BASE).href + (EMU ? '?emu' : '');
+    const jul = computed(() => (screen.value === 'start' ? JULSIDE : !!st.value.jul));
+    watch(jul, (on) => document.documentElement.classList.toggle('jul', on), { immediate: true });
+    const pageUrl = (path) => new URL(path || (jul.value ? 'jul/' : ''), BASE).href + (EMU ? '?emu' : '');
     // Kom hit via QR-koden: vis bare skjemaet.
     const invited = !!S.cleanCode(params.get('rom'));
     const preset = PRESET ? GAME[PRESET] : null;
@@ -441,6 +446,7 @@ registrer(createApp({
     }
     /** Åpnet TV-en siden til ett spill, går rommet dit. En runde som er i gang, får fortsette. */
     function goPreset() {
+      if (!PRESET && st.value.jul !== JULSIDE) setState({ jul: JULSIDE });
       if (PRESET && st.value.phase === 'menu' && st.value.home !== PRESET) setState({ home: PRESET });
     }
 
@@ -462,10 +468,12 @@ registrer(createApp({
     }
     /** Trekker en oppgave og lagrer hva som er brukt. Oppgavene for par kommer bare når det er to i rommet. Gamle rom hadde brukte id-er i state. */
     async function trekkOppgave(spill) {
-      const gamle = st.value.used.filter((u) => TASK[u] && TASK[u].spill === spill), brukt = [...new Set([...gamle, ...liste('brukt', spill)])];
-      const r = K.trekk(K.utvalg(spill, await pakkeFil(spill), players.value.length === 2), brukt, liste('sperret', spill));
+      const gamle = st.value.used.filter((u) => TASK[u] && TASK[u].spill === spill), alle = [...new Set([...gamle, ...liste('brukt', spill)])];
+      // Jul og vanlig deler listen over brukte, men hver av dem begynner på nytt for seg.
+      const jul = st.value.jul, brukt = alle.filter((id) => K.erJul(id) === jul), andre = alle.filter((id) => K.erJul(id) !== jul);
+      const r = K.trekk(jul ? K.juleutvalg(spill) : K.utvalg(spill, await pakkeFil(spill), players.value.length === 2), brukt, liste('sperret', spill));
       if (!r) return null;
-      await S.writeUsed(code.value, spill, r.brukt.slice(-1500));
+      await S.writeUsed(code.value, spill, [...andre, ...r.brukt].slice(-1500));
       return { oppgave: r.oppgave, used: st.value.used.filter((u) => !gamle.includes(u)) };
     }
     /** Starter en runde med en oppgave. Samme for innebygde og egne. */
@@ -509,10 +517,13 @@ registrer(createApp({
     }
     /** Poeng til alle som er med, like mye til hver (samarbeid). */
     const allePoeng = (s, n) => (n > 0 ? addPointsTo(s, Object.fromEntries(ids.value.map((x) => [x, n]))) : s.points);
-    /** Rangering: poengene gis først når alle er enige om en felles liste (se fellesEnig). */
-    function rankPoeng(s, k, simNow) {
-      return s.points;
+    /** Rangering: poeng etter hvor nær listen din er snittet (0–4). Lager dere en felles liste, gjelder den i stedet. */
+    function rankPoeng(s, k, gained) {
+      const diff = Object.fromEntries(ids.value.map((x) => [x, gained[x] - ((k.gitt || {})[x] || 0)]));
+      k.gitt = gained;
+      return addPointsTo(s, diff);
     }
+    const nearSnitt = (lists) => Object.fromEntries(ids.value.map((x) => [x, R.nearAverage(lists[x], ids.value.map((y) => lists[y]))]));
     /** Felles liste: alle flytter på den samme listen fra mobilen til alle er enige. Poeng etter hvor nær egen liste var. */
     let cmdSeat = null;
     function fellesStart() {
@@ -533,7 +544,15 @@ registrer(createApp({
       const klar = f.klar.includes(seat) ? f.klar.filter((x) => x !== seat) : [...f.klar, seat];
       if (!ids.value.every((x) => klar.includes(x))) return setState({ rank: { ...r, felles: { ...f, klar } } });
       const gained = Object.fromEntries(ids.value.map((x) => [x, Math.round(R.similarity(r.lists[x], f.order) / 25)]));
-      setState({ rank: { ...r, felles: { ...f, klar, ferdig: true, gained } }, points: addPointsTo(s, gained) });
+      const k = { ...r, felles: { ...f, klar, ferdig: true, gained } };
+      const points = rankPoeng(s, k, gained);
+      setState({ rank: k, points });
+    }
+    /** Valgspillene: ett poeng til dem som er i flertall. Står det likt, eller er alle alene, får ingen. */
+    function flertall(a) {
+      const all = Object.values(a), n = (v) => all.filter((x) => x === v).length, max = Math.max(...all.map(n));
+      const topp = new Set(all.filter((v) => n(v) === max));
+      return Object.fromEntries(Object.entries(a).map(([seat, v]) => [seat, max > 1 && topp.size === 1 && topp.has(v) ? 1 : 0]));
     }
     function reveal() {
       if (st.value.phase !== 'ask' || !allIn.value) return;
@@ -543,7 +562,7 @@ registrer(createApp({
       const won = s.duel ? all.filter((x) => x === '0').length > all.length / 2 : undefined;
       const old = s.stats[s.game] || { n: 0, agree: 0 };
       const stats = { ...s.stats, [s.game]: { n: old.n + 1, agree: old.agree + (agree ? 1 : 0) } };
-      const points = won ? addPointsTo(s, { [s.duel.seat]: 1 }) : s.duel ? s.points : allePoeng(s, agree ? 2 : 1);
+      const points = won ? addPointsTo(s, { [s.duel.seat]: 1 }) : s.duel ? s.points : addPointsTo(s, flertall(a));
       setState({ phase: 'reveal', av: avNaa(), result: won === undefined ? { answers: a, agree } : { answers: a, agree, won }, stats, points });
     }
     const toMenu = () => {
@@ -555,12 +574,13 @@ registrer(createApp({
     const openGame = (id) => setState({ home: id });
     const toHub = () => setState({ phase: 'menu', home: null });
     const toScore = () => setState({ phase: 'score', round: st.value.round + 1, game: null, task: null, duel: null, rank: null, turn: null, result: null });
-    /** Midt imellom: 3 poeng for å gjette riktig område (innen 10 av 100), og 1 poeng til den som ga hintet for hver som traff. */
+    /** Midt imellom, se M.gjettepoeng. Den som ga hintet, får 1 for hver gjetter som traff innen 10. */
     function midtPoeng(s, m) {
       const gained = Object.fromEntries(ids.value.map((x) => [x, 0]));
-      M.fasit(m).rader.forEach((r) => r.gjett.forEach((g) => {
-        if (Math.abs(r.mal - g.v) <= 10) { gained[g.seat] = (gained[g.seat] || 0) + 3; gained[r.seat] = (gained[r.seat] || 0) + 1; }
-      }));
+      M.fasit(m).rader.forEach((r) => {
+        M.gjettepoeng(r.mal, r.gjett).forEach((p, i) => { const g = r.gjett[i]; gained[g.seat] = (gained[g.seat] || 0) + p; });
+        gained[r.seat] = (gained[r.seat] || 0) + r.gjett.filter((g) => M.poeng(r.mal, g.v)).length;
+      });
       return addPointsTo(s, gained);
     }
     /** Alle har gitt hint, eller gjettet, i Midt imellom. */
@@ -660,7 +680,9 @@ registrer(createApp({
       }
       if (k.step === 'swap' || k.step === 'again') k.done = [...k.done, k.step];
       k.sims = [...k.sims, simNow];
-      setState({ phase: 'lists', rank: k, stats, points: first ? rankPoeng(s, k, simNow) : s.points });
+      // Felles liste som alt er enig, står. Ellers følger poengene de nyeste listene.
+      const points = k.felles && k.felles.ferdig ? s.points : rankPoeng(s, k, nearSnitt(k.lists));
+      setState({ phase: 'lists', rank: k, stats, points });
     }
     /** Ett bytte eller Ny sjanse: mobilene svarer på nytt, i en ny runde. */
     async function twist(step) {
@@ -908,6 +930,7 @@ registrer(createApp({
       tilbake: () => { if (st.value.phase === 'rank' && st.value.rank.lists) cancelTwist(); },
       nullstill: () => resetScore(),
       lyd: () => setState({ muted: !st.value.muted }),
+      musikk: () => setState({ musikk: st.value.musikk === false }),
       igjen: async () => { await S.clearUsed(code.value); await setState({ used: [] }); },
       flere: () => { if (st.value.phase === 'egenferdig') egenFlere(); },
       slutt: () => { if (st.value.egen) egenSlutt(); },
@@ -935,6 +958,10 @@ registrer(createApp({
     const onHost = (get, fn) => watch(() => (screen.value === 'host' ? get() : null), (now2, before) => { if (now2 !== null && before !== null && before !== undefined) fn(now2, before); });
     const more = (get, name) => onHost(get, (a, b) => { if (a > b) sfx(name); });
     watch(() => st.value.muted, (v) => setMuted(v), { immediate: true });
+    // Julemusikken går på TV-en. Nettleseren slipper den ut etter det første klikket, så vi ser etter jevnlig.
+    const julemusikk = () => Julemusikk.spill(lydkontekst(), screen.value === 'host' && !!st.value.jul && !st.value.muted && st.value.musikk !== false);
+    const musikkKlokke = setInterval(julemusikk, 500);
+    onBeforeUnmount(() => { clearInterval(musikkKlokke); Julemusikk.spill(null, false); });
     // Poengene i rommet samles på forsiden. Verten skriver en tabell per spill (navn -> poeng).
     const sendtPoeng = {};
     watch(() => (screen.value === 'host' && code.value ? JSON.stringify([players.value.map((x) => [x.seat, x.name]), st.value.points]) : ''), (v) => {
@@ -1272,7 +1299,7 @@ registrer(createApp({
       hjerne, hjerneOrd, hjerneSist, hjerneVerdict, ordet, ordFeil, sendOrd, HJERNE_MAKS: H.MAKS, ORD_LENGDE: H.LENGDE,
       figurer, tegnLeft, streker, farge, minDel, tegnFullt, tegnNed, tegnDra, tegnOpp, tegnAngre, tegnFerdig, bane: D.bane, FARGER: D.FARGER, MERKER: D.MERKER, TB: D.B, TH: D.H,
       gjetterPa: (s) => F.gjetterPa(ids.value, s), treff: F.treff, match, mergePick, mergeTap, farthest, spot, mapDown, mapMove, mapUp, turn, turnSeat, isFree, canAct, isOut, teamOf, slotsLeft, bid, bidMin, bidMax, sendTurn, canReady, isReady, readyCount, allReady, voteOf, votersFor, voteCount, allVoted, leaders, toVote, toggleReady, castVote, groups, perRow, egen, pott, avTekst, kravSum, framdrift, erFerdig, ark, skrevet, feltFeil, arkFeil, rettet, byttSpill, sendArk, endreArk, lengdeStemme, stemLengde, pakkeKode, pakkeNavn, sendPakke, sendLagre, kanVurdere, minVurdering, vurder, LENGDER: E.LENGDER, HINT: E.HINT, MAKS: E.MAKS, GAME,
-      CONFETTI, playing, command, menuOpen, menuCommand, prepLeft, soldLeft, goOut, players, active, two, othersName, lobby, inRound, pageUrl, invited, home, homeScore, preset, openGame, toHub, pointSum, screen, error, busyText, code, name, joinCode, pin, confirming, sending, st, locked, seats, nameOf, full, mySeat, game, task, options, optionText,
+      CONFETTI, jul, playing, command, menuOpen, menuCommand, prepLeft, soldLeft, goOut, players, active, two, othersName, lobby, inRound, pageUrl, invited, home, homeScore, preset, openGame, toHub, pointSum, screen, error, busyText, code, name, joinCode, pin, confirming, sending, st, locked, seats, nameOf, full, mySeat, game, task, options, optionText,
       answers, voters, allIn, duelSide, secondsLeft, menu, total, perGame, duels, verdict, createRoom, openLocked, join, leave, play, next,
       judge, toMenu, toScore, free, freeTv,  shortUrl, qrSvg, fullscreen, myAnswer, myTurn, answer, other,
       rank, rankDone, rankStatus, sim, simBefore, fightLeft, did, links, isHot, movedText, ranked, twist, fight, endFight, cancelTwist,
