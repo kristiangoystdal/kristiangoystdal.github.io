@@ -43,12 +43,31 @@ export function similarity(motor, a, b) {
     default: return 0;
   }
 }
+/**
+ * Poeng (0–4) for likhet. I Hundre poeng og Kartet blir selv tilfeldige svar 60–70 % like, så der teller bare
+ * likheten over 60 %: 4 fra 95 %, 3 fra 85 %, 2 fra 75 %, 1 fra 65 %.
+ */
+export const simPoeng = (motor, sim) => (motor === 'hundre' || motor === 'kart' ? Math.max(0, Math.min(4, Math.round((sim - 60) / 10))) : Math.round(sim / 25));
+/**
+ * Topp fem, med godkjente par. Med to får begge det samme (minst 1), med flere etter hvor like hver var de andre.
+ */
+export function listePoeng(lists, merges) {
+  const { group, sim } = matchLists(lists, merges), seats = Object.keys(lists);
+  const of = (s) => new Set(lists[s].map((_, i) => group[s + i]));
+  if (seats.length < 3) return Object.fromEntries(seats.map((s) => [s, Math.max(1, Math.round(sim / 25))]));
+  return Object.fromEntries(seats.map((x) => {
+    const a = of(x), andre = seats.filter((y) => y !== x);
+    return [x, Math.round(andre.reduce((t, y) => t + (100 * [...of(y)].filter((g) => a.has(g)).length) / LIST, 0) / andre.length / 25)];
+  }));
+}
 /** Kjenner du meg?: hvem du gjetter på. Alle gjetter på den neste i rekken, så med to gjetter dere på hverandre. */
 export const gjetterPa = (plasser, plass) => plasser[(plasser.indexOf(plass) + 1) % plasser.length];
 /** Hvem som gjettet riktig: { plass: true, false eller null når den det gjaldt, har gått }. */
 export const treff = (svar) => Object.fromEntries(Object.entries(svar).map(([s, v]) => [s, svar[v.om] ? svar[v.om].own === v.guess : null]));
-/** Poeng for å gjette tallet (snittet når det er flere): 3 for blink, 2 for én unna, 1 for to unna. */
-export const guessPoints = (guess, real) => Math.max(0, 3 - Math.round(Math.abs(guess - real)));
+/** Full pott i alle spill: ingen runde gir mer enn dette til én spiller. */
+export const FULL = 4;
+/** Poeng for å gjette tallet (snittet når det er flere): 4 for blink, 3 for én unna, 1 for to unna. */
+export const guessPoints = (guess, real) => [4, 3, 1][Math.round(Math.abs(guess - real))] || 0;
 /** Snittet av fn for alle par. */
 export function pairMean(list, fn) {
   let n = 0, sum = 0;

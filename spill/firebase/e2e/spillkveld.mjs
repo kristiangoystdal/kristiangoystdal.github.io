@@ -117,8 +117,8 @@ try {
   await score(p1);
   await tv.getByText('Dere er enige 3 av 6 ganger').waitFor();
   const pts = (await tv.locator('.points p b').allInnerTexts()).map(Number);
-  // Valgspillene gir 1 poeng til flertallet (3 × 1 = 3, ingen når to er uenige), og Forsvareren 1 til vinneren.
-  assert.deepEqual([...pts].sort((x, y) => x - y), [3, 4]);
+  // Valgspillene gir 4 poeng til flertallet (3 × 4 = 12, ingen når to er uenige), og Forsvareren 4 til vinneren.
+  assert.deepEqual([...pts].sort((x, y) => x - y), [12, 16]);
   await shot(tv, 'stilling');
   step('valgspillene gir poeng, Forsvareren ett ekstra, og stillingen teller 3 av 6');
 
@@ -216,7 +216,7 @@ try {
   await scale(p2, 'own', 5); await scale(p2, 'guess', 6); await send(p2);
   await result(70, 'skala'); await stop();
   const pts1 = await before();
-  assert.deepEqual([pts1[0] - pts0[0], pts1[1] - pts0[1]], [3, 1]);
+  assert.deepEqual([pts1[0] - pts0[0], pts1[1] - pts0[1]], [4, 1]);
 
   await start('pris');
   await p1.fill('.price-input', '10 000'); await shot(p1, 'mobil-pris'); await send(p1);
@@ -276,10 +276,13 @@ try {
   const write5 = async (p, list) => { for (const [n, t] of list.entries()) await p.locator('.five').nth(n).fill(t); await p.getByRole('button', { name: 'Send svaret' }).click(); };
   await write5(p1, ['Pizza', 'Taco', 'Is', 'Sushi', 'Ost']); await write5(p2, ['pizza!', 'Iskrem', 'Suppe', 'Grøt', 'Fisk']);
   await tv.locator('.verdict b').filter({ hasText: '20 % like' }).waitFor();
+  const sum = async (g) => Object.values((JSON.parse((await admin(`rom/${code}/spillkveld`)).state).points)[g] || {}).reduce((t, x) => t + x, 0);
+  const topp20 = await sum('topp');
   await p1.locator('.merge').getByRole('button', { name: 'Is', exact: true }).click(); await p1.locator('.merge').getByRole('button', { name: 'Iskrem' }).click();
   await tv.locator('.verdict b').filter({ hasText: '40 % like' }).waitFor(); await shot(tv, 'topp-fem');
+  assert.equal(await sum('topp') - topp20, 2); // 20 % gir 1 til hver, 40 % gir 2
   await p1.locator('.merge').getByRole('button', { name: 'Is', exact: true }).click(); await p1.locator('.merge').getByRole('button', { name: 'Iskrem' }).click();
-  await tv.locator('.verdict b').filter({ hasText: '20 % like' }).waitFor(); await stop();
+  await tv.locator('.verdict b').filter({ hasText: '20 % like' }).waitFor(); assert.equal(await sum('topp'), topp20); await stop();
 
   await enter('kart');
   const tapMap = async (p, spots) => { const box = await p.locator('.phone-map').boundingBox(); for (const [x, y] of spots) await p.mouse.click(box.x + box.width * x, box.y + box.height * y); };
@@ -356,7 +359,8 @@ try {
   await ord(p1, 'Bølge'); await ord(p2, 'bølge'); await tv.locator('.verdict').filter({ hasText: '«Bølge» på 2 forsøk' }).waitFor(); await tv.locator('.host.agree').waitFor(); await shot(tv, 'hjerne-ferdig');
   await stopAll(p1); await enter('hjerne');
   for (let i = 1; i <= 8; i++) { await tv.getByText(`Forsøk ${i} av 8`).waitFor(); await ord(p1, 'en' + i); await ord(p2, 'to' + i); }
-  await tv.getByText('Ikke samme hjerne i dag').waitFor(); await p2.getByRole('button', { name: 'Vi mente det samme sist' }).click(); await tv.getByText('Samme hjerne!').waitFor();
+  await tv.getByText('Ikke samme hjerne i dag').waitFor(); const feil = await sum('hjerne'); await p2.getByRole('button', { name: 'Vi mente det samme sist' }).click(); await tv.getByText('Samme hjerne!').waitFor();
+  assert.equal(await sum('hjerne') - feil, 6); // 1 til hver blir 4
   assert.equal(JSON.parse((await admin(`rom/${code}/spillkveld`)).state).stats.hjerne.n, 2); assert.equal(JSON.parse((await admin(`rom/${code}/spillkveld`)).state).stats.hjerne.sum, 200);
   await stopAll(p1);
   step('Samme hjerne: brukte ord, omlasting, klart, åtte forsøk og godkjenning');
@@ -490,7 +494,7 @@ try {
   for (const [n, p] of all.entries()) { await p.locator('[data-field=own] button').nth([2, 4, 6, 8][n]).click(); await p.locator('[data-field=guess] button').nth(6).click(); await p.getByRole('button', { name: 'Send svaret' }).click(); }
   await big.locator('.verdict').filter({ hasText: '6 mellom høyeste og laveste' }).waitFor();
   // Snittet av de andre: 6, 5,33, 4,67 og 4
-  assert.deepEqual((await big.locator('.side p:last-child').allInnerTexts()).map((t) => Number(t.match(/(\d) poeng/)[1])), [3, 2, 2, 1]);
+  assert.deepEqual((await big.locator('.side p:last-child').allInnerTexts()).map((t) => Number(t.match(/(\d) poeng/)[1])), [4, 3, 3, 1]);
   await shot(big, 'fire-enig'); await bigStop();
   await bigStart('hundre');
   for (const [n, p] of all.entries()) { for (let k = 0; k < 20; k++) await p.locator('.give').nth(n % 2).getByRole('button').nth(1).click(); await p.getByRole('button', { name: 'Send svaret' }).click(); }

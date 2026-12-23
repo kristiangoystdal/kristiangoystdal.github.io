@@ -215,7 +215,10 @@ registrer(createApp({
       const merges = old.some(same) ? old.filter((p) => !same(p)) : match.value.group[a] === match.value.group[id] ? old : [...old, [a, id]];
       if (merges === old) return;
       const sim = F.matchLists(r.answers, merges).sim, s = st.value.stats[st.value.game];
-      setState({ result: { ...r, merges, sim }, stats: { ...st.value.stats, [st.value.game]: { n: s.n, sum: s.sum + sim - r.sim } } });
+      // Poengene følger de godkjente parene: det som alt er gitt, byttes ut.
+      const gitt = F.listePoeng(r.answers, merges), for_ = r.gained || F.listePoeng(r.answers, old);
+      const points = addPointsTo(st.value, Object.fromEntries(ids.value.filter((x) => x in gitt).map((x) => [x, gitt[x] - (for_[x] || 0)])));
+      setState({ result: { ...r, merges, sim, gained: gitt }, points, stats: { ...st.value.stats, [st.value.game]: { n: s.n, sum: s.sum + sim - r.sim } } });
     }
     const farthest = computed(() => {
       if (motor.value !== 'kart' || st.value.phase !== 'formreveal' || !st.value.result) return null;
@@ -330,7 +333,7 @@ registrer(createApp({
       const count = tally.map((o) => `${o.text}: ${o.n}`).join(', ');
       if (st.value.duel) {
         const won = r.won !== undefined ? r.won : all[0] === '0', one = all.length === 1;
-        return { title: won ? `${nameOf(st.value.duel.seat)} overbeviste` : 'Ikke overbevist', text: won ? `Ett poeng til forsvareren.${one ? '' : ` ${count}.`}` : one ? `${nameOf(Object.keys(r.answers)[0])} lot seg ikke rikke.` : `${count}.`, agree: won };
+        return { title: won ? `${nameOf(st.value.duel.seat)} overbeviste` : 'Ikke overbevist', text: won ? `${F.FULL} poeng til forsvareren.${one ? '' : ` ${count}.`}` : one ? `${nameOf(Object.keys(r.answers)[0])} lot seg ikke rikke.` : `${count}.`, agree: won };
       }
       const many = all.length > 2;
       if (game.value && game.value.id === 'dom') {
@@ -548,11 +551,11 @@ registrer(createApp({
       const points = rankPoeng(s, k, gained);
       setState({ rank: k, points });
     }
-    /** Valgspillene: ett poeng til dem som er i flertall. Står det likt, eller er alle alene, får ingen. */
+    /** Valgspillene: full pott til dem som er i flertall. Står det likt, eller er alle alene, får ingen. */
     function flertall(a) {
       const all = Object.values(a), n = (v) => all.filter((x) => x === v).length, max = Math.max(...all.map(n));
       const topp = new Set(all.filter((v) => n(v) === max));
-      return Object.fromEntries(Object.entries(a).map(([seat, v]) => [seat, max > 1 && topp.size === 1 && topp.has(v) ? 1 : 0]));
+      return Object.fromEntries(Object.entries(a).map(([seat, v]) => [seat, max > 1 && topp.size === 1 && topp.has(v) ? F.FULL : 0]));
     }
     function reveal() {
       if (st.value.phase !== 'ask' || !allIn.value) return;
@@ -562,7 +565,7 @@ registrer(createApp({
       const won = s.duel ? all.filter((x) => x === '0').length > all.length / 2 : undefined;
       const old = s.stats[s.game] || { n: 0, agree: 0 };
       const stats = { ...s.stats, [s.game]: { n: old.n + 1, agree: old.agree + (agree ? 1 : 0) } };
-      const points = won ? addPointsTo(s, { [s.duel.seat]: 1 }) : s.duel ? s.points : addPointsTo(s, flertall(a));
+      const points = won ? addPointsTo(s, { [s.duel.seat]: F.FULL }) : s.duel ? s.points : addPointsTo(s, flertall(a));
       setState({ phase: 'reveal', av: avNaa(), result: won === undefined ? { answers: a, agree } : { answers: a, agree, won }, stats, points });
     }
     const toMenu = () => {
@@ -574,12 +577,12 @@ registrer(createApp({
     const openGame = (id) => setState({ home: id });
     const toHub = () => setState({ phase: 'menu', home: null });
     const toScore = () => setState({ phase: 'score', round: st.value.round + 1, game: null, task: null, duel: null, rank: null, turn: null, result: null });
-    /** Midt imellom, se M.gjettepoeng. Den som ga hintet, får 1 for hver gjetter som traff innen 10. */
+    /** Midt imellom, se M.gjettepoeng. Den som ga hintet, se M.giverpoeng. */
     function midtPoeng(s, m) {
       const gained = Object.fromEntries(ids.value.map((x) => [x, 0]));
       M.fasit(m).rader.forEach((r) => {
         M.gjettepoeng(r.mal, r.gjett).forEach((p, i) => { const g = r.gjett[i]; gained[g.seat] = (gained[g.seat] || 0) + p; });
-        gained[r.seat] = (gained[r.seat] || 0) + r.gjett.filter((g) => M.poeng(r.mal, g.v)).length;
+        gained[r.seat] = (gained[r.seat] || 0) + M.giverpoeng(r.mal, r.gjett);
       });
       return addPointsTo(s, gained);
     }
@@ -598,13 +601,13 @@ registrer(createApp({
       const s = st.value, old = s.stats[s.game] || { n: 0, sum: 0 };
       // Var runden alt talt som ikke klart, rettes tellingen.
       const n = s.phase === 'hjerneferdig' ? 0 : 1;
-      return setState(h.ferdig ? { hjerne: h, phase: 'hjerneferdig', points: n ? allePoeng(s, h.klart ? 3 : 1) : s.points, stats: { ...s.stats, [s.game]: { n: old.n + n, sum: old.sum + (h.klart ? 100 : 0) } } } : { hjerne: h });
+      return setState(h.ferdig ? { hjerne: h, phase: 'hjerneferdig', points: n ? allePoeng(s, h.klart ? F.FULL : 1) : h.klart ? allePoeng(s, F.FULL - 1) : s.points, stats: { ...s.stats, [s.game]: { n: old.n + n, sum: old.sum + (h.klart ? 100 : 0) } } } : { hjerne: h });
     }
     function showForm(slutt) {
       if (motor.value === 'tegn') {
         if (!formAllIn.value && slutt !== true) return;
         const s = st.value, n = (s.stats[s.game] || { n: 0 }).n + 1;
-        return setState({ phase: 'formreveal', result: { answers: {}, sim: 100 }, points: allePoeng(s, 2), stats: { ...s.stats, [s.game]: { n } } });
+        return setState({ phase: 'formreveal', result: { answers: {}, sim: 100 }, points: allePoeng(s, F.FULL), stats: { ...s.stats, [s.game]: { n } } });
       }
       if (!formAllIn.value) return;
       const s = st.value, svar = Object.fromEntries(ids.value.map((x) => [x, formAnswer(x)]));
@@ -644,14 +647,14 @@ registrer(createApp({
       const meanOfOthers = (seat) => { const o = ids.value.filter((x) => x !== seat).map((x) => ans[x].own); return o.reduce((t, x) => t + x, 0) / o.length; };
       const old = s.stats[s.game] || { n: 0, sum: 0 };
       // Fra tre spillere gir lik tanke poeng for seg selv: poeng etter hvor like du var de andre (0–4).
-      const nearOthers = (x) => Math.round(ids.value.filter((y) => y !== x).reduce((t, y) => t + F.similarity(motor.value, ans[x], ans[y]), 0) / (ids.value.length - 1) / 25);
+      const nearOthers = (x) => F.simPoeng(motor.value, ids.value.filter((y) => y !== x).reduce((t, y) => t + F.similarity(motor.value, ans[x], ans[y]), 0) / (ids.value.length - 1));
       const alone = !treff && motor.value !== 'skala' && motor.value !== 'tegn' && ids.value.length >= 3 ? Object.fromEntries(ids.value.map((x) => [x, nearOthers(x)])) : null;
-      const motPar = guess ? Object.fromEntries(ids.value.map((x) => [x, Math.round(F.similarity(motor.value, guess[x], ans[other(x)]) / 25)])) : felles ? Object.fromEntries(ids.value.map((x) => [x, Math.round(F.similarity('kart', ans[x], felles) / 25)])) : null;
-      const gained = motPar ? motPar : motor.value === 'skala' ? Object.fromEntries(ids.value.map((x) => [x, F.guessPoints(ans[x].guess, meanOfOthers(x))])) : treff ? Object.fromEntries(ids.value.map((x) => [x, treff[x] ? 1 : 0])) : alone;
+      const motPar = guess ? Object.fromEntries(ids.value.map((x) => [x, F.simPoeng(motor.value, F.similarity(motor.value, guess[x], ans[other(x)]))])) : felles ? Object.fromEntries(ids.value.map((x) => [x, F.simPoeng('kart', F.similarity('kart', ans[x], felles))])) : null;
+      const gained = motPar ? motPar : motor.value === 'skala' ? Object.fromEntries(ids.value.map((x) => [x, F.guessPoints(ans[x].guess, meanOfOthers(x))])) : treff ? Object.fromEntries(ids.value.map((x) => [x, treff[x] ? F.FULL : 0])) : motor.value === 'liste' ? F.listePoeng(ans, []) : alone;
       setState({
         phase: 'formreveal', av: avNaa(), result: { answers: ans, sim, gained, guesses: guess || null, felles: felles || null },
         stats: { ...s.stats, [s.game]: { n: old.n + 1, sum: old.sum + sim } },
-        points: gained ? addPointsTo(s, gained) : allePoeng(s, Math.max(1, Math.round(sim / 25)))
+        points: gained ? addPointsTo(s, gained) : allePoeng(s, motor.value === 'hundre' || motor.value === 'kart' ? F.simPoeng(motor.value, sim) : Math.max(1, Math.round(sim / 25)))
       });
     }
     /** Alle har rangert, byttet eller rangert på nytt: regn ut og vis listene. */
@@ -1038,7 +1041,7 @@ registrer(createApp({
       const high = t.free && t.high, old0 = st.value.turn;
       t = { ...t, until: !high ? null : old0 && old0.until && old0.high && old0.turn === t.turn && old0.high.amount === high.amount ? old0.until : Date.now() + SOLD_SECONDS * 1000 };
       const s = st.value, old = s.stats[s.game] || { n: 0 };
-      return setState(done ? { turn: t, phase: 'turndone', points: allePoeng(s, 2), stats: { ...s.stats, [s.game]: { n: old.n + 1 } } } : { turn: t });
+      return setState(done ? { turn: t, phase: 'turndone', points: allePoeng(s, F.FULL), stats: { ...s.stats, [s.game]: { n: old.n + 1 } } } : { turn: t });
     }
     function stepTurn() {
       if (screen.value !== 'host' || !['auction'].includes(st.value.phase) || !turn.value) return;
