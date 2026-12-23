@@ -551,11 +551,11 @@ registrer(createApp({
       const points = rankPoeng(s, k, gained);
       setState({ rank: k, points });
     }
-    /** Valgspillene: full pott til dem som er i flertall. Står det likt, eller er alle alene, får ingen. */
+    /** Valgspillene: to poeng til dem som er i flertall (mindre enn full pott, for det er lett å havne der). Står det likt, eller er alle alene, får ingen. */
     function flertall(a) {
       const all = Object.values(a), n = (v) => all.filter((x) => x === v).length, max = Math.max(...all.map(n));
       const topp = new Set(all.filter((v) => n(v) === max));
-      return Object.fromEntries(Object.entries(a).map(([seat, v]) => [seat, max > 1 && topp.size === 1 && topp.has(v) ? F.FULL : 0]));
+      return Object.fromEntries(Object.entries(a).map(([seat, v]) => [seat, max > 1 && topp.size === 1 && topp.has(v) ? 2 : 0]));
     }
     function reveal() {
       if (st.value.phase !== 'ask' || !allIn.value) return;
