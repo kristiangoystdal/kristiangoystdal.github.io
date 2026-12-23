@@ -26,14 +26,16 @@ export function les(raw, m, plass) {
     return ok ? Object.fromEntries(andre(m, plass).map((p) => [p, v.v[p]])) : null;
   } catch (e) { return null; }
 }
-/** Poeng for en gjetning: 3 innen 5, 2 innen 10, ellers ingen. */
-export const poeng = (mal, gjett) => (Math.abs(mal - gjett) <= 5 ? 3 : Math.abs(mal - gjett) <= 10 ? 2 : 0);
-/** Poeng til hver gjetter. Med én gjelder poeng(). Med flere får den nærmeste 3, og de andre 2 innen 5 og 1 innen 10. */
+/** Poeng for en gjetning: 4 innen 5, 3 innen 10, ellers ingen. */
+export const poeng = (mal, gjett) => (Math.abs(mal - gjett) <= 5 ? 4 : Math.abs(mal - gjett) <= 10 ? 3 : 0);
+/** Poeng til hver gjetter. Med én gjelder poeng(). Med flere får den nærmeste 4, og de andre 3 innen 5 og 2 innen 10. */
 export function gjettepoeng(mal, gjett) {
   if (gjett.length < 2) return gjett.map((g) => poeng(mal, g.v));
   const best = Math.min(...gjett.map((g) => Math.abs(mal - g.v)));
-  return gjett.map((g) => { const d = Math.abs(mal - g.v); return d === best ? 3 : d <= 5 ? 2 : d <= 10 ? 1 : 0; });
+  return gjett.map((g) => { const d = Math.abs(mal - g.v); return d === best ? 4 : d <= 5 ? 3 : d <= 10 ? 2 : 0; });
 }
+/** Poeng til hintgiveren: opptil 4, etter hvor stor andel av gjetterne som traff innen 10. */
+export const giverpoeng = (mal, gjett) => (gjett.length ? Math.round((4 * gjett.filter((g) => poeng(mal, g.v)).length) / gjett.length) : 0);
 export const treff = (mal, gjett) => Math.max(0, 100 - 2 * Math.abs(mal - gjett));
 /** Alle har svart. svar: { plass: svar } */
 export function neste(m, svar) {

@@ -119,3 +119,25 @@ test('midt imellom: én gir hint uten tall, de andre gjetter, og rollen går på
   assert.equal(M.les('{"s":"gjett","v":{"b":80}}', m, 'b'), null);
   m = M.neste(m, { a: { b: 70 }, c: { b: 80 } }); const f = M.fasit(m); assert.equal(f.rader.length, 1); assert.equal(f.pct, 90); assert.equal(M.fasit({ ...m, gjett: {} }).pct, 0);
 });
+
+test('poeng for likhet: Hundre poeng og Kartet krever nesten like svar, Topp fem teller godkjente par', async () => {
+  const F = await import('../../felles/forms.js');
+  assert.deepEqual([100, 95, 90, 80, 70, 60, 33].map((x) => F.simPoeng('hundre', x)), [4, 4, 3, 2, 1, 0, 0]);
+  assert.equal(F.simPoeng('pris', 70), 3);
+  const lists = { a: ['is', 'to', 'tre', 'fire', 'fem'], b: ['iskrem', 'seks', 'sju', 'åtte', 'ni'] };
+  assert.deepEqual(F.listePoeng(lists, []), { a: 1, b: 1 });
+  assert.deepEqual(F.listePoeng(lists, [['a0', 'b0']]), { a: 1, b: 1 });
+  assert.deepEqual(F.listePoeng({ ...lists, c: ['is', 'to', 'tre', 'fire', 'fem'] }, []), { a: 2, b: 0, c: 2 });
+});
+
+test('full pott er 4 i Hvor enig? og Midt imellom', async () => {
+  const F = await import('../../felles/forms.js');
+  assert.deepEqual([0, 1, 2, 3].map((d) => F.guessPoints(5 + d, 5)), [4, 3, 1, 0]);
+  const g = (...v) => v.map((x) => ({ v: x }));
+  assert.deepEqual(M.gjettepoeng(50, g(55)), [4]);
+  assert.deepEqual(M.gjettepoeng(50, g(61)), [0]);
+  assert.deepEqual(M.gjettepoeng(50, g(51, 55, 60, 70)), [4, 3, 2, 0]);
+  assert.equal(M.giverpoeng(50, g(51, 60)), 4);
+  assert.equal(M.giverpoeng(50, g(51, 70)), 2);
+  assert.equal(M.giverpoeng(50, g(51, 70, 70)), 1);
+});

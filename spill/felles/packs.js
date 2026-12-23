@@ -343,8 +343,9 @@ export const JULTASKS = Object.entries(JUL).flatMap(([spill, rows]) => rows.map(
 }));
 
 /** Reglene mobilene kan lese før de velger: hvordan man spiller, og hva som gir poeng. */
-const VALG = 'Poeng: 1 til hver i flertallet. Står det likt, får ingen.';
+const VALG = 'Poeng: 4 til hver i flertallet. Står det likt, får ingen.';
 const RANG = 'Poeng (0–4) etter hvor nær du er snittet. Blir dere enige om en felles liste, gjelder den i stedet.';
+const STRENGT = ' Bare svært like svar gir mye: 4 poeng krever nesten helt likt.';
 const GJETT = 'Er dere to, gjetter dere også hva den andre svarte, og får 0–4 poeng etter hvor nær dere er. Med flere gis poeng for å svare likt.';
 export const REGLER = {
   flagg: ['Alle velger i hemmelighet om egenskapen er et rødt eller grønt flagg.', VALG],
@@ -356,19 +357,19 @@ export const REGLER = {
   ranking: ['Sorter åtte ting fra øverst til nederst, og sammenlign listene.', RANG],
   blind: ['Tingene kommer én om gangen. Plasser hver av dem uten å vite hva som kommer. Plassen kan ikke endres.', RANG],
   skjult: ['Ranger tingene først. Etterpå får dere vite hva rangeringen egentlig gjaldt.', RANG],
-  enig: ['Si med et tall hvor enig du er, og gjett hva de andre svarer.', 'Poeng (0–3) etter hvor godt du gjetter.'],
+  enig: ['Si med et tall hvor enig du er, og gjett hva de andre svarer.', 'Poeng: 4 for blink, 3 for én unna, 1 for to unna.'],
   pris: ['Si hvor mye du må få betalt for å gjøre det.', GJETT],
   bort: ['Fire ting. Velg den som skal forsvinne for alltid.', VALG],
   bytt: ['Tre ting: behold én, bytt én og kast én.', GJETT],
   oy: ['Velg tre av åtte ting dere vil ha med.', GJETT],
-  hundre: ['Fordel hundre poeng på fire ting etter hva som betyr mest.', GJETT],
-  auksjon: ['Tingene dukker opp én om gangen. Dere har 20 $ hver og byr for å bygge deres eget utvalg.', 'Poeng: 2 til alle når auksjonen er ferdig.'],
+  hundre: ['Fordel hundre poeng på fire ting etter hva som betyr mest.', GJETT + STRENGT],
+  auksjon: ['Tingene dukker opp én om gangen. Dere har 20 $ hver og byr for å bygge deres eget utvalg.', 'Poeng: 4 til alle når auksjonen er ferdig.'],
   topp: ['Alle skriver fem svar i samme kategori. Målet er å skrive det samme som de andre.', 'Poeng etter hvor like listene er.'],
-  kart: ['Plasser seks ting på et kart med to akser.', 'Er dere to, lager dere etterpå et felles kart og får 0–4 poeng etter hvor nær ditt eget var. Med flere gis poeng for å svare likt.'],
-  forsvarer: ['Én får en tilfeldig side og forsvarer den i 30 sekunder. De andre avgjør om de ble overbevist.', 'Poeng: 1 til forsvareren hvis flertallet ble overbevist.'],
-  kjenner: ['Svar for deg selv, og gjett hva en annen svarer.', 'Poeng: 1 for riktig gjetting.'],
-  hjerne: ['Skriv ordet som binder to ord sammen. De nye ordene blir neste runde, til dere skriver det samme. Maks 8 forsøk.', 'Poeng: 3 til alle hvis dere treffer, ellers 1.'],
-  tegning: ['Dere tegner hver deres del av samme figur uten å se den andres.', 'Poeng: 2 til alle.'],
-  midt: ['Én ser et hemmelig punkt på en skala og skriver et hint uten tall. De andre gjetter punktet.', 'Poeng med én gjetter: 3 innen 5, 2 innen 10. Med flere: nærmest får 3, andre innen 5 får 2 og innen 10 får 1. Hintgiveren får 1 for hver som er innen 10.'],
+  kart: ['Plasser seks ting på et kart med to akser.', 'Er dere to, lager dere etterpå et felles kart og får 0–4 poeng etter hvor nær ditt eget var. Med flere gis poeng for å svare likt. Bare svært like kart gir mye.'],
+  forsvarer: ['Én får en tilfeldig side og forsvarer den i 30 sekunder. De andre avgjør om de ble overbevist.', 'Poeng: 4 til forsvareren hvis flertallet ble overbevist.'],
+  kjenner: ['Svar for deg selv, og gjett hva en annen svarer.', 'Poeng: 4 for riktig gjetting.'],
+  hjerne: ['Skriv ordet som binder to ord sammen. De nye ordene blir neste runde, til dere skriver det samme. Maks 8 forsøk.', 'Poeng: 4 til alle hvis dere treffer, ellers 1.'],
+  tegning: ['Dere tegner hver deres del av samme figur uten å se den andres.', 'Poeng: 4 til alle.'],
+  midt: ['Én ser et hemmelig punkt på en skala og skriver et hint uten tall. De andre gjetter punktet.', 'Poeng med én gjetter: 4 innen 5, 3 innen 10. Med flere: nærmest får 4, andre innen 5 får 3 og innen 10 får 2. Hintgiveren får opptil 4, etter hvor mange som er innen 10.'],
   egen: ['Dere skriver oppgavene selv i hemmelighet, og spiller dem etterpå.', 'Poeng etter reglene til spillet oppgaven hører til.']
 };
