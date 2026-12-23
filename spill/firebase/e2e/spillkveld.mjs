@@ -117,8 +117,8 @@ try {
   await score(p1);
   await tv.getByText('Dere er enige 3 av 6 ganger').waitFor();
   const pts = (await tv.locator('.points p b').allInnerTexts()).map(Number);
-  // Valgspillene gir 4 poeng til flertallet (3 × 4 = 12, ingen når to er uenige), og Forsvareren 4 til vinneren.
-  assert.deepEqual([...pts].sort((x, y) => x - y), [12, 16]);
+  // Valgspillene gir 2 poeng til flertallet (3 × 2 = 6, ingen når to er uenige), og Forsvareren 4 til vinneren.
+  assert.deepEqual([...pts].sort((x, y) => x - y), [6, 10]);
   await shot(tv, 'stilling');
   step('valgspillene gir poeng, Forsvareren ett ekstra, og stillingen teller 3 av 6');
 

@@ -343,7 +343,7 @@ export const JULTASKS = Object.entries(JUL).flatMap(([spill, rows]) => rows.map(
 }));
 
 /** Reglene mobilene kan lese før de velger: hvordan man spiller, og hva som gir poeng. */
-const VALG = 'Poeng: 4 til hver i flertallet. Står det likt, får ingen.';
+const VALG = 'Poeng: 2 til hver i flertallet. Står det likt, får ingen.';
 const RANG = 'Poeng (0–4) etter hvor nær du er snittet. Blir dere enige om en felles liste, gjelder den i stedet.';
 const STRENGT = ' Bare svært like svar gir mye: 4 poeng krever nesten helt likt.';
 const GJETT = 'Er dere to, gjetter dere også hva den andre svarte, og får 0–4 poeng etter hvor nær dere er. Med flere gis poeng for å svare likt.';
