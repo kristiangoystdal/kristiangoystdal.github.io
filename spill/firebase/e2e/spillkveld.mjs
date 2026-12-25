@@ -503,6 +503,32 @@ try {
   await skriv(['fjell', 'fjell', 'fjell', 'fjell']); await big.locator('.host.agree').waitFor();
   await score(all[0], big); await klar(all); await all[0].locator('.word input').waitFor(); await bigStop();
   step('flere runder av samme spill til man går ut i menyen');
+  // Svarer ikke ordboka, spilles det videre, og ordene må være helt like.
+  for (const p of all) await p.route('https://ord.uib.no/**', (r) => r.fulfill({ status: 500, body: '' }));
+  await big.context().route('https://ord.uib.no/**', (r) => r.fulfill({ status: 500, body: '' }));
+  await big.route('https://ord.uib.no/**', (r) => r.fulfill({ status: 500, body: '' }));
+  await enter('hjerne', big, bigPhones);
+  await skriv(['bil', 'biler', 'bil', 'bil']); await big.getByText('Forsøk 2 av 8').waitFor();
+  await skriv(['sol', 'sol', 'sol', 'sol']); await big.locator('.host.agree').waitFor(); await bigStop();
+  step('ordboka svarer ikke: bare helt like ord');
+  // Overrask oss fortsetter med nye tilfeldige spill, ikke tilbake til avstemningen.
+  await klar(all); for (const p of all) await p.locator('[data-vote=mix]').click();
+  await big.locator('.round, .ranking').first().waitFor();
+  for (let i = 0; i < 3; i++) {
+    await menuTap(all[0], 'Bytt oppgave'); await big.locator('.round, .ranking').first().waitFor();
+    assert.equal(await big.locator('.games').count(), 0);
+  }
+  await bigStop(); await klar(all); await all[0].locator('.ballot').waitFor();
+  assert.equal(await big.locator('.games .pips em').count(), 0);
+  for (const p of all) await p.locator('[data-vote=dom]').click();
+  await big.locator('.round').waitFor();
+  for (let i = 0; i < 3; i++) {
+    for (const p of all) await p.locator('.choice').nth(0).click();
+    await big.locator('.verdict').waitFor(); await klar(all); await big.locator('.verdict').waitFor({ state: 'detached' });
+    assert.match(await big.locator('.game-name').innerText(), /Hverdagsdomstolen/);
+  }
+  await bigStop();
+  step('Overrask oss og tre runder på rad, og ut igjen via menyen');
   await bigStart('forsvarer');
   await Promise.any(all.map((p) => p.getByRole('button', { name: 'Ferdig', exact: true }).click()));
   await big.locator('.side').nth(3).waitFor(); for (const p of all) await p.getByText(/Ble du overbevist|Nå dømmer de andre/).waitFor();

@@ -113,6 +113,33 @@ test('samme ord: bøyninger og skrivefeil, men ikke to ekte ord', async () => {
   const uten = await O.nokler(['bil', 'biler'], async () => null); assert.notEqual(uten('bil'), uten('biler'));
   assert(H.neste(H.ny(['Is', 'Tog']), { a: 'bil', b: 'Biler' }, Math.random, k).klart);
 });
+test('skrivefeil: grenser etter lengde, første bokstav og byttede naboer', () => {
+  assert(!O.skrivefeil('hest', 'hets'));                 // under fem bokstaver: ingen feil
+  assert(O.skrivefeil('banan', 'bnaan'));                // to nabobokstaver byttet er én feil
+  assert(!O.skrivefeil('banan', 'bnnaa'));
+  assert(!O.skrivefeil('banan', 'nanan'));               // første bokstav må stemme
+  assert(O.skrivefeil('restaurant', 'restuarnat'));      // to feil når begge har minst ni
+  assert(!O.skrivefeil('sjokolade', 'sjokkkkade'));
+  assert.equal(O.avstand('', 'abc'), 3); assert.equal(O.avstand('abc', 'abc'), 0);
+});
+test('ordoppslag: svaret tolkes, og feil gir null', async () => {
+  const ekte = globalThis.fetch;
+  try {
+    let url; globalThis.fetch = async (u) => { url = u; return { ok: true, json: async () => ({ articles: { bm: [1, 2], nn: [1] } }) }; };
+    assert.deepEqual(await O.slaOpp('blåbær'), ['bm1', 'bm2', 'nn1']); assert(url.includes('bl%C3%A5b%C3%A6r'));
+    globalThis.fetch = async () => ({ ok: false }); assert.equal(await O.slaOpp('bil'), null);
+    globalThis.fetch = async () => { throw new Error('nett'); }; assert.equal(await O.slaOpp('bil'), null);
+    globalThis.fetch = async () => ({ ok: true, json: async () => ({}) }); assert.equal(await O.slaOpp('bil'), null);
+  } finally { globalThis.fetch = ekte; }
+});
+test('samme hjerne: poeng til par, alle må treffe, og åtte forsøk', () => {
+  assert.deepEqual(H.like({ a: 'x', b: 'x', c: 'y', d: 'y' }), { a: 1, b: 1, c: 1, d: 1 });
+  assert.deepEqual(H.like({ a: 'x', b: 'y', c: 'z' }), { a: 0, b: 0, c: 0 });
+  assert(!H.neste(H.ny(['Is', 'Tog']), { a: 'x', b: 'x', c: 'x', d: 'y' }).klart);
+  assert(H.neste(H.ny(['Is', 'Tog']), { a: 'x', b: 'X', c: 'x!', d: ' x ' }).klart);
+  let h = H.ny(['Is', 'Tog']); for (let i = 0; i < H.MAKS; i++) h = H.neste(h, { a: 'p' + i, b: 'p' + i, c: 'q' + i });
+  assert(h.ferdig && !h.klart); assert.equal(h.fasit, null);
+});
 test('halv tegning: grupper på to og tre, og bare gyldige streker', () => {
   for (let n = 2; n <= 8; n++) { const p = 'abcdefgh'.slice(0, n).split(''), g = D.grupper(p); assert.deepEqual(g.flat().sort(), p); assert(g.every((x) => x.length === 2 || x.length === 3)); for (const s of p) assert(D.del(g, s).navn); }
   assert.equal(D.del([['a', 'b']], 'c'), null);
