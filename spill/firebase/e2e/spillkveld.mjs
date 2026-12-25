@@ -51,7 +51,9 @@ const stopAll = async (p) => { await menuTap(p, 'Til oversikten'); await p.getBy
 const score = async (p, t = tv) => { await menuTap(p, 'Vis stillingen'); await t.locator('.score').waitFor(); };
 /** Alle melder seg klare, og stemmer på spillet. */
 const enter = async (g, t = tv, phones = duo) => {
-  await klar(phones);
+  // Etter en runde fortsetter samme spill, så et annet spill velges med «Bytt spill».
+  if (await phones[0].locator('.bytt-spill').count()) await phones[0].locator('.bytt-spill').click();
+  else await klar(phones);
   for (const p of phones) await p.locator(`[data-vote=${g}]`).click();
   await t.locator('.round, .ranking').first().waitFor();
 };
@@ -464,13 +466,12 @@ try {
   await shot(big, 'fire-uenige');
   await klar(ph); await big.locator('.foot .wait').filter({ hasText: 'Di' }).waitFor(); assert.equal(await big.locator('.foot .wait').count(), 1);
   // Den som kom til midt i runden, melder seg klar sammen med de andre.
-  await klar([late]); await late.locator('.ballot').waitFor();
-  for (const p of [...ph, late]) await p.locator('[data-vote=flagg]').click();
+  await klar([late]); await late.locator('.choice').nth(1).waitFor();
   const all = [...ph, late]; bigPhones = all;
   for (const p of all) await p.locator('.choice').nth(1).click();
   await big.locator('.host.agree').waitFor();
-  // Alle klare etter runden: ny avstemning. Uavgjort trekkes.
-  await klar(all); await all[3].locator('.ballot').waitFor();
+  // Bytt spill etter runden: ny avstemning. Uavgjort trekkes.
+  await all[0].locator('.bytt-spill').click(); await all[3].locator('.ballot').waitFor();
   for (const [n, p] of all.entries()) await p.locator(`[data-vote=${n % 2 ? 'dom' : 'teller'}]`).click();
   await all[0].locator('.choice').first().waitFor(); assert.match(await big.locator('.game-name').innerText(), /Hverdagsdomstolen|Teller det/);
   await stopAll(ph[0]);

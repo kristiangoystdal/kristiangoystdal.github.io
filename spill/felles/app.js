@@ -925,6 +925,7 @@ registrer(createApp({
       hopp: () => { if (playing.value) next(); },
       stopp: () => { if (st.value.phase !== 'menu') toMenu(); },
       stilling: () => { if (!playing.value) toScore(); },
+      velg: () => { if (FERDIG.includes(st.value.phase) && full.value) toVote(); },
       ferdig: () => judge(),
       krangel: () => { if (st.value.phase === 'lists' && st.value.rank.fight === null && sim.value < 100) fight(); },
       ferdigkrangel: () => { if (st.value.phase === 'lists') endFight(); },
@@ -1025,14 +1026,15 @@ registrer(createApp({
       clearTimeout(revealTimer);
       if (screen.value === 'host' && st.value.phase === 'ask' && allIn.value) revealTimer = setTimeout(reveal, WAIT.reveal);
     });
-    // Alle klare: avstemning, eller Start-knappen når dere er inne i ett spill. Alle har stemt: vinneren starter.
+    // Alle klare: neste runde etter en runde, ellers avstemning eller start av spillet dere er inne i. Alle har stemt: vinneren starter.
     let readyTimer = null;
     watch(() => [screen.value, st.value.phase, st.value.round, st.value.home, allReady.value, allVoted.value, leaders.value.join()].join('|'), () => {
       clearTimeout(readyTimer);
       if (screen.value !== 'host') return;
       const home = st.value.phase === 'menu' && st.value.home;
       if (allReady.value && home) readyTimer = setTimeout(() => { setState({ home: null }); nextTask(home); }, WAIT.ready);
-      else if (allReady.value && st.value.mode === 'egen' && ['reveal', 'formreveal'].includes(st.value.phase)) readyTimer = setTimeout(() => egenNeste(false), WAIT.ready);
+      // Etter en runde fortsetter dere med det samme (egen modus, «Overrask oss» eller ett spill).
+      else if (allReady.value && st.value.mode && FERDIG.includes(st.value.phase)) readyTimer = setTimeout(next, WAIT.ready);
       else if (allReady.value) readyTimer = setTimeout(toVote, WAIT.ready);
       else if (allVoted.value) readyTimer = setTimeout(() => nextTask(pick(leaders.value)), WAIT.vote);
     });
