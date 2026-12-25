@@ -35,7 +35,7 @@ const open = async (w, h, at = '') => {
   page.on('pageerror', (e) => problems.push(e.message));
   // Ordboka i Samme hjerne byttes ut, så testen ikke er avhengig av nettet.
   await page.route('https://ord.uib.no/**', (r) => {
-    const w = new URL(r.request().url()).searchParams.get('w'), id = { biler: 'bil', sjokolde: null }[w];
+    const w = new URL(r.request().url()).searchParams.get('w'), id = { zbiler: 'zbil', zsjokolde: null }[w];
     r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ articles: { bm: id === null ? [] : [id || w] } }) });
   });
   await page.goto(URL_.replace('?', at + '?'));
@@ -493,14 +493,14 @@ try {
   await enter('hjerne', big, bigPhones);
   const skriv = async (words) => { for (const [n, p] of all.entries()) { await p.locator('.word input').fill(words[n]); await p.getByRole('button', { name: 'Send ordet' }).click(); } };
   const poeng = async () => Object.values(JSON.parse(await admin(`rom/${bigCode}/spillkveld/state`)).points.hjerne);
-  await skriv(['bil', 'Biler', 'katt', 'hund']);
+  await skriv(['zbil', 'Zbiler', 'zkatt', 'zhund']);
   await big.getByText('Forsøk 2 av 8').waitFor(); assert.deepEqual(await poeng(), [1, 1, 0, 0]);
-  await skriv(['sjokolade', 'sjokolade', 'Sjokolade', 'sjokolde']);
+  await skriv(['zsjokolade', 'zsjokolade', 'Zsjokolade', 'zsjokolde']);
   await big.locator('.host.agree').waitFor(); assert.deepEqual(await poeng(), [5, 5, 4, 4]);
   step('Samme hjerne med fire: poeng underveis, bøyning og skrivefeil, og alle må treffe');
   // Samme spill fortsetter, også etter en titt på stillingen.
   await klar(all); await all[0].locator('.word input').waitFor();
-  await skriv(['fjell', 'fjell', 'fjell', 'fjell']); await big.locator('.host.agree').waitFor();
+  await skriv(['zfjell', 'zfjell', 'zfjell', 'zfjell']); await big.locator('.host.agree').waitFor();
   await score(all[0], big); await klar(all); await all[0].locator('.word input').waitFor(); await bigStop();
   step('flere runder av samme spill til man går ut i menyen');
   // Svarer ikke ordboka, spilles det videre, og ordene må være helt like.
@@ -508,8 +508,8 @@ try {
   await big.context().route('https://ord.uib.no/**', (r) => r.fulfill({ status: 500, body: '' }));
   await big.route('https://ord.uib.no/**', (r) => r.fulfill({ status: 500, body: '' }));
   await enter('hjerne', big, bigPhones);
-  await skriv(['bil', 'biler', 'bil', 'bil']); await big.getByText('Forsøk 2 av 8').waitFor();
-  await skriv(['sol', 'sol', 'sol', 'sol']); await big.locator('.host.agree').waitFor(); await bigStop();
+  await skriv(['zbil', 'zbiler', 'zbil', 'zbil']); await big.getByText('Forsøk 2 av 8').waitFor();
+  await skriv(['zsol', 'zsol', 'zsol', 'zsol']); await big.locator('.host.agree').waitFor(); await bigStop();
   step('ordboka svarer ikke: bare helt like ord');
   // Overrask oss fortsetter med nye tilfeldige spill, ikke tilbake til avstemningen.
   await klar(all); for (const p of all) await p.locator('[data-vote=mix]').click();
