@@ -24,6 +24,8 @@ const shots = process.env.SHOTS;
 /** Leser databasen i emulatoren utenom reglene. */
 const admin = async (path) => (await (await fetch(`http://127.0.0.1:9000/${path}.json?ns=demo-minigames-default-rtdb`, { headers: { Authorization: 'Bearer owner' } })).json());
 
+// Bare til opplysning: slipper den ekte ordboka inn kall fra nettsiden?
+try { const r = await fetch('https://ord.uib.no/api/articles?w=biler&dict=bm,nn&scope=ei', { headers: { Origin: 'https://kristiangoystdal.github.io' }, signal: AbortSignal.timeout(8000) }); console.log('ord.uib.no', r.status, 'CORS:', r.headers.get('access-control-allow-origin'), await r.text()); } catch (e) { console.log('ord.uib.no svarte ikke:', e.message); }
 const browser = await chromium.launch();
 const problems = [];
 const open = async (w, h, at = '') => {
@@ -31,6 +33,11 @@ const open = async (w, h, at = '') => {
   page.setDefaultTimeout(15000);
   await page.addInitScript(() => { window.__sfx = []; });
   page.on('pageerror', (e) => problems.push(e.message));
+  // Ordboka i Samme hjerne byttes ut, så testen ikke er avhengig av nettet.
+  await page.route('https://ord.uib.no/**', (r) => {
+    const w = new URL(r.request().url()).searchParams.get('w'), id = { biler: 'bil', sjokolde: null }[w];
+    r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ articles: { bm: id === null ? [] : [id || w] } }) });
+  });
   await page.goto(URL_.replace('?', at + '?'));
   return page;
 };
@@ -483,6 +490,19 @@ try {
   await late.locator('.choice').nth(3).waitFor(); assert.equal(await late.locator('.choice').count(), 4);
   for (const p of all) await p.locator('.choice').nth(2).click();
   await big.locator('.host.agree').waitFor(); await bigStop();
+  await enter('hjerne', big, bigPhones);
+  const skriv = async (words) => { for (const [n, p] of all.entries()) { await p.locator('.word input').fill(words[n]); await p.getByRole('button', { name: 'Send ordet' }).click(); } };
+  const poeng = async () => Object.values(JSON.parse(await admin(`rom/${bigCode}/spillkveld/state`)).points.hjerne);
+  await skriv(['bil', 'Biler', 'katt', 'hund']);
+  await big.getByText('Forsøk 2 av 8').waitFor(); assert.deepEqual(await poeng(), [1, 1, 0, 0]);
+  await skriv(['sjokolade', 'sjokolade', 'Sjokolade', 'sjokolde']);
+  await big.locator('.host.agree').waitFor(); assert.deepEqual(await poeng(), [5, 5, 4, 4]);
+  step('Samme hjerne med fire: poeng underveis, bøyning og skrivefeil, og alle må treffe');
+  // Samme spill fortsetter, også etter en titt på stillingen.
+  await klar(all); await all[0].locator('.word input').waitFor();
+  await skriv(['fjell', 'fjell', 'fjell', 'fjell']); await big.locator('.host.agree').waitFor();
+  await score(all[0], big); await klar(all); await all[0].locator('.word input').waitFor(); await bigStop();
+  step('flere runder av samme spill til man går ut i menyen');
   await bigStart('forsvarer');
   await Promise.any(all.map((p) => p.getByRole('button', { name: 'Ferdig', exact: true }).click()));
   await big.locator('.side').nth(3).waitFor(); for (const p of all) await p.getByText(/Ble du overbevist|Nå dømmer de andre/).waitFor();

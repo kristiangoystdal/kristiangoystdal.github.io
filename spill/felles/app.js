@@ -600,8 +600,8 @@ registrer(createApp({
       slarOpp = true;
       const forsok = () => `${st.value.phase}|${st.value.round}|${hjerne.value && hjerne.value.steg}`, for_ = forsok();
       const svar = Object.fromEntries(ids.value.map((x) => [x, hjerneOrd(x)]));
-      // Ordboka spørres om bøyninger. Testene går uten nett, og da må ordene være like.
-      const nokkel = await O.nokler(Object.values(svar), EMU ? async () => null : O.slaOpp);
+      // Ordboka spørres om bøyninger. Svarer den ikke, må ordene være like.
+      const nokkel = await O.nokler(Object.values(svar));
       slarOpp = false;
       // Noen kan ha byttet oppgave eller gått ut mens vi ventet.
       if (forsok() !== for_) return;
