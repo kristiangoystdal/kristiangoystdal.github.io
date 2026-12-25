@@ -8,6 +8,7 @@ import * as T from './turn.js';
 import * as K from './trekk.js';
 import * as E from './egen.js';
 import * as H from './hjerne.js';
+import * as O from './ord.js';
 import * as D from './tegn.js';
 import * as M from './midt.js';
 import { sfx, setMuted, unlock, lydkontekst } from './sound.js';
@@ -593,11 +594,20 @@ registrer(createApp({
       return setState(m.steg === 'ferdig' ? { midt: m, phase: 'midtferdig', points: midtPoeng(s, m), stats: { ...s.stats, [s.game]: { n: old.n + 1, sum: old.sum + M.fasit(m).pct } } } : { midt: m });
     }
     /** Alle har svart på dette forsøket i Samme hjerne. */
-    function hjerneNeste() {
-      if (!hjerneAllIn.value) return;
-      const svar = Object.fromEntries(ids.value.map((x) => [x, hjerneOrd(x)])), h = H.neste(hjerne.value, svar);
+    let slarOpp = false;
+    async function hjerneNeste() {
+      if (slarOpp || !hjerneAllIn.value) return;
+      slarOpp = true;
+      const forsok = () => `${st.value.phase}|${st.value.round}|${hjerne.value && hjerne.value.steg}`, for_ = forsok();
+      const svar = Object.fromEntries(ids.value.map((x) => [x, hjerneOrd(x)]));
+      // Ordboka spørres om bøyninger. Testene går uten nett, og da må ordene være like.
+      const nokkel = await O.nokler(Object.values(svar), EMU ? async () => null : O.slaOpp);
+      slarOpp = false;
+      // Noen kan ha byttet oppgave eller gått ut mens vi ventet.
+      if (forsok() !== for_) return;
+      const h = H.neste(hjerne.value, svar, Math.random, nokkel);
       // Skriver noen likt uten at alle gjør det, får de ett poeng hver.
-      if (!h.klart) setState({ points: addPointsTo(st.value, H.like(svar)) });
+      if (!h.klart) setState({ points: addPointsTo(st.value, H.like(svar, nokkel)) });
       return setHjerne(h);
     }
     function setHjerne(h) {

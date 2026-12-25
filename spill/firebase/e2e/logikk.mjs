@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from '../../felles/turn.js';
 import * as H from '../../felles/hjerne.js';
+import * as O from '../../felles/ord.js';
 import * as M from '../../felles/midt.js';
 import * as D from '../../felles/tegn.js';
 import { GAMES, TASKS } from '../../felles/packs.js';
@@ -102,6 +103,15 @@ test('samme hjerne: likt ord vinner, ordene blir de neste, og brukte ord avvises
   // Likt antall trekkes, og de som skrev likt, får poeng.
   let n = 0; assert.deepEqual(H.neste(H.ny(['Is', 'Tog']), { a: 'x', b: 'y', c: 'z' }, () => 1 - n++ / 10).ord, ['z', 'y']);
   assert.deepEqual(H.like({ a: 'x', b: 'X!', c: 'y' }), { a: 1, b: 1, c: 0 });
+});
+test('samme ord: bøyninger og skrivefeil, men ikke to ekte ord', async () => {
+  const bok = { bil: ['bm1'], biler: ['bm1', 'bm2'], katt: ['bm3'], matt: ['bm4'], sjokolade: ['bm5'] };
+  const oppslag = async (o) => bok[o] || [];
+  const k = await O.nokler(['Bil', 'biler', 'katt', 'matt', 'sjokolade', 'sjokolde'], oppslag);
+  assert.equal(k('biler'), k('bil')); assert.notEqual(k('katt'), k('matt')); assert.equal(k('sjokolde'), k('Sjokolade'));
+  assert(!O.skrivefeil('katt', 'kart')); assert(!O.skrivefeil('hytte', 'nytte')); assert.equal(O.avstand('tur', 'tru'), 1);
+  const uten = await O.nokler(['bil', 'biler'], async () => null); assert.notEqual(uten('bil'), uten('biler'));
+  assert(H.neste(H.ny(['Is', 'Tog']), { a: 'bil', b: 'Biler' }, Math.random, k).klart);
 });
 test('halv tegning: grupper på to og tre, og bare gyldige streker', () => {
   for (let n = 2; n <= 8; n++) { const p = 'abcdefgh'.slice(0, n).split(''), g = D.grupper(p); assert.deepEqual(g.flat().sort(), p); assert(g.every((x) => x.length === 2 || x.length === 3)); for (const s of p) assert(D.del(g, s).navn); }
