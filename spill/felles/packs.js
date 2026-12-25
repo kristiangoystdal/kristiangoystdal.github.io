@@ -368,7 +368,7 @@ export const REGLER = {
   kart: ['Plasser seks ting på et kart med to akser.', 'Er dere to, lager dere etterpå et felles kart og får 0–4 poeng etter hvor nær ditt eget var. Med flere gis poeng for å svare likt. Bare svært like kart gir mye.'],
   forsvarer: ['Én får en tilfeldig side og forsvarer den i 30 sekunder. De andre avgjør om de ble overbevist.', 'Poeng: 4 til forsvareren hvis flertallet ble overbevist.'],
   kjenner: ['Svar for deg selv, og gjett hva en annen svarer.', 'Poeng: 4 for riktig gjetting.'],
-  hjerne: ['Skriv ordet som binder to ord sammen. De nye ordene blir neste runde, til dere skriver det samme. Maks 8 forsøk.', 'Poeng: 4 til alle hvis dere treffer, ellers 1.'],
+  hjerne: ['Skriv ordet som binder to ord sammen. De nye ordene blir neste runde, til dere skriver det samme. Maks 8 forsøk.', 'Alle må skrive det samme for å vinne. Poeng: 4 til alle ved treff, ellers 1. Skriver noen likt underveis, får de 1 poeng hver.', 'Bøyninger (bil og biler) og små skrivefeil regnes som samme ord. Ordoppslag: ordbøkene.no, Språkrådet og Universitetet i Bergen (CC BY 4.0).'],
   tegning: ['Dere tegner hver deres del av samme figur uten å se den andres.', 'Poeng: 4 til alle.'],
   midt: ['Én ser et hemmelig punkt på en skala og skriver et hint uten tall. De andre gjetter punktet.', 'Poeng med én gjetter: 4 innen 5, 3 innen 10. Med flere: nærmest får 4, andre innen 5 får 3 og innen 10 får 2. Hintgiveren får opptil 4, etter hvor mange som er innen 10.'],
   egen: ['Dere skriver oppgavene selv i hemmelighet, og spiller dem etterpå.', 'Poeng etter reglene til spillet oppgaven hører til.']

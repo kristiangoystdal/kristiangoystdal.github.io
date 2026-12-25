@@ -91,9 +91,9 @@
       <template v-else>
         <p class="status-line"><template v-if="st.phase === 'vote'"><b>Stem på neste spill.</b> {{ voteCount }} av {{ players.length }} har stemt.</template><template v-else>{{ readyCount }} av {{ players.length }} er klare. Når alle er klare, stemmer dere på spill.</template></p>
         <div class="games" :class="{ voting: st.phase === 'vote' }">
-          <div class="game mix" data-game="mix" :class="{ lead: allVoted && leaders.includes('mix') }"><b>Overrask oss</b><span>Et tilfeldig spill.</span><i class="pips"><em v-for="p in votersFor('mix')" :key="p.seat" :class="'c-' + p.seat">{{ p.name }}</em></i></div>
+          <div class="game mix" data-game="mix" :class="{ lead: allVoted && leaders.includes('mix') }"><b>Overrask oss</b><span>Et tilfeldig spill.</span></div>
           <div v-for="g in menu" :key="g.id" class="game-wrap">
-            <div class="game" :data-game="g.id" :class="{ lead: allVoted && leaders.includes(g.id) }"><b>{{ g.navn }}</b><span>{{ g.hjelp }}</span><i class="pips"><em v-for="p in votersFor(g.id)" :key="p.seat" :class="'c-' + p.seat">{{ p.name }}</em></i></div>
+            <div class="game" :data-game="g.id" :class="{ lead: allVoted && leaders.includes(g.id) }"><b>{{ g.navn }}</b><span>{{ g.hjelp }}</span></div>
           </div>
         </div>
       </template>

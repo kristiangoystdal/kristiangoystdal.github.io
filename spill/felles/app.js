@@ -8,6 +8,7 @@ import * as T from './turn.js';
 import * as K from './trekk.js';
 import * as E from './egen.js';
 import * as H from './hjerne.js';
+import * as O from './ord.js';
 import * as D from './tegn.js';
 import * as M from './midt.js';
 import { sfx, setMuted, unlock, lydkontekst } from './sound.js';
@@ -593,9 +594,21 @@ registrer(createApp({
       return setState(m.steg === 'ferdig' ? { midt: m, phase: 'midtferdig', points: midtPoeng(s, m), stats: { ...s.stats, [s.game]: { n: old.n + 1, sum: old.sum + M.fasit(m).pct } } } : { midt: m });
     }
     /** Alle har svart på dette forsøket i Samme hjerne. */
-    function hjerneNeste() {
-      if (!hjerneAllIn.value) return;
-      return setHjerne(H.neste(hjerne.value, Object.fromEntries(ids.value.map((x) => [x, hjerneOrd(x)]))));
+    let slarOpp = false;
+    async function hjerneNeste() {
+      if (slarOpp || !hjerneAllIn.value) return;
+      slarOpp = true;
+      const forsok = () => `${st.value.phase}|${st.value.round}|${hjerne.value && hjerne.value.steg}`, for_ = forsok();
+      const svar = Object.fromEntries(ids.value.map((x) => [x, hjerneOrd(x)]));
+      // Ordboka spørres om bøyninger. Svarer den ikke, må ordene være like.
+      const nokkel = await O.nokler(Object.values(svar));
+      slarOpp = false;
+      // Noen kan ha byttet oppgave eller gått ut mens vi ventet.
+      if (forsok() !== for_) return;
+      const h = H.neste(hjerne.value, svar, Math.random, nokkel);
+      // Skriver noen likt uten at alle gjør det, får de ett poeng hver.
+      if (!h.klart) setState({ points: addPointsTo(st.value, H.like(svar, nokkel)) });
+      return setHjerne(h);
     }
     function setHjerne(h) {
       const s = st.value, old = s.stats[s.game] || { n: 0, sum: 0 };
@@ -925,7 +938,6 @@ registrer(createApp({
       hopp: () => { if (playing.value) next(); },
       stopp: () => { if (st.value.phase !== 'menu') toMenu(); },
       stilling: () => { if (!playing.value) toScore(); },
-      velg: () => { if (FERDIG.includes(st.value.phase) && full.value) toVote(); },
       ferdig: () => judge(),
       krangel: () => { if (st.value.phase === 'lists' && st.value.rank.fight === null && sim.value < 100) fight(); },
       ferdigkrangel: () => { if (st.value.phase === 'lists') endFight(); },
@@ -1033,8 +1045,9 @@ registrer(createApp({
       if (screen.value !== 'host') return;
       const home = st.value.phase === 'menu' && st.value.home;
       if (allReady.value && home) readyTimer = setTimeout(() => { setState({ home: null }); nextTask(home); }, WAIT.ready);
-      // Etter en runde fortsetter dere med det samme (egen modus, «Overrask oss» eller ett spill).
-      else if (allReady.value && st.value.mode && FERDIG.includes(st.value.phase)) readyTimer = setTimeout(next, WAIT.ready);
+      // Etter en runde fortsetter dere med det samme (egen modus, «Overrask oss» eller ett spill),
+      // også om dere har vært innom stillingen. «Til oversikten» i menyen går ut.
+      else if (allReady.value && st.value.mode && [...FERDIG, 'score'].includes(st.value.phase)) readyTimer = setTimeout(next, WAIT.ready);
       else if (allReady.value) readyTimer = setTimeout(toVote, WAIT.ready);
       else if (allVoted.value) readyTimer = setTimeout(() => nextTask(pick(leaders.value)), WAIT.vote);
     });

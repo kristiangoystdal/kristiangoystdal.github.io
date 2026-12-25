@@ -63,8 +63,7 @@ const komponenter = {
   /** Mobil: 👍 og 👎, og knappen som melder en klar. */
   EtterRunden: del({
     template: `<div v-if="kanVurdere && inRound" class="thumbs"><button v-for="[v, navn, tegn] in [['1', 'Bra oppgave', '👍'], ['-1', 'Dårlig oppgave', '👎']]" :key="v" type="button" :aria-label="navn" :class="{ on: minVurdering === v }" :aria-pressed="minVurdering === v" @click="vurder(v)">{{ tegn }}</button></div>
-      <klar-knapp v-if="canReady"></klar-knapp>
-      <button v-if="canReady && st.mode !== 'egen'" class="link bytt-spill" type="button" :disabled="sending" @click="command('velg')">Bytt spill</button>`
+      <klar-knapp v-if="canReady"></klar-knapp>`
   }),
   KlarKnapp: del({ props: { tekst: { default: 'Klar for neste' } }, template: `<button class="choice ready" type="button" :class="{ on: isReady(mySeat) }" :aria-pressed="isReady(mySeat)" :disabled="sending" @click="toggleReady">{{ isReady(mySeat) ? 'Du er klar' : tekst }}</button>` }),
   /** Mobil: velg ett av flere. v-model er plassen i listen. */

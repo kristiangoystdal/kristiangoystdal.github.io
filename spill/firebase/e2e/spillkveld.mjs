@@ -24,6 +24,8 @@ const shots = process.env.SHOTS;
 /** Leser databasen i emulatoren utenom reglene. */
 const admin = async (path) => (await (await fetch(`http://127.0.0.1:9000/${path}.json?ns=demo-minigames-default-rtdb`, { headers: { Authorization: 'Bearer owner' } })).json());
 
+// Bare til opplysning: slipper den ekte ordboka inn kall fra nettsiden?
+try { const r = await fetch('https://ord.uib.no/api/articles?w=biler&dict=bm,nn&scope=ei', { headers: { Origin: 'https://kristiangoystdal.github.io' }, signal: AbortSignal.timeout(8000) }); console.log('ord.uib.no', r.status, 'CORS:', r.headers.get('access-control-allow-origin'), await r.text()); } catch (e) { console.log('ord.uib.no svarte ikke:', e.message); }
 const browser = await chromium.launch();
 const problems = [];
 const open = async (w, h, at = '') => {
@@ -31,6 +33,11 @@ const open = async (w, h, at = '') => {
   page.setDefaultTimeout(15000);
   await page.addInitScript(() => { window.__sfx = []; });
   page.on('pageerror', (e) => problems.push(e.message));
+  // Ordboka i Samme hjerne byttes ut, så testen ikke er avhengig av nettet.
+  await page.route('https://ord.uib.no/**', (r) => {
+    const w = new URL(r.request().url()).searchParams.get('w'), id = { zbiler: 'zbil', zsjokolde: null }[w];
+    r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ articles: { bm: id === null ? [] : [id || w] } }) });
+  });
   await page.goto(URL_.replace('?', at + '?'));
   return page;
 };
@@ -51,9 +58,9 @@ const stopAll = async (p) => { await menuTap(p, 'Til oversikten'); await p.getBy
 const score = async (p, t = tv) => { await menuTap(p, 'Vis stillingen'); await t.locator('.score').waitFor(); };
 /** Alle melder seg klare, og stemmer på spillet. */
 const enter = async (g, t = tv, phones = duo) => {
-  // Etter en runde fortsetter samme spill, så et annet spill velges med «Bytt spill».
-  if (await phones[0].locator('.bytt-spill').count()) await phones[0].locator('.bytt-spill').click();
-  else await klar(phones);
+  // Etter en runde fortsetter samme spill, så et annet spill velges via oversikten.
+  if (await t.locator('.round, .ranking').count()) await stopAll(phones[0]);
+  await klar(phones);
   for (const p of phones) await p.locator(`[data-vote=${g}]`).click();
   await t.locator('.round, .ranking').first().waitFor();
 };
@@ -356,7 +363,7 @@ try {
   await p1.locator('.word input').fill(start2[0].toUpperCase()); await p1.getByText('Ordet er brukt').waitFor(); assert(await p1.getByRole('button', { name: 'Send ordet' }).isDisabled());
   await ord(p1, '<b>hei</b>'); await p1.getByText('Venter på Bo').waitFor(); assert(!(await tv.locator('body').innerText()).includes('hei'));
   await p1.reload(); await p1.getByText('Venter på Bo').waitFor(); await ord(p2, 'Testord');
-  await tv.locator('.pair span').filter({ hasText: 'Testord' }).waitFor(); assert.deepEqual(await tv.locator('.pair span').allInnerTexts(), ['<b>hei</b>', 'Testord']);
+  await tv.locator('.pair span').filter({ hasText: 'Testord' }).waitFor(); assert.deepEqual((await tv.locator('.pair span').allInnerTexts()).sort(), ['<b>hei</b>', 'Testord'].sort());
   await shot(tv, 'hjerne'); await shot(p1, 'mobil-hjerne'); await tv.reload(); await tv.getByText('Forsøk 2 av 8').waitFor();
   await ord(p1, 'Bølge'); await ord(p2, 'bølge'); await tv.locator('.verdict').filter({ hasText: '«Bølge» på 2 forsøk' }).waitFor(); await tv.locator('.host.agree').waitFor(); await shot(tv, 'hjerne-ferdig');
   await stopAll(p1); await enter('hjerne');
@@ -451,7 +458,7 @@ try {
   for (const [n, p] of ph.entries()) { await join_(p, bigCode, ['Ada', 'Bo', 'Cy'][n]); await p.getByText(/Venter på flere|Når alle er klare/).waitFor(); }
   await klar(ph); await ph[0].locator('.ballot').waitFor();
   await big.locator('.games.voting').waitFor(); await ph[0].locator('[data-vote=men]').click(); await ph[1].locator('[data-vote=flagg]').click();
-  await big.getByText('2 av 3 har stemt').waitFor(); assert.equal(await big.locator('[data-game=men] .pips em').innerText(), 'Ada'); await shot(big, 'avstemning'); await shot(ph[2], 'mobil-stem');
+  await big.getByText('2 av 3 har stemt').waitFor(); assert.equal(await big.locator('.games .pips em').count(), 0); await shot(big, 'avstemning'); await shot(ph[2], 'mobil-stem');
   await ph[2].locator('[data-vote=flagg]').click();
   const bigStart = (g) => enter(g, big, bigPhones), bigStop = () => stopAll(ph[0]);
   await ph[2].locator('.choice').first().waitFor();
@@ -470,8 +477,8 @@ try {
   const all = [...ph, late]; bigPhones = all;
   for (const p of all) await p.locator('.choice').nth(1).click();
   await big.locator('.host.agree').waitFor();
-  // Bytt spill etter runden: ny avstemning. Uavgjort trekkes.
-  await all[0].locator('.bytt-spill').click(); await all[3].locator('.ballot').waitFor();
+  // Ut til oversikten etter runden: ny avstemning. Uavgjort trekkes.
+  await stopAll(all[0]); await klar(all); await all[3].locator('.ballot').waitFor();
   for (const [n, p] of all.entries()) await p.locator(`[data-vote=${n % 2 ? 'dom' : 'teller'}]`).click();
   await all[0].locator('.choice').first().waitFor(); assert.match(await big.locator('.game-name').innerText(), /Hverdagsdomstolen|Teller det/);
   await stopAll(ph[0]);
@@ -483,6 +490,45 @@ try {
   await late.locator('.choice').nth(3).waitFor(); assert.equal(await late.locator('.choice').count(), 4);
   for (const p of all) await p.locator('.choice').nth(2).click();
   await big.locator('.host.agree').waitFor(); await bigStop();
+  await enter('hjerne', big, bigPhones);
+  const skriv = async (words) => { for (const [n, p] of all.entries()) { await p.locator('.word input').fill(words[n]); await p.getByRole('button', { name: 'Send ordet' }).click(); } };
+  const poeng = async () => Object.values(JSON.parse(await admin(`rom/${bigCode}/spillkveld/state`)).points.hjerne);
+  await skriv(['zbil', 'Zbiler', 'zkatt', 'zhund']);
+  await big.getByText('Forsøk 2 av 8').waitFor(); assert.deepEqual(await poeng(), [1, 1, 0, 0]);
+  await skriv(['zsjokolade', 'zsjokolade', 'Zsjokolade', 'zsjokolde']);
+  await big.locator('.host.agree').waitFor(); assert.deepEqual(await poeng(), [5, 5, 4, 4]);
+  step('Samme hjerne med fire: poeng underveis, bøyning og skrivefeil, og alle må treffe');
+  // Samme spill fortsetter, også etter en titt på stillingen.
+  await klar(all); await all[0].locator('.word input').waitFor();
+  await skriv(['zfjell', 'zfjell', 'zfjell', 'zfjell']); await big.locator('.host.agree').waitFor();
+  await score(all[0], big); await klar(all); await all[0].locator('.word input').waitFor(); await bigStop();
+  step('flere runder av samme spill til man går ut i menyen');
+  // Svarer ikke ordboka, spilles det videre, og ordene må være helt like.
+  for (const p of all) await p.route('https://ord.uib.no/**', (r) => r.fulfill({ status: 500, body: '' }));
+  await big.context().route('https://ord.uib.no/**', (r) => r.fulfill({ status: 500, body: '' }));
+  await big.route('https://ord.uib.no/**', (r) => r.fulfill({ status: 500, body: '' }));
+  await enter('hjerne', big, bigPhones);
+  await skriv(['zbil', 'zbiler', 'zbil', 'zbil']); await big.getByText('Forsøk 2 av 8').waitFor();
+  await skriv(['zsol', 'zsol', 'zsol', 'zsol']); await big.locator('.host.agree').waitFor(); await bigStop();
+  step('ordboka svarer ikke: bare helt like ord');
+  // Overrask oss fortsetter med nye tilfeldige spill, ikke tilbake til avstemningen.
+  await klar(all); for (const p of all) await p.locator('[data-vote=mix]').click();
+  await big.locator('.round, .ranking').first().waitFor();
+  for (let i = 0; i < 3; i++) {
+    await menuTap(all[0], 'Bytt oppgave'); await big.locator('.round, .ranking').first().waitFor();
+    assert.equal(await big.locator('.games').count(), 0);
+  }
+  await bigStop(); await klar(all); await all[0].locator('.ballot').waitFor();
+  assert.equal(await big.locator('.games .pips em').count(), 0);
+  for (const p of all) await p.locator('[data-vote=dom]').click();
+  await big.locator('.round').waitFor();
+  for (let i = 0; i < 3; i++) {
+    for (const p of all) await p.locator('.choice').nth(0).click();
+    await big.locator('.verdict').waitFor(); await klar(all); await big.locator('.verdict').waitFor({ state: 'detached' });
+    assert.match(await big.locator('.game-name').innerText(), /Hverdagsdomstolen/);
+  }
+  await bigStop();
+  step('Overrask oss og tre runder på rad, og ut igjen via menyen');
   await bigStart('forsvarer');
   await Promise.any(all.map((p) => p.getByRole('button', { name: 'Ferdig', exact: true }).click()));
   await big.locator('.side').nth(3).waitFor(); for (const p of all) await p.getByText(/Ble du overbevist|Nå dømmer de andre/).waitFor();
@@ -518,7 +564,10 @@ try {
   await big.locator('.verdict b').filter({ hasText: '100 % treff' }).waitFor(); await shot(big, 'fire-kjenner'); await bigStop();
   await bigStart('hjerne');
   for (const [n, p] of all.entries()) { await p.locator('.word input').fill(n < 3 ? 'Flertall' : 'Alene'); await p.getByRole('button', { name: 'Send ordet' }).click(); }
-  await big.getByText('«Flertall» på 1 forsøk').waitFor(); await shot(big, 'fire-hjerne'); await bigStop();
+  // Tre av fire er ikke nok: alle må treffe.
+  await big.getByText('Forsøk 2 av 8').waitFor(); assert.equal(await big.locator('.verdict').count(), 0);
+  for (const p of all) { await p.locator('.word input').fill('Enighet'); await p.getByRole('button', { name: 'Send ordet' }).click(); }
+  await big.getByText('«Enighet» på 2 forsøk').waitFor(); await shot(big, 'fire-hjerne'); await bigStop();
   await bigStart('tegning');
   for (const p of all) { await p.locator('.pad').waitFor(); const b = await p.locator('.pad').boundingBox(); await p.mouse.move(b.x + 80, b.y + 20); await p.mouse.down(); await p.mouse.move(b.x + 200, b.y + 150, { steps: 5 }); await p.mouse.up(); await p.getByRole('button', { name: 'Ferdig', exact: true }).click(); }
   await big.locator('.figures figure').nth(1).waitFor(); assert.equal(await big.locator('.figures path').count(), 4); await shot(big, 'fire-tegning'); await bigStop();

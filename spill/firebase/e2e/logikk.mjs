@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from '../../felles/turn.js';
 import * as H from '../../felles/hjerne.js';
+import * as O from '../../felles/ord.js';
 import * as M from '../../felles/midt.js';
 import * as D from '../../felles/tegn.js';
 import { GAMES, TASKS } from '../../felles/packs.js';
@@ -93,12 +94,51 @@ test('kjenner du meg: alle gjetter på den neste, og den som har gått, teller i
 test('samme hjerne: likt ord vinner, ordene blir de neste, og brukte ord avvises', () => {
   let h = H.ny(['Fjell', 'Kaffe']);
   assert.equal(H.les('{"s":1,"t":"Hytte"}', h), 'Hytte'); assert.equal(H.les('{"s":2,"t":"Hytte"}', h), null); assert.equal(H.les('{"s":1,"t":" kaffe! "}', h), null); assert.equal(H.les('tull', h), null); assert.equal(H.les('null', h), null);
-  h = H.neste(h, { a: 'Hytte', b: 'Termos' }); assert.deepEqual(h.ord, ['Hytte', 'Termos']); assert.equal(h.steg, 2); assert(!h.ferdig); assert.equal(H.feil('hytte', h), 'brukt'); assert.equal(H.feil('x'.repeat(21), h), 'lang');
+  h = H.neste(h, { a: 'Hytte', b: 'Termos' }, () => 0); assert.deepEqual(h.ord, ['Hytte', 'Termos']); assert.equal(h.steg, 2); assert(!h.ferdig); assert.equal(H.feil('hytte', h), 'brukt'); assert.equal(H.feil('x'.repeat(21), h), 'lang');
   const v = H.neste(h, { a: 'Tur', b: 'tur!' }); assert(v.klart && v.ferdig); assert.equal(v.fasit, 'Tur');
   assert(H.godkjenn(h).klart); assert(!H.godkjenn(H.ny(['A1', 'B1'])).klart);
   let g = H.ny(['Is', 'Tog']); for (let i = 0; i < H.MAKS; i++) g = H.neste(g, { a: 'a' + i, b: 'b' + i }); assert(g.ferdig && !g.klart); assert.equal(g.historie.length, H.MAKS); assert(H.godkjenn(g).klart);
-  assert(H.neste(H.ny(['Is', 'Tog']), { a: 'x', b: 'x', c: 'y' }).klart); assert(!H.neste(H.ny(['Is', 'Tog']), { a: 'x', b: 'x', c: 'y', d: 'z' }).klart);
-  assert.deepEqual(H.neste(H.ny(['Is', 'Tog']), { a: 'z', b: 'x', c: 'y', d: 'x' }).ord, ['x', 'z']);
+  assert(H.neste(H.ny(['Is', 'Tog']), { a: 'x', b: 'x', c: 'X' }).klart); assert(!H.neste(H.ny(['Is', 'Tog']), { a: 'x', b: 'x', c: 'y' }).klart);
+  assert.deepEqual(H.neste(H.ny(['Is', 'Tog']), { a: 'z', b: 'x', c: 'y', d: 'x' }, () => 0).ord, ['x', 'z']);
+  // Likt antall trekkes, og de som skrev likt, får poeng.
+  let n = 0; assert.deepEqual(H.neste(H.ny(['Is', 'Tog']), { a: 'x', b: 'y', c: 'z' }, () => 1 - n++ / 10).ord, ['z', 'y']);
+  assert.deepEqual(H.like({ a: 'x', b: 'X!', c: 'y' }), { a: 1, b: 1, c: 0 });
+});
+test('samme ord: bøyninger og skrivefeil, men ikke to ekte ord', async () => {
+  const bok = { bil: ['bm1'], biler: ['bm1', 'bm2'], katt: ['bm3'], matt: ['bm4'], sjokolade: ['bm5'] };
+  const oppslag = async (o) => bok[o] || [];
+  const k = await O.nokler(['Bil', 'biler', 'katt', 'matt', 'sjokolade', 'sjokolde'], oppslag);
+  assert.equal(k('biler'), k('bil')); assert.notEqual(k('katt'), k('matt')); assert.equal(k('sjokolde'), k('Sjokolade'));
+  assert(!O.skrivefeil('katt', 'kart')); assert(!O.skrivefeil('hytte', 'nytte')); assert.equal(O.avstand('tur', 'tru'), 1);
+  const uten = await O.nokler(['bil', 'biler'], async () => null); assert.notEqual(uten('bil'), uten('biler'));
+  assert(H.neste(H.ny(['Is', 'Tog']), { a: 'bil', b: 'Biler' }, Math.random, k).klart);
+});
+test('skrivefeil: grenser etter lengde, første bokstav og byttede naboer', () => {
+  assert(!O.skrivefeil('hest', 'hets'));                 // under fem bokstaver: ingen feil
+  assert(O.skrivefeil('banan', 'bnaan'));                // to nabobokstaver byttet er én feil
+  assert(!O.skrivefeil('banan', 'bnnaa'));
+  assert(!O.skrivefeil('banan', 'nanan'));               // første bokstav må stemme
+  assert(O.skrivefeil('restaurant', 'restuarnat'));      // to feil når begge har minst ni
+  assert(!O.skrivefeil('sjokolade', 'sjokkkkade'));
+  assert.equal(O.avstand('', 'abc'), 3); assert.equal(O.avstand('abc', 'abc'), 0);
+});
+test('ordoppslag: svaret tolkes, og feil gir null', async () => {
+  const ekte = globalThis.fetch;
+  try {
+    let url; globalThis.fetch = async (u) => { url = u; return { ok: true, json: async () => ({ articles: { bm: [1, 2], nn: [1] } }) }; };
+    assert.deepEqual(await O.slaOpp('blåbær'), ['bm1', 'bm2', 'nn1']); assert(url.includes('bl%C3%A5b%C3%A6r'));
+    globalThis.fetch = async () => ({ ok: false }); assert.equal(await O.slaOpp('bil'), null);
+    globalThis.fetch = async () => { throw new Error('nett'); }; assert.equal(await O.slaOpp('bil'), null);
+    globalThis.fetch = async () => ({ ok: true, json: async () => ({}) }); assert.equal(await O.slaOpp('bil'), null);
+  } finally { globalThis.fetch = ekte; }
+});
+test('samme hjerne: poeng til par, alle må treffe, og åtte forsøk', () => {
+  assert.deepEqual(H.like({ a: 'x', b: 'x', c: 'y', d: 'y' }), { a: 1, b: 1, c: 1, d: 1 });
+  assert.deepEqual(H.like({ a: 'x', b: 'y', c: 'z' }), { a: 0, b: 0, c: 0 });
+  assert(!H.neste(H.ny(['Is', 'Tog']), { a: 'x', b: 'x', c: 'x', d: 'y' }).klart);
+  assert(H.neste(H.ny(['Is', 'Tog']), { a: 'x', b: 'X', c: 'x!', d: ' x ' }).klart);
+  let h = H.ny(['Is', 'Tog']); for (let i = 0; i < H.MAKS; i++) h = H.neste(h, { a: 'p' + i, b: 'p' + i, c: 'q' + i });
+  assert(h.ferdig && !h.klart); assert.equal(h.fasit, null);
 });
 test('halv tegning: grupper på to og tre, og bare gyldige streker', () => {
   for (let n = 2; n <= 8; n++) { const p = 'abcdefgh'.slice(0, n).split(''), g = D.grupper(p); assert.deepEqual(g.flat().sort(), p); assert(g.every((x) => x.length === 2 || x.length === 3)); for (const s of p) assert(D.del(g, s).navn); }
