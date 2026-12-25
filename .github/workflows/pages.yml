@@ -220,6 +220,9 @@ jobs:
           VITE_FIREBASE_API_KEY: ${{ secrets.SPILL_FIREBASE_API_KEY }}
           VITE_FIREBASE_APP_ID: ${{ secrets.SPILL_FIREBASE_APP_ID }}
 
+      - name: Tester for arenaen, spillmotorene og resten av siden
+        run: node --test .github/tests/*.test.mjs
+
       - name: Forsiden stemmer med homepage/pages.json
         run: node homepage/build.mjs --check
 
