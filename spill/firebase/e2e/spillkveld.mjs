@@ -564,7 +564,10 @@ try {
   await big.locator('.verdict b').filter({ hasText: '100 % treff' }).waitFor(); await shot(big, 'fire-kjenner'); await bigStop();
   await bigStart('hjerne');
   for (const [n, p] of all.entries()) { await p.locator('.word input').fill(n < 3 ? 'Flertall' : 'Alene'); await p.getByRole('button', { name: 'Send ordet' }).click(); }
-  await big.getByText('«Flertall» på 1 forsøk').waitFor(); await shot(big, 'fire-hjerne'); await bigStop();
+  // Tre av fire er ikke nok: alle må treffe.
+  await big.getByText('Forsøk 2 av 8').waitFor(); assert.equal(await big.locator('.verdict').count(), 0);
+  for (const p of all) { await p.locator('.word input').fill('Enighet'); await p.getByRole('button', { name: 'Send ordet' }).click(); }
+  await big.getByText('«Enighet» på 2 forsøk').waitFor(); await shot(big, 'fire-hjerne'); await bigStop();
   await bigStart('tegning');
   for (const p of all) { await p.locator('.pad').waitFor(); const b = await p.locator('.pad').boundingBox(); await p.mouse.move(b.x + 80, b.y + 20); await p.mouse.down(); await p.mouse.move(b.x + 200, b.y + 150, { steps: 5 }); await p.mouse.up(); await p.getByRole('button', { name: 'Ferdig', exact: true }).click(); }
   await big.locator('.figures figure').nth(1).waitFor(); assert.equal(await big.locator('.figures path').count(), 4); await shot(big, 'fire-tegning'); await bigStop();
