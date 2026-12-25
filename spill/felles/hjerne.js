@@ -19,12 +19,12 @@ export function les(raw, h) {
     return v && v.s === h.steg && typeof v.t === 'string' && !feil(v.t, h) ? rens(v.t) : null;
   } catch (e) { return null; }
 }
-/** Alle har svart. Mer enn halvparten på samme ord er nok, så med to må begge ha det. svar: { plass: ord } */
+/** Alle har svart. Runden er vunnet når alle har skrevet samme ord. svar: { plass: ord } */
 export function neste(h, svar, tilfeldig = Math.random) {
   const seats = Object.keys(svar), antall = new Map();
   for (const s of seats) { const k = norm(svar[s]); antall.set(k, { ord: antall.has(k) ? antall.get(k).ord : svar[s], n: (antall.get(k) || { n: 0 }).n + 1 }); }
   // Står det likt, trekkes det hvilke ord som går videre.
-  const topp = [...antall.values()].map((x) => ({ ...x, lodd: tilfeldig() })).sort((x, y) => y.n - x.n || x.lodd - y.lodd), klart = topp[0].n > seats.length / 2;
+  const topp = [...antall.values()].map((x) => ({ ...x, lodd: tilfeldig() })).sort((x, y) => y.n - x.n || x.lodd - y.lodd), klart = topp[0].n === seats.length;
   const historie = [...h.historie, { ord: h.ord, svar }], brukt = [...new Set([...h.brukt, ...antall.keys()])];
   if (klart || h.steg >= MAKS) return { ...h, historie, brukt, ferdig: true, klart, fasit: klart ? topp[0].ord : null };
   return { ...h, historie, brukt, steg: h.steg + 1, ord: topp.slice(0, 2).map((x) => x.ord) };

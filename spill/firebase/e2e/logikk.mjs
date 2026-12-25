@@ -97,7 +97,7 @@ test('samme hjerne: likt ord vinner, ordene blir de neste, og brukte ord avvises
   const v = H.neste(h, { a: 'Tur', b: 'tur!' }); assert(v.klart && v.ferdig); assert.equal(v.fasit, 'Tur');
   assert(H.godkjenn(h).klart); assert(!H.godkjenn(H.ny(['A1', 'B1'])).klart);
   let g = H.ny(['Is', 'Tog']); for (let i = 0; i < H.MAKS; i++) g = H.neste(g, { a: 'a' + i, b: 'b' + i }); assert(g.ferdig && !g.klart); assert.equal(g.historie.length, H.MAKS); assert(H.godkjenn(g).klart);
-  assert(H.neste(H.ny(['Is', 'Tog']), { a: 'x', b: 'x', c: 'y' }).klart); assert(!H.neste(H.ny(['Is', 'Tog']), { a: 'x', b: 'x', c: 'y', d: 'z' }).klart);
+  assert(H.neste(H.ny(['Is', 'Tog']), { a: 'x', b: 'x', c: 'X' }).klart); assert(!H.neste(H.ny(['Is', 'Tog']), { a: 'x', b: 'x', c: 'y' }).klart);
   assert.deepEqual(H.neste(H.ny(['Is', 'Tog']), { a: 'z', b: 'x', c: 'y', d: 'x' }, () => 0).ord, ['x', 'z']);
   // Likt antall trekkes, og de som skrev likt, får poeng.
   let n = 0; assert.deepEqual(H.neste(H.ny(['Is', 'Tog']), { a: 'x', b: 'y', c: 'z' }, () => 1 - n++ / 10).ord, ['z', 'y']);

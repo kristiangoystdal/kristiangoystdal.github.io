@@ -596,16 +596,15 @@ registrer(createApp({
     function hjerneNeste() {
       if (!hjerneAllIn.value) return;
       const svar = Object.fromEntries(ids.value.map((x) => [x, hjerneOrd(x)])), h = H.neste(hjerne.value, svar);
-      // Bare de som skrev likt, får poeng: full pott til dem på fasiten, ellers ett poeng hver.
-      if (h.klart) return setHjerne(h, Object.fromEntries(ids.value.map((x) => [x, H.norm(svar[x]) === H.norm(h.fasit) ? F.FULL : 0])));
-      setState({ points: addPointsTo(st.value, H.like(svar)) });
+      // Skriver noen likt uten at alle gjør det, får de ett poeng hver.
+      if (!h.klart) setState({ points: addPointsTo(st.value, H.like(svar)) });
       return setHjerne(h);
     }
-    function setHjerne(h, vinnere) {
+    function setHjerne(h) {
       const s = st.value, old = s.stats[s.game] || { n: 0, sum: 0 };
       // Var runden alt talt som ikke klart, rettes tellingen.
       const n = s.phase === 'hjerneferdig' ? 0 : 1;
-      return setState(h.ferdig ? { hjerne: h, phase: 'hjerneferdig', points: vinnere ? addPointsTo(s, vinnere) : n ? allePoeng(s, h.klart ? F.FULL : 1) : h.klart ? allePoeng(s, F.FULL - 1) : s.points, stats: { ...s.stats, [s.game]: { n: old.n + n, sum: old.sum + (h.klart ? 100 : 0) } } } : { hjerne: h });
+      return setState(h.ferdig ? { hjerne: h, phase: 'hjerneferdig', points: n ? allePoeng(s, h.klart ? F.FULL : 1) : h.klart ? allePoeng(s, F.FULL - 1) : s.points, stats: { ...s.stats, [s.game]: { n: old.n + n, sum: old.sum + (h.klart ? 100 : 0) } } } : { hjerne: h });
     }
     function showForm(slutt) {
       if (motor.value === 'tegn') {
