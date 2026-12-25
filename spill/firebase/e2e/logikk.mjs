@@ -93,12 +93,15 @@ test('kjenner du meg: alle gjetter på den neste, og den som har gått, teller i
 test('samme hjerne: likt ord vinner, ordene blir de neste, og brukte ord avvises', () => {
   let h = H.ny(['Fjell', 'Kaffe']);
   assert.equal(H.les('{"s":1,"t":"Hytte"}', h), 'Hytte'); assert.equal(H.les('{"s":2,"t":"Hytte"}', h), null); assert.equal(H.les('{"s":1,"t":" kaffe! "}', h), null); assert.equal(H.les('tull', h), null); assert.equal(H.les('null', h), null);
-  h = H.neste(h, { a: 'Hytte', b: 'Termos' }); assert.deepEqual(h.ord, ['Hytte', 'Termos']); assert.equal(h.steg, 2); assert(!h.ferdig); assert.equal(H.feil('hytte', h), 'brukt'); assert.equal(H.feil('x'.repeat(21), h), 'lang');
+  h = H.neste(h, { a: 'Hytte', b: 'Termos' }, () => 0); assert.deepEqual(h.ord, ['Hytte', 'Termos']); assert.equal(h.steg, 2); assert(!h.ferdig); assert.equal(H.feil('hytte', h), 'brukt'); assert.equal(H.feil('x'.repeat(21), h), 'lang');
   const v = H.neste(h, { a: 'Tur', b: 'tur!' }); assert(v.klart && v.ferdig); assert.equal(v.fasit, 'Tur');
   assert(H.godkjenn(h).klart); assert(!H.godkjenn(H.ny(['A1', 'B1'])).klart);
   let g = H.ny(['Is', 'Tog']); for (let i = 0; i < H.MAKS; i++) g = H.neste(g, { a: 'a' + i, b: 'b' + i }); assert(g.ferdig && !g.klart); assert.equal(g.historie.length, H.MAKS); assert(H.godkjenn(g).klart);
   assert(H.neste(H.ny(['Is', 'Tog']), { a: 'x', b: 'x', c: 'y' }).klart); assert(!H.neste(H.ny(['Is', 'Tog']), { a: 'x', b: 'x', c: 'y', d: 'z' }).klart);
-  assert.deepEqual(H.neste(H.ny(['Is', 'Tog']), { a: 'z', b: 'x', c: 'y', d: 'x' }).ord, ['x', 'z']);
+  assert.deepEqual(H.neste(H.ny(['Is', 'Tog']), { a: 'z', b: 'x', c: 'y', d: 'x' }, () => 0).ord, ['x', 'z']);
+  // Likt antall trekkes, og de som skrev likt, får poeng.
+  let n = 0; assert.deepEqual(H.neste(H.ny(['Is', 'Tog']), { a: 'x', b: 'y', c: 'z' }, () => 1 - n++ / 10).ord, ['z', 'y']);
+  assert.deepEqual(H.like({ a: 'x', b: 'X!', c: 'y' }), { a: 1, b: 1, c: 0 });
 });
 test('halv tegning: grupper på to og tre, og bare gyldige streker', () => {
   for (let n = 2; n <= 8; n++) { const p = 'abcdefgh'.slice(0, n).split(''), g = D.grupper(p); assert.deepEqual(g.flat().sort(), p); assert(g.every((x) => x.length === 2 || x.length === 3)); for (const s of p) assert(D.del(g, s).navn); }

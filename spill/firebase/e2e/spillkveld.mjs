@@ -51,9 +51,9 @@ const stopAll = async (p) => { await menuTap(p, 'Til oversikten'); await p.getBy
 const score = async (p, t = tv) => { await menuTap(p, 'Vis stillingen'); await t.locator('.score').waitFor(); };
 /** Alle melder seg klare, og stemmer på spillet. */
 const enter = async (g, t = tv, phones = duo) => {
-  // Etter en runde fortsetter samme spill, så et annet spill velges med «Bytt spill».
-  if (await phones[0].locator('.bytt-spill').count()) await phones[0].locator('.bytt-spill').click();
-  else await klar(phones);
+  // Etter en runde fortsetter samme spill, så et annet spill velges via oversikten.
+  if (await t.locator('.round, .ranking').count()) await stopAll(phones[0]);
+  await klar(phones);
   for (const p of phones) await p.locator(`[data-vote=${g}]`).click();
   await t.locator('.round, .ranking').first().waitFor();
 };
@@ -356,7 +356,7 @@ try {
   await p1.locator('.word input').fill(start2[0].toUpperCase()); await p1.getByText('Ordet er brukt').waitFor(); assert(await p1.getByRole('button', { name: 'Send ordet' }).isDisabled());
   await ord(p1, '<b>hei</b>'); await p1.getByText('Venter på Bo').waitFor(); assert(!(await tv.locator('body').innerText()).includes('hei'));
   await p1.reload(); await p1.getByText('Venter på Bo').waitFor(); await ord(p2, 'Testord');
-  await tv.locator('.pair span').filter({ hasText: 'Testord' }).waitFor(); assert.deepEqual(await tv.locator('.pair span').allInnerTexts(), ['<b>hei</b>', 'Testord']);
+  await tv.locator('.pair span').filter({ hasText: 'Testord' }).waitFor(); assert.deepEqual((await tv.locator('.pair span').allInnerTexts()).sort(), ['<b>hei</b>', 'Testord'].sort());
   await shot(tv, 'hjerne'); await shot(p1, 'mobil-hjerne'); await tv.reload(); await tv.getByText('Forsøk 2 av 8').waitFor();
   await ord(p1, 'Bølge'); await ord(p2, 'bølge'); await tv.locator('.verdict').filter({ hasText: '«Bølge» på 2 forsøk' }).waitFor(); await tv.locator('.host.agree').waitFor(); await shot(tv, 'hjerne-ferdig');
   await stopAll(p1); await enter('hjerne');
@@ -451,7 +451,7 @@ try {
   for (const [n, p] of ph.entries()) { await join_(p, bigCode, ['Ada', 'Bo', 'Cy'][n]); await p.getByText(/Venter på flere|Når alle er klare/).waitFor(); }
   await klar(ph); await ph[0].locator('.ballot').waitFor();
   await big.locator('.games.voting').waitFor(); await ph[0].locator('[data-vote=men]').click(); await ph[1].locator('[data-vote=flagg]').click();
-  await big.getByText('2 av 3 har stemt').waitFor(); assert.equal(await big.locator('[data-game=men] .pips em').innerText(), 'Ada'); await shot(big, 'avstemning'); await shot(ph[2], 'mobil-stem');
+  await big.getByText('2 av 3 har stemt').waitFor(); assert.equal(await big.locator('.games .pips em').count(), 0); await shot(big, 'avstemning'); await shot(ph[2], 'mobil-stem');
   await ph[2].locator('[data-vote=flagg]').click();
   const bigStart = (g) => enter(g, big, bigPhones), bigStop = () => stopAll(ph[0]);
   await ph[2].locator('.choice').first().waitFor();
@@ -470,8 +470,8 @@ try {
   const all = [...ph, late]; bigPhones = all;
   for (const p of all) await p.locator('.choice').nth(1).click();
   await big.locator('.host.agree').waitFor();
-  // Bytt spill etter runden: ny avstemning. Uavgjort trekkes.
-  await all[0].locator('.bytt-spill').click(); await all[3].locator('.ballot').waitFor();
+  // Ut til oversikten etter runden: ny avstemning. Uavgjort trekkes.
+  await stopAll(all[0]); await klar(all); await all[3].locator('.ballot').waitFor();
   for (const [n, p] of all.entries()) await p.locator(`[data-vote=${n % 2 ? 'dom' : 'teller'}]`).click();
   await all[0].locator('.choice').first().waitFor(); assert.match(await big.locator('.game-name').innerText(), /Hverdagsdomstolen|Teller det/);
   await stopAll(ph[0]);

@@ -595,13 +595,17 @@ registrer(createApp({
     /** Alle har svart på dette forsøket i Samme hjerne. */
     function hjerneNeste() {
       if (!hjerneAllIn.value) return;
-      return setHjerne(H.neste(hjerne.value, Object.fromEntries(ids.value.map((x) => [x, hjerneOrd(x)]))));
+      const svar = Object.fromEntries(ids.value.map((x) => [x, hjerneOrd(x)])), h = H.neste(hjerne.value, svar);
+      // Bare de som skrev likt, får poeng: full pott til dem på fasiten, ellers ett poeng hver.
+      if (h.klart) return setHjerne(h, Object.fromEntries(ids.value.map((x) => [x, H.norm(svar[x]) === H.norm(h.fasit) ? F.FULL : 0])));
+      setState({ points: addPointsTo(st.value, H.like(svar)) });
+      return setHjerne(h);
     }
-    function setHjerne(h) {
+    function setHjerne(h, vinnere) {
       const s = st.value, old = s.stats[s.game] || { n: 0, sum: 0 };
       // Var runden alt talt som ikke klart, rettes tellingen.
       const n = s.phase === 'hjerneferdig' ? 0 : 1;
-      return setState(h.ferdig ? { hjerne: h, phase: 'hjerneferdig', points: n ? allePoeng(s, h.klart ? F.FULL : 1) : h.klart ? allePoeng(s, F.FULL - 1) : s.points, stats: { ...s.stats, [s.game]: { n: old.n + n, sum: old.sum + (h.klart ? 100 : 0) } } } : { hjerne: h });
+      return setState(h.ferdig ? { hjerne: h, phase: 'hjerneferdig', points: vinnere ? addPointsTo(s, vinnere) : n ? allePoeng(s, h.klart ? F.FULL : 1) : h.klart ? allePoeng(s, F.FULL - 1) : s.points, stats: { ...s.stats, [s.game]: { n: old.n + n, sum: old.sum + (h.klart ? 100 : 0) } } } : { hjerne: h });
     }
     function showForm(slutt) {
       if (motor.value === 'tegn') {
@@ -925,7 +929,6 @@ registrer(createApp({
       hopp: () => { if (playing.value) next(); },
       stopp: () => { if (st.value.phase !== 'menu') toMenu(); },
       stilling: () => { if (!playing.value) toScore(); },
-      velg: () => { if (FERDIG.includes(st.value.phase) && full.value) toVote(); },
       ferdig: () => judge(),
       krangel: () => { if (st.value.phase === 'lists' && st.value.rank.fight === null && sim.value < 100) fight(); },
       ferdigkrangel: () => { if (st.value.phase === 'lists') endFight(); },
@@ -1033,8 +1036,9 @@ registrer(createApp({
       if (screen.value !== 'host') return;
       const home = st.value.phase === 'menu' && st.value.home;
       if (allReady.value && home) readyTimer = setTimeout(() => { setState({ home: null }); nextTask(home); }, WAIT.ready);
-      // Etter en runde fortsetter dere med det samme (egen modus, «Overrask oss» eller ett spill).
-      else if (allReady.value && st.value.mode && FERDIG.includes(st.value.phase)) readyTimer = setTimeout(next, WAIT.ready);
+      // Etter en runde fortsetter dere med det samme (egen modus, «Overrask oss» eller ett spill),
+      // også om dere har vært innom stillingen. «Til oversikten» i menyen går ut.
+      else if (allReady.value && st.value.mode && [...FERDIG, 'score'].includes(st.value.phase)) readyTimer = setTimeout(next, WAIT.ready);
       else if (allReady.value) readyTimer = setTimeout(toVote, WAIT.ready);
       else if (allVoted.value) readyTimer = setTimeout(() => nextTask(pick(leaders.value)), WAIT.vote);
     });
