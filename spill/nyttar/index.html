@@ -107,10 +107,10 @@ if(DEMO){const EX=[
 [["Denne hvite massen lager man snømenn av.","Snø"],["Dette sporutstyret har man på beina i løypa.","Ski"]]];
 C.forEach((c,i)=>c[1]=c[1].map((_,r)=>["Eksempel: "+EX[i][r%2][0],EX[i][r%2][1]]));F[0]="Eksempel: Så mange måneder har et år.";F[1]="12"}
 const FULL=new URLSearchParams(location.search).has("full"),ROWS=FULL?[0,1,2,3,4]:[0,2,4],V=ROWS.map(r=>(r+1)*100);
-if(!FULL){C.splice(0,C.length,...[["OL i Italia 2026", [["Hvor mange OL-gull tok Johannes Høsflot Klæbo i 2026?", "6"], ["Hvilken norsk skihopper tok to OL-gull i Italia?", "Anna Odine Strøm"], ["Hvor mange medaljer tok Norge til sammen?", "41"]]], ["Fotball-VM 2026", [["Hvilket land slo Norge ut, og i hvilken runde?", "England, i kvartfinalen"], ["Hvem slo Norge i åttedelsfinalen, og hva ble resultatet?", "Brasil, 2–1"], ["Hva heter stadionet der VM-finalen ble spilt?", "MetLife Stadium"]]], ["Film og musikk 2026", [["Hvilket land vant Eurovision i 2026?", "Bulgaria"], ["Hvilken film vant Oscar for beste film i 2026?", "One Battle After Another"], ["Hva het vinnerlåta i Eurovision, og hvem sang den?", "«Bangaranga» med Dara"]]], ["Verden 2026", [["Hva het romferden som i april sendte mennesker rundt månen?", "Artemis II"], ["Hvem ble statsminister i Storbritannia i 2026?", "Andy Burnham"], ["Hvem vant valget i Ungarn og avsluttet Viktor Orbáns styre?", "Péter Magyar"]]]]);
- if(DEMO){const E=[["I hvilket land ble vinter-OL 2026 arrangert?", "Italia"], ["I hvilken idrett spilles VM med elleve på hvert lag?", "Fotball"], ["I hvilken by ble Eurovision 2026 arrangert?", "Wien"], ["Hvilket årstall går vi inn i i morgen kveld?", "2027"]];C.forEach((c,i)=>c[1]=c[1].map(()=>["Eksempel: "+E[i][0],E[i][1]]))}
+if(!FULL){C.splice(0,C.length,...[["Norge 2026", [["Hvilket valgspråk valgte kong Haakon VIII?", "Alt for Norge"], ["Hvem tok over som Høyre-leder etter Erna Solberg?", "Ine Eriksen Søreide"], ["Hvem fikk Nobels fredspris i 2026?", "Navi Pillay"]]], ["Verden 2026", [["Hva het romferden som i april sendte mennesker rundt månen?", "Artemis II"], ["Hvem ble statsminister i Storbritannia i 2026?", "Andy Burnham"], ["Hvem vant valget i Ungarn og avsluttet Viktor Orbáns styre?", "Péter Magyar"]]], ["Gjett tallet", [["Hvor høy, i prosent, var styringsrenten etter hevingen i september?", "4,5 %"], ["Hvor mange medaljer tok Norge i vinter-OL i Italia?", "41"], ["Hvor mange møtte opp, sammen med kong Harald, da fotballgutta ble hyllet etter VM?", "Nesten 160 000"]]], ["Hvem sa det?", [["«Det er en rar følelse at vi har slått Brasil, men vi klarte det.»", "Erling Braut Haaland"], ["«What I’m asking for is a piece of ice, cold and poorly located.»", "Donald Trump, om Grønland"], ["«If we’re not at the table, we’re on the menu.»", "Mark Carney, i Davos"]]]]);
+ if(DEMO){const E=[["Hva heter hovedstaden i Norge?", "Oslo"], ["Hvilken verdensdel ligger Ungarn i?", "Europa"], ["Hvor mange dager har 2026?", "365"], ["«Godt nytt år!» sies oftest på denne datoen. Hvilken?", "31. desember"]];C.forEach((c,i)=>c[1]=c[1].map(()=>["Eksempel: "+E[i][0],E[i][1]]))}
  else{F[0]="Hvor mange minutter brukte Klæbo på OL-femmila i 2026?";F[1]="127"}}
-const KEY=(DEMO?"nyj26demo":"nyj26")+(FULL?"full":"mini");
+const KEY=(DEMO?"nyk26demo":"nyk26")+(FULL?"full":"mini");
 const fresh=()=>({s:[0,0],n:["Einar og Juni","Kristian og Ingerid"],used:[],turn:0,dd:[Math.floor(Math.random()*C.length)+"-"+(1+Math.floor(Math.random()*(V.length-1)))]});
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 S=S||fresh();
@@ -133,11 +133,11 @@ function close(){$("modal").classList.remove("on");draw()}
 const acts=(...x)=>{$("acts").innerHTML="";$("acts").append(...x)};
 function open(i,r){
  const id=i+"-"+r,[q,a]=C[i][1][r],t=S.turn,o=1-t;let v=V[r];
- const run=()=>{sfx("open");show(C[i][0]+" · "+v+" · "+S.n[t]+" svarer",q);
+ const run=()=>{sfx("open");const near=C[i][0]=="Gjett tallet";show(C[i][0]+" · "+v+" · "+(near?"begge gjetter, nærmest vinner":S.n[t]+" svarer"),q);
   acts(el("button","Vis svar","g",()=>{$("a").textContent=a;sfx("reveal");
    const done=(k,p)=>{if(k!==null)S.s[k]+=p;S.used.push(id);S.turn=o;close();if(k!==null){fire(v);if(v>=500)shake()}else sfx("none")};
-   const list=[el("button","✅ "+S.n[t]+" klarte det","g",()=>done(t,v))];
-   list.push(el("button","🦝 "+S.n[o]+" stjal","",()=>done(o,v)));
+   const list=[el("button",near?"🎯 "+S.n[t]+" nærmest":"✅ "+S.n[t]+" klarte det","g",()=>done(t,v))];
+   list.push(el("button",near?"🎯 "+S.n[o]+" nærmest":"🦝 "+S.n[o]+" stjal","",()=>done(o,v)));
    list.push(el("button","Ingen poeng","",()=>done(null)));acts(...list)}),el("button","Tilbake","",close))};
  if(S.dd.includes(id)){sfx("dd");show("⭐ DAGENS DOBBEL ⭐",S.n[t]+": dobbel poengsum på dette spørsmålet!");v*=2;acts(el("button","Vis spørsmålet","g",run))}else run();
 }
