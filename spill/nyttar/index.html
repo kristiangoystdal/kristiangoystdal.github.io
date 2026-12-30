@@ -60,7 +60,7 @@ body>:not(canvas):not(#modal):not(#intro):not(#fintro){position:relative;z-index
 @keyframes right{from{opacity:0;transform:translateX(100vw) rotateY(-60deg)}}
 @keyframes spin{from{opacity:0;transform:scale(5) rotate(-360deg)}}
 #intro.run{background:radial-gradient(circle,#161a4c,#02030c)}
-#intro.run h2,#intro.run #go{display:none}
+#intro.run h2,#intro.run #modes{display:none}
 #intro #skip{position:absolute;right:2vw;bottom:2vh;font-size:1rem;animation:none}
 #intro #skip[hidden]{display:none}
 #board .tile:not(:disabled){animation:bob 3.2s ease-in-out infinite}
@@ -79,6 +79,11 @@ body.shake{animation:shake .6s}
 .duo{display:grid;grid-template-columns:1fr 1fr;gap:2vw;width:min(900px,94vw)}
 .fc{background:linear-gradient(160deg,#2b3078,#12153a);border:3px solid #5ce1ff;border-radius:18px;padding:1.2em .6em;display:flex;flex-direction:column;align-items:center;gap:.6em;box-shadow:0 10px 30px #000a}
 .fc+.fc{border-color:#8cff8a}
+.fc:nth-child(3){border-color:#ff9ad0}.fc:nth-child(4){border-color:#c08cff}
+.duo.four{grid-template-columns:repeat(4,1fr);width:min(1200px,96vw)}
+#teams.four{grid-template-columns:repeat(4,1fr)}
+#modes{display:flex;gap:1.5em;flex-wrap:wrap;justify-content:center}
+@media (max-width:700px){.duo.four,#teams.four{grid-template-columns:1fr 1fr}}
 .fc strong{font-size:clamp(1rem,2.4vw,1.8rem)}
 .fc .big{font-size:clamp(2rem,6vw,4.5rem);font-weight:900;color:var(--gold);line-height:1}
 .fc input{font:inherit;font-size:1.5rem;width:100%;max-width:9em;padding:.4em;border-radius:10px;border:0;text-align:center;-webkit-text-security:disc}
@@ -97,7 +102,7 @@ body.shake{animation:shake .6s}
 .word span{animation:slam .5s cubic-bezier(.2,.9,.3,1.4) backwards}
 @keyframes slam{from{opacity:0;transform:translateZ(700px) rotateX(-90deg)}}
 .sub{font-size:clamp(1.3rem,4vw,3rem);font-weight:800;animation:slam .6s 1.6s backwards}
-.vsr{display:flex;gap:5vw;font-size:clamp(1rem,2.8vw,2rem);animation:slam .6s 2.5s backwards}
+.vsr{display:flex;flex-wrap:wrap;justify-content:center;gap:5vw;font-size:clamp(1rem,2.8vw,2rem);animation:slam .6s 2.5s backwards}
 </style>
 </head>
 <body>
@@ -112,8 +117,9 @@ body.shake{animation:shake .6s}
 <a id="mode" style="color:var(--mut);align-self:center">Lang versjon</a>
 <button id="rules">Regler</button>
 <button id="reset">Nytt spill</button>
+<button id="swap">Bytt modus</button>
 </div>
-<div id="intro"><h2>Nyttårs-Jeopardy 2027</h2><button class="g" id="go">▶ Start showet</button><button id="skip" hidden>Hopp over ⏭</button></div>
+<div id="intro"><h2>Nyttårs-Jeopardy 2027</h2><div id="modes"><button class="g" id="go">👫 Par mot par</button><button class="g" id="go4">⚔️ Alle mot alle (1v1v1v1)</button></div><button id="skip" hidden>Hopp over ⏭</button></div>
 <div id="modal"><div id="meta"></div><div id="q"></div><div id="a"></div><div id="acts"></div></div>
 <canvas id="bg"></canvas>
 <canvas id="fx"></canvas>
@@ -134,11 +140,13 @@ C.forEach((c,i)=>c[1]=c[1].map((_,r)=>["Eksempel: "+EX[i][r%2][0],EX[i][r%2][1]]
 const FULL=new URLSearchParams(location.search).has("full"),ROWS=FULL?[0,1,2,3,4]:[0,2,4],V=ROWS.map(r=>(r+1)*100);
 if(!FULL){C.splice(0,C.length,...[["Norge 2026", [["Hvilket valgspråk valgte kong Haakon VIII?", "Alt for Norge"], ["Hvem tok over som Høyre-leder etter Erna Solberg?", "Ine Eriksen Søreide"], ["Hvem fikk Nobels fredspris i 2026?", "Navi Pillay"]]], ["Verden 2026", [["Hva het romferden som i april sendte mennesker rundt månen?", "Artemis II"], ["Hvem ble statsminister i Storbritannia i 2026?", "Andy Burnham"], ["Hvem vant valget i Ungarn og avsluttet Viktor Orbáns styre?", "Péter Magyar"]]], ["Gjett tallet", [["Hvor høy, i prosent, var styringsrenten etter hevingen i september?", "4,5 %"], ["Hvor mange medaljer tok Norge i vinter-OL i Italia?", "41"], ["Hvor mange møtte opp, sammen med kong Harald, da fotballgutta ble hyllet etter VM?", "Nesten 160 000"]]], ["Hvem sa det?", [["«I peaked a couple of times in this tournament, but every now and then I get a new peak.»", "Erling Braut Haaland"], ["«What I’m asking for is a piece of ice, cold and poorly located.»", "Donald Trump, om Grønland"], ["«If we’re not at the table, we’re on the menu.»", "Mark Carney, i Davos"]]]]);
  if(DEMO){const E=[["Hva heter hovedstaden i Norge?", "Oslo"], ["Hvilken verdensdel ligger Ungarn i?", "Europa"], ["Hvor mange dager har 2026?", "365"], ["«Godt nytt år!» sies oftest på denne datoen. Hvilken?", "31. desember"]];C.forEach((c,i)=>c[1]=c[1].map(()=>["Eksempel: "+E[i][0],E[i][1]]))}
- else{F[0]="Hvor mange minutter brukte Klæbo på OL-femmila i 2026?";F[1]="127"}}
-const KEY=(DEMO?"nyl26demo":"nyl26")+(FULL?"full":"mini");
-const fresh=()=>({s:[0,0],n:["Einar og Juni","Kristian og Ingerid"],used:[],turn:0,dd:[Math.floor(Math.random()*C.length)+"-"+(1+Math.floor(Math.random()*(V.length-1)))]});
-let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-S=S||fresh();
+ else{F[0]="Videoen av Artemis II-oppskytningen filmet fra et flyvindu ble årets mest likte TikTok i USA. Hvor mange millioner likes fikk den, omtrent?";F[1]="23"}}
+const BASE=(DEMO?"nym26demo":"nym26")+(FULL?"full":"mini");
+const NAMES={par:["Einar og Juni","Kristian og Ingerid"],solo:["Einar","Juni","Kristian","Ingerid"]};
+let MODE="par",KEY,S;
+const fresh=()=>({s:NAMES[MODE].map(()=>0),n:[...NAMES[MODE]],used:[],turn:0,dd:[Math.floor(Math.random()*C.length)+"-"+(1+Math.floor(Math.random()*(V.length-1)))]});
+function load(m){MODE=m;KEY=BASE+m;S=null;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}S=S||fresh()}
+load("par");
 const $=i=>document.getElementById(i),save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 function el(t,txt,cls,fn){const e=document.createElement(t);e.textContent=txt;if(cls)e.className=cls;if(fn)e.onclick=fn;return e}
 let intro=0;
@@ -148,7 +156,7 @@ function draw(){
  V.forEach((v,r)=>C.forEach((c,i)=>{const t=el("button",v,"tile",()=>open(i,r));t.disabled=S.used.includes(i+"-"+r);if(!intro){t.classList.add("in");t.style.animationDelay=(i+r)*.07+"s"}b.append(t)}));
  intro=1;
  const T=$("teams");T.innerHTML="";
- [0,1].forEach(k=>{const d=el("div","","team"+(S.turn==k?" turn":""));const n=document.createElement("input");n.value=S.n[k];n.setAttribute("aria-label","Lagnavn");n.onchange=()=>{S.n[k]=n.value;save()};
+ T.style.gridTemplateColumns="";T.className=S.n.length>2?"four":"";S.n.forEach((_,k)=>{const d=el("div","","team"+(S.turn==k?" turn":""));const n=document.createElement("input");n.value=S.n[k];n.setAttribute("aria-label","Lagnavn");n.onchange=()=>{S.n[k]=n.value;save()};
   d.append(n,el("button","−","",()=>add(k,-100)),el("b",S.s[k]),el("button","+","",()=>add(k,100)));T.append(d)});
  save();
 }
@@ -157,54 +165,55 @@ function show(meta,q){$("modal").classList.remove("fin");$("modal").classList.ad
 function close(){$("modal").classList.remove("on","fin");draw()}
 const acts=(...x)=>{$("acts").innerHTML="";$("acts").append(...x)};
 function open(i,r){
- const id=i+"-"+r,[q,a]=C[i][1][r],t=S.turn,o=1-t;let v=V[r];
- const run=()=>{sfx("open");const near=C[i][0]=="Gjett tallet";show(C[i][0]+" · "+v+" · "+(near?"begge gjetter, nærmest vinner":S.n[t]+" svarer"),q);
+ const id=i+"-"+r,[q,a]=C[i][1][r],t=S.turn,N=S.n.length;let v=V[r];
+ const run=()=>{sfx("open");const near=C[i][0]=="Gjett tallet";show(C[i][0]+" · "+v+" · "+(near?"alle gjetter, nærmest vinner":S.n[t]+" svarer"),q);
   acts(el("button","Vis svar","g",()=>{$("a").textContent=a;sfx("reveal");
-   const done=(k,p)=>{if(k!==null)S.s[k]+=p;S.used.push(id);S.turn=o;close();if(k!==null){fire(v);if(v>=500)shake()}else sfx("none")};
-   const list=[el("button",near?"🎯 "+S.n[t]+" nærmest":"✅ "+S.n[t]+" klarte det","g",()=>done(t,v))];
-   list.push(el("button",near?"🎯 "+S.n[o]+" nærmest":"🦝 "+S.n[o]+" stjal","",()=>done(o,v)));
+   const done=(k,p)=>{if(k!==null)S.s[k]+=p;S.used.push(id);S.turn=(t+1)%N;close();if(k!==null){fire(v);if(v>=500)shake()}else sfx("none")};
+   const list=S.n.map((_,j)=>(t+j)%N).map((k,j)=>el("button",(near?"🎯 "+S.n[k]+" nærmest":j?"🦝 "+S.n[k]+" stjal":"✅ "+S.n[k]+" klarte det"),j?"":"g",()=>done(k,v)));
    list.push(el("button","Ingen poeng","",()=>done(null)));acts(...list)}),el("button","Tilbake","",close))};
  if(S.dd.includes(id)){sfx("dd");show("⭐ DAGENS DOBBEL ⭐",S.n[t]+": dobbel poengsum på dette spørsmålet!");v*=2;acts(el("button","Vis spørsmålet","g",run))}else run();
 }
-$("rules").onclick=()=>{show("Regler","Parene velger rute annenhver gang. Si svaret høyt før dere trykker «Vis svar». Bommer dere, kan det andre paret stjele. Ingen minuspoeng.");acts(el("button","Skjønner","g",close))};
+$("rules").onclick=()=>{show("Regler",(MODE=="par"?"Parene velger rute annenhver gang.":"Dere velger rute etter tur, alle mot alle.")+" Si svaret høyt før dere trykker «Vis svar». Ved bom kan de andre stjele. Ingen minuspoeng.");acts(el("button","Skjønner","g",close))};
 $("reset").onclick=()=>{show("Nytt spill","Nullstille poeng og brett?");acts(el("button","Ja, nullstill","g",()=>{const n=S.n;S=fresh();S.n=n;stop();close()}),el("button","Avbryt","",close))};
 let cdt=0;
 const fin=(title,sub)=>{clearInterval(cdt);show(sub,"");$("modal").classList.add("fin");$("q").textContent=title};
+const duo=c=>node("div","duo"+(c.length>2?" four":""),...c);
 const node=(tag,cls,...kids)=>{const e=document.createElement(tag);e.className=cls;e.append(...kids);return e};
 const field=(k,ph)=>{const x=document.createElement("input");x.inputMode="numeric";x.autocomplete="off";x.placeholder=ph;x.setAttribute("aria-label",ph+" "+S.n[k]);return x};
 const num=x=>{const t=x.value.replace(/\s/g,"").replace(",",".");return t===""||isNaN(t)?null:+t};
 function finIntro(cat,done){
  const w=node("div","word",...[..."FINALEN"].map((c,i)=>{const e=el("span",c);e.style.animationDelay=.3+i*.13+"s";return e}));
- const o=node("div","",w,el("div","Kategori: "+cat,"sub"),node("div","vsr",el("b",S.n[0]+"  "+S.s[0]),el("b","⚔️"),el("b",S.s[1]+"  "+S.n[1])));o.id="fintro";
+ const o=node("div","",w,el("div","Kategori: "+cat,"sub"),node("div","vsr",...S.n.map((n,k)=>el("b",n+"  "+S.s[k]))));o.id="fintro";
  let gone=false;const t=[];const end=()=>{if(gone)return;gone=true;t.forEach(clearTimeout);o.remove();done()};o.onclick=end;
  const later=(ms,f)=>t.push(setTimeout(f,ms));
  [..."FINALEN"].forEach((_,i)=>later(300+i*130,()=>{if(on){tone(hz(43+i*2),ac.currentTime,.25,"square",.14);noise(ac.currentTime,.2,.2,1200)}}));
  later(1300,()=>{shake();sfx("dd")});later(1900,()=>sfx("reveal"));later(2800,()=>{shake();sfx("win");fire(300)});later(4800,end);
  document.body.append(o)}
 $("final").onclick=()=>{
- const cat=FULL?"Nyttår i Japan":"Femmila i OL";stop();
+ const cat=FULL?"Nyttår i Japan":"Internett og memes 2026";stop();
  finIntro(cat,()=>{
-  const bet=[0,1].map(k=>field(k,"Innsats")),max=k=>Math.max(S.s[k],500);
+  const bet=S.n.map((_,k)=>field(k,"Innsats")),max=k=>Math.max(S.s[k],500);
   fin("Sats i hemmelighet","FINALEN · "+cat);
-  acts(node("div","duo",...[0,1].map(k=>node("div","fc",el("strong",S.n[k]),el("div",S.s[k],"big"),bet[k],el("small","maks "+max(k))))),
+  acts(duo(S.n.map((_,k)=>node("div","fc",el("strong",S.n[k]),el("div",S.s[k],"big"),bet[k],el("small","maks "+max(k))))),
    el("button","Lås innsatsen 🔒","g",()=>question(bet.map((x,k)=>Math.min(Math.abs(num(x)||0),max(k))))),el("button","Tilbake","",close))})};
 function question(bets){
- const g=[0,1].map(k=>field(k,"Gjetning")),cd=el("div",30,"cd"),hint=el("small","Nærmest vinner");
- fin(F[0],"FINALEN · begge gjetter");sfx("open");
- acts(cd,node("div","duo",...[0,1].map(k=>node("div","fc",el("strong",S.n[k]),g[k]))),hint,
-  el("button","Vis svar","g",()=>{const v=g.map(num);if(v.includes(null)){hint.textContent="Begge par må skrive et tall først";return}reveal(bets,v)}),el("button","Tilbake","",close));
+ const g=S.n.map((_,k)=>field(k,"Gjetning")),cd=el("div",30,"cd"),hint=el("small","Nærmest vinner");
+ fin(F[0],"FINALEN · alle gjetter");sfx("open");
+ acts(cd,duo(S.n.map((_,k)=>node("div","fc",el("strong",S.n[k]),g[k]))),hint,
+  el("button","Vis svar","g",()=>{const v=g.map(num);if(v.includes(null)){hint.textContent="Alle må skrive et tall først";return}reveal(bets,v)}),el("button","Tilbake","",close));
  let n=30;cdt=setInterval(()=>{if(!cd.isConnected||!$("modal").classList.contains("on"))return clearInterval(cdt);cd.textContent=--n;if(n<=10){cd.classList.add("hot");if(on)tone(880,ac.currentTime,.1,"square",.08)}if(n<=0){clearInterval(cdt);sfx("none")}},1000)}
 function reveal(bets,v){
  const d=v.map(x=>Math.abs(x-num({value:F[1]}))),best=Math.min(...d),won=d.map(x=>x==best);
- [0,1].forEach(k=>S.s[k]+=won[k]?bets[k]:-bets[k]);save();
- const cards=[0,1].map(k=>node("div","fc",el("strong",S.n[k]),el("small","gjettet"),el("div",v[k],"big"),el("div",(won[k]?"+":"−")+bets[k]+" poeng")));
- fin("Fasiten er …","FINALEN");const ans=el("div","?","fh");const duo=node("div","duo",...cards);acts(ans,duo);sfx("dd");
+ won.forEach((w,k)=>S.s[k]+=w?bets[k]:-bets[k]);save();
+ const cards=S.n.map((_,k)=>k).map(k=>node("div","fc",el("strong",S.n[k]),el("small","gjettet"),el("div",v[k],"big"),el("div",(won[k]?"+":"−")+bets[k]+" poeng")));
+ fin("Fasiten er …","FINALEN");const ans=el("div","?","fh");acts(ans,duo(cards));sfx("dd");
  setTimeout(()=>{if(!ans.isConnected)return;ans.textContent=F[1];sfx("reveal");shake();cards.forEach((c,k)=>won[k]&&c.classList.add("win"));
   $("acts").append(el("button","🏆 Kår vinneren","g",winner))},1800)}
 function winner(){
- const[x,y]=S.s,w=x==y?-1:x>y?0:1;
- fin(w<0?"Uavgjort!":S.n[w]+" vinner!","Godt nytt år! 🥂");
- acts(el("div",w<0?"🤝":"🏆","cup"),node("div","duo",...[0,1].map(k=>node("div","fc"+(k==w||w<0?" win":""),el("strong",S.n[k]),el("div",S.s[k],"big")))),el("button","Tilbake til brettet","",()=>{stop();close()}));
+ const top=Math.max(...S.s),best=S.n.filter((_,k)=>S.s[k]==top),tie=best.length>1;
+ fin(tie?"Delt seier: "+best.join(" og ")+"!":best[0]+" vinner!","Godt nytt år! 🥂");
+ const order=S.n.map((_,k)=>k).sort((a,b)=>S.s[b]-S.s[a]);
+ acts(el("div",tie?"🤝":"🏆","cup"),duo(order.map(k=>node("div","fc"+(S.s[k]==top?" win":""),el("strong",S.n[k]),el("div",S.s[k],"big")))),el("button","Tilbake til brettet","",()=>{stop();close()}));
  fire();shake()}
 /* 3D-scene */
 let burst=()=>{},show3d=0,timer=0,tier=0,playIntro=null;
@@ -236,11 +245,11 @@ if(window.THREE)try{
   const g=new THREE.Group(),front=draw(color),side=draw("#5a3a86"),w=h*c.width/220,geo=new THREE.PlaneGeometry(w,h);
   for(let i=14;i>=0;i--){const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:i?side:front,transparent:true,depthWrite:false}));m.position.z=-i*2.2;m.renderOrder=15-i;g.add(m)}
   g.visible=false;return g};
- playIntro=done=>{const root=new THREE.Group();sc.add(root);
+ playIntro=done=>{const solo=MODE=="solo";const root=new THREE.Group();sc.add(root);
   const add=o=>(root.add(o),o),clamp=k=>Math.min(Math.max(k,0),1),ease=k=>1-Math.pow(1-clamp(k),3),back3=k=>{k=clamp(k)-1;return 1+k*k*(2.7*k+1.7)};
   const nums=["5","4","3","2","1"].map((n,i)=>add(word(n,["#ff5c9d","#5ce1ff","#8cff8a","#c08cff","#ffcf5c"][i],260)));
   const t1=add(word("NYTTÅRS","#ffcf5c",130)),t2=add(word("JEOPARDY","#ffffff",130)),yr=add(word("2026","#ff5c9d",90));
-  const a=add(word("Einar og Juni","#5ce1ff",100)),vs=add(word("VS","#ff5c9d",190)),b=add(word("Kristian og Ingerid","#8cff8a",100));
+  const CL=["#5ce1ff","#8cff8a","#ff9ad0","#c08cff"],pl=S.n.map((n,i)=>add(word(n,CL[i],solo?90:100))),vs=add(word(solo?"ALLE MOT ALLE":"VS","#ff5c9d",solo?95:190));
   const cats=C.map((c,i)=>add(word(c[0],["#ffcf5c","#5ce1ff","#8cff8a","#ff9ad0","#c08cff","#ffffff"][i%6],Math.min(62,380/C.length+20))));
   const go=add(word("KJØR!","#ffcf5c",200));
   const tun=Array.from({length:22},(_,i)=>{const m=add(new THREE.Mesh(new THREE.TorusGeometry(430,i%3?3:8,6,i%2?48:6),new THREE.MeshBasicMaterial({color:COL[i%5],transparent:true,opacity:.5,blending:THREE.AdditiveBlending})));m.position.z=-i*150;return m});
@@ -252,8 +261,8 @@ if(window.THREE)try{
   const riser=()=>{if(!on)return;const t=ac.currentTime;for(let i=0;i<24;i++){tone(hz(48+i),t+i*.055,.1,"sawtooth",.07);noise(t+i*.055,.06,.03+i*.004,3000)}};
   const t0=performance.now(),hit=new Set();let prev=t0;
   const at=(sec,n,fn)=>{if(n>=sec&&!hit.has(sec)){hit.add(sec);if(n-sec<1)fn()}};
-  const end=()=>{tick=null;flash.remove();music.gain.value=.5;sc.remove(root);root.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose()}});done()};
-  music.gain.value=.12;
+  const quiet=fanfare(solo);const end=()=>{tick=null;quiet();flash.remove();music.gain.value=.5;sc.remove(root);root.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose()}});done()};
+  music.gain.value=0;
   tick=()=>{const now=performance.now(),n=(now-t0)/1000,dt=Math.min(3,(now-prev)/16.7);prev=now;
    root.scale.setScalar(Math.min(1,cam.aspect/1.7));
    const speed=n<4?6+n*6:n<13?12:26;
@@ -270,22 +279,21 @@ if(window.THREE)try{
    yr.position.set(0,-180-out*600,back3((n-4.8)/.6)*60);yr.visible=yr.visible&&n>4.8;yr.rotation.x=Math.sin(n*3)*.3;
    /* 7.5-12.5 s: lagene */
    const fly=Math.pow(clamp((n-12)/.6),2);
-   const ka=back3((n-7.5)/.8);a.visible=n>=7.5&&n<12.6;a.position.set(-1600*(1-ka)-fly*1700,165,Math.sin(n*3)*25);a.rotation.set(0,(1-ka)*6+Math.sin(n*1.7)*.3,.06);
-   const kb=back3((n-8.7)/.8);b.visible=n>=8.7&&n<12.6;b.position.set(1600*(1-kb)+fly*1700,-165,Math.cos(n*3)*25);b.rotation.set(0,-(1-kb)*6-Math.sin(n*1.7)*.3,.06);
-   const kv=ease((n-10)/.35);vs.visible=n>=10&&n<12.6;vs.position.z=450*(1-kv)+fly*700;vs.rotation.z=(1-kv)*7;vs.scale.setScalar(1+Math.max(0,Math.sin(n*11))*.14);
+   if(solo)pl.forEach((m,i)=>{const s0=7.5+i*.75,k=back3((n-s0)/.7),x=i%2?1:-1,y=i<2?1:-1;m.visible=n>=s0&&n<12.6;
+     m.position.set(x*(285+(1-k)*1600+fly*1700),y*175+Math.sin(n*3+i)*8,0);m.rotation.set((1-k)*y*5,Math.sin(n*1.7+i)*.25,x*(1-k)*3)});
+   else pl.forEach((m,i)=>{const s0=7.5+i*1.2,k=back3((n-s0)/.8),x=i?1:-1;m.visible=n>=s0&&n<12.6;
+     m.position.set(x*(1600*(1-k)+fly*1700),i?-165:165,Math.sin(n*3+i)*25);m.rotation.set(0,-x*(1-k)*6-x*Math.sin(n*1.7)*.3,.06)});
+   const at0=solo?10.6:10,kv=ease((n-at0)/.35);vs.visible=n>=at0&&n<12.6;vs.position.z=450*(1-kv)+fly*700;vs.rotation.z=(1-kv)*7;vs.scale.setScalar(1+Math.max(0,Math.sin(n*11))*.1);
    /* 12.6 s ->: kategoriene, en om gangen */
    const step=(380/cats.length),leave=Math.pow(clamp((n-17)/.5),2);
    cats.forEach((m,i)=>{const s0=12.7+i*.55,u=back3((n-s0)/.6);m.visible=n>=s0&&n<17.5;const y=(cats.length-1)*step/2-i*step;
     m.position.set((i%2?1:-1)*(1400*(1-u)+leave*1600),y,0);m.rotation.x=(1-u)*5;m.rotation.y=Math.sin(n*2+i)*.2});
    const kg=back3((n-17.5)/.45);go.visible=n>=17.5;go.position.z=-2000*(1-kg)+Math.pow(clamp((n-18.5)/.5),2)*600;go.rotation.z=(1-kg)*3;
-   [0,.8,1.6,2.4,3.2].forEach((s,i)=>at(s+.01,n,()=>beep(440+i*70)));
-   at(3.3,n,riser);
-   at(4,n,()=>{boom();burst(3,0,0);burst(2,-350,120);burst(2,350,-120)});
-   at(5,n,()=>sfx("win"));at(6,n,()=>{burst(4,-400,150);burst(4,400,150)});
-   at(7.5,n,()=>beep(330,.4));at(8.7,n,()=>beep(392,.4));at(10,n,()=>{boom();burst(5,0,0)});
-   cats.forEach((_,i)=>at(12.7+i*.55,n,()=>{beep(520+i*90,.25);burst(2,i%2?420:-420,(cats.length-1)*step/2-i*step)}));
-   at(16.2,n,riser);
-   at(17.5,n,()=>{boom();sfx("dd");[-420,0,420].forEach(x=>burst(3,x,0));burst(4,0,200)});
+      at(4,n,()=>{boom();burst(3,0,0);burst(2,-350,120);burst(2,350,-120)});
+   at(6,n,()=>{burst(4,-400,150);burst(4,400,150)});
+   at(solo?10.6:10,n,()=>{boom();burst(5,0,0)});
+   cats.forEach((_,i)=>at(12.7+i*.55,n,()=>{burst(2,i%2?420:-420,(cats.length-1)*step/2-i*step)}));
+   at(17.5,n,()=>{boom();[-420,0,420].forEach(x=>burst(3,x,0));burst(4,0,200)});
    if(n>19)end()};
   return end};
  /* 1=liten kule, 2=ring, 3=dobbel kule, 4=gullpil, 5=storfinale */
@@ -318,6 +326,31 @@ function tone(f,t,len,type,vol,out){const o=ac.createOscillator(),g=ac.createGai
 const hz=n=>440*Math.pow(2,(n-69)/12);
 function noise(t,len,vol,freq){const b=ac.createBuffer(1,ac.sampleRate*len,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length)**2;const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=b;f.type="lowpass";f.frequency.value=freq;g.gain.value=vol;s.connect(f).connect(g).connect(master);s.start(t)}
 function bang(){if(on)noise(ac.currentTime,.7,.25,1800)}
+/* egen intromusikk: mørk synth med pauker og messing, helt ulik brettmusikken */
+function fanfare(solo){if(!on)return()=>{};const out=ac.createGain(),lp=ac.createBiquadFilter();out.gain.value=.9;lp.type="lowpass";lp.frequency.value=3200;lp.connect(out);out.connect(master);
+ const T=ac.currentTime+.05,root=solo?40:38;
+ const hit=(at,f0,f1,len,vol)=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(f0,T+at);o.frequency.exponentialRampToValueAtTime(f1,T+at+len);g.gain.setValueAtTime(vol,T+at);g.gain.exponentialRampToValueAtTime(.001,T+at+len);o.connect(g).connect(out);o.start(T+at);o.stop(T+at+len+.05)};
+ const hiss=(at,len,vol,freq,type="highpass")=>{const b=ac.createBuffer(1,ac.sampleRate*len,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length)**2;const src=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();src.buffer=b;f.type=type;f.frequency.value=freq;g.gain.value=vol;src.connect(f).connect(g).connect(out);src.start(T+at)};
+ const brass=(at,n,len,vol=.07)=>[-.12,0,.12].forEach(d=>tone(hz(n+d),T+at,len,"sawtooth",vol,lp));
+ /* 0-4: pauker og drone */
+ tone(hz(root-12),T,4,"sawtooth",.1,lp);
+ for(let i=0;i<5;i++){hit(i*.8,110,38,.6,.7);brass(i*.8,root+12+[0,0,3,3,7][i],.35)}
+ for(let i=0;i<24;i++)hiss(2.8+i*.05,.07,.02+i*.006,2500);
+ /* 4-7.5: fanfare */
+ [[4,12,.25],[4.3,12,.25],[4.6,19,.9],[5.6,17,.25],[5.9,15,.25],[6.2,19,1.2]].forEach(([at,n,l])=>{brass(at,root+n+12,l+.15,.09);brass(at,root+n,l+.15,.05);hit(at,120,40,.4,.5)});
+ hiss(4,1.6,.35,5000);
+ /* 7.5-16.2: driv, 140 bpm */
+ const B=60/140,low=solo?[0,0,1,0,0,0,5,3]:[0,0,0,3,0,0,7,5];
+ for(let i=0;7.5+i*B/2<16.2;i++){const at=7.5+i*B/2;
+  brass(at,root+low[Math.floor(i/2)%8]+(i%2?12:0),B*.42,.08);
+  if(i%2==0)hit(at,160,45,.22,.65);
+  if(i%4==2)hiss(at,.16,.3,1800,"bandpass");
+  hiss(at+B/4,.04,.09,7000);
+  if(at>=12.7)tone(hz(root+36+[0,3,7,12,15,19][i%6]),T+at,B*.45,"square",.035,out)}
+ /* 16.2-19: oppbygning og sluttakkord i dur */
+ for(let i=0;i<26;i++){hiss(16.2+i*.05,.06,.03+i*.012,1500);tone(hz(root+12+i),T+16.2+i*.05,.09,"sawtooth",.05,lp)}
+ [0,7,12,16,19,24].forEach(n=>brass(17.5,root+12+n,1.9,.06));hit(17.5,140,30,1.2,.9);hiss(17.5,2,.4,4000);
+ return()=>{out.gain.setTargetAtTime(0,ac.currentTime,.15);setTimeout(()=>out.disconnect(),800)}}
 function sfx(k){if(!on)return;const t=ac.currentTime;
  if(k=="open")[60,64,67,72,76].forEach((n,i)=>tone(hz(n),t+i*.05,.25,"triangle",.12));
  if(k=="win")[72,76,79,84].forEach((n,i)=>tone(hz(n),t+i*.1,.5,"square",.07));
@@ -349,10 +382,12 @@ $("snd").onclick=()=>{init();ac.resume();on=!on;next=ac.currentTime+.05;master.g
 function clock(){const s=Math.floor((new Date(2027,0,1)-new Date())/1000);$("clock").textContent=s>0?"Til midnatt: "+(s>=86400?Math.floor(s/86400)+" d ":"")+[s/3600%24,s/60%60,s%60].map(n=>String(Math.floor(n)).padStart(2,"0")).join(":"):"🎉 GODT NYTT ÅR! 🎉";if(s==0){tier=0;show3d=200}}
 setInterval(clock,1000);clock();
 draw();
-$("go").onclick=()=>{init();ac.resume();if(!on)$("snd").click();sfx("dd");
+const start=m=>{load(m);draw();init();ac.resume();if(!on)$("snd").click();
  let gone=false;const finish=()=>{if(gone)return;gone=true;$("intro").remove();intro=0;draw();tier=0;show3d=8;timer=0};
  if(!playIntro){finish();return}
  $("intro").classList.add("run");const end=playIntro(finish);$("skip").hidden=false;$("skip").onclick=end};
+$("go").onclick=()=>start("par");$("go4").onclick=()=>start("solo");
+$("swap").onclick=()=>location.reload();
 const qs=(full)=>{const u=new URLSearchParams();if(DEMO)u.set("demo","");if(full)u.set("full","");return "?"+u.toString().replace(/=(?=&|$)/g,"")};
 $("mode").href=qs(!FULL);$("mode").textContent=FULL?"Kort versjon":"Lang versjon";
 </script>
