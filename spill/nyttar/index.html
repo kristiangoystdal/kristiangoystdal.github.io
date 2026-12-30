@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nyttårs-Jeopardy 2027</title>
+<style>
+:root{--bg:#0b0d24;--card:#1a1e4a;--gold:#ffcf5c;--txt:#f5f3ff;--mut:#a9a8d0}
+*{box-sizing:border-box;margin:0}
+body{overflow-x:hidden;background:radial-gradient(circle at 50% 0,#252a66,var(--bg) 65%);color:var(--txt);font:16px system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column;padding:1.5vh 1.5vw;gap:1.5vh}
+h1{text-align:center;color:var(--gold);font-size:clamp(1.3rem,3.5vw,2.8rem)}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;background:var(--card);color:var(--txt);padding:.6em 1.1em}
+button.g{background:var(--gold);color:#241a00;font-weight:700}
+#board{flex:1;display:grid;grid-template-columns:repeat(6,1fr);grid-template-rows:auto repeat(5,minmax(48px,1fr));gap:.6vw}
+.cat{display:flex;align-items:center;justify-content:center;text-align:center;font-weight:700;padding:.5em .2em;font-size:clamp(.65rem,1.5vw,1.3rem);overflow-wrap:anywhere}
+.tile{color:var(--gold);font-weight:800;font-size:clamp(1rem,3vw,2.6rem);border:1px solid #3b4090;padding:0}
+.tile:disabled{opacity:.18;cursor:default}
+#teams{display:grid;grid-template-columns:1fr 1fr;gap:1vw}
+.team{background:var(--card);border-radius:12px;padding:.6em;text-align:center;border:3px solid transparent}
+.team.turn{border-color:var(--gold)}
+.team input{background:none;border:0;color:var(--mut);font:inherit;text-align:center;width:100%}
+.team b{font-size:clamp(1.6rem,4vw,3rem)}
+.team button{background:#303575;padding:.1em .7em;margin:0 .5em;vertical-align:super}
+#bar{display:flex;gap:.6em;justify-content:center;flex-wrap:wrap}
+#modal{position:fixed;inset:0;background:#0b0d24f7;display:none;flex-direction:column;align-items:center;justify-content:center;gap:3vh;padding:5vw;text-align:center;overflow:auto;z-index:2}
+#modal.on{display:flex}
+#meta{color:var(--mut)}
+#q{font-size:clamp(1.4rem,4vw,3.2rem);max-width:22em;line-height:1.3}
+#a{font-size:clamp(1.3rem,3.5vw,2.8rem);color:var(--gold);font-weight:700}
+#acts{display:flex;gap:.8em;flex-wrap:wrap;justify-content:center;align-items:center;font-size:1.1rem}
+#acts input{font:inherit;width:7em;padding:.5em;border-radius:8px;border:0;text-align:center}
+canvas{position:fixed;inset:0;pointer-events:none;z-index:3}
+@keyframes pop{from{opacity:0;transform:scale(.6) rotateY(90deg)}}
+@keyframes zoom{from{opacity:0;transform:scale(.85)}}
+@keyframes glow{50%{box-shadow:0 0 18px #ffcf5c99}}
+.tile.in{animation:pop .5s backwards}
+.tile:not(:disabled):hover{animation:glow 1s infinite}
+.team.turn{animation:glow 1.8s infinite}
+#modal.on>*{animation:zoom .35s backwards}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+#board{perspective:900px}
+.tile{background:linear-gradient(160deg,#343a8c,#141840);box-shadow:0 7px 0 #070920,0 10px 18px #0009;transform-style:preserve-3d;transition:transform .2s;text-shadow:0 0 14px #ffcf5c88}
+.tile:not(:disabled):hover{transform:translateZ(45px) rotateX(14deg) rotateY(-10deg)}
+#modal{perspective:1200px;background:#0b0d24e8}
+#modal.on #q{animation:flip .7s cubic-bezier(.2,.8,.3,1.2) backwards}
+@keyframes flip{from{opacity:0;transform:rotateX(-100deg) translateZ(-300px)}}
+h1{text-shadow:0 2px 0 #b8862a,0 4px 0 #7d5a15,0 0 30px #ffcf5c88}
+body>:not(canvas):not(#modal){position:relative;z-index:1}
+#bg{z-index:0}
+#clock{text-align:center;color:var(--mut)}
+@media (max-width:700px){#board{gap:3px}.cat{font-size:.55rem}.tile{font-size:.85rem}}
+</style>
+</head>
+<body>
+<p style="text-align:center"><a href="../../" style="color:var(--mut)">← Forsiden</a></p>
+<h1>🎆 Nyttårs-Jeopardy 2027</h1>
+<div id="clock"></div>
+<div id="board"></div>
+<div id="teams"></div>
+<div id="bar">
+<button class="g" id="final">Finalen</button>
+<button id="snd">🔇 Musikk av</button>
+<button id="rules">Regler</button>
+<button id="reset">Nytt spill</button>
+</div>
+<div id="modal"><div id="meta"></div><div id="q"></div><div id="a"></div><div id="acts"></div></div>
+<canvas id="bg"></canvas>
+<canvas id="fx"></canvas>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const C=[
+["Nyttår i verden",[
+["I dette landet spiser man tolv druer, én for hvert klokkeslag ved midnatt.","Spania"],
+["Dette skotske navnet brukes om nyttårsfeiringen i Skottland.","Hogmanay"],
+["I dette nordiske landet hopper mange ned fra en stol akkurat ved midnatt.","Danmark"],
+["I Italia spiser man denne belgfrukten for å få penger i det nye året.","Linser"],
+["Dette øylandet i Stillehavet har øyer som går inn i det nye året først av alle.","Kiribati"]]],
+["Norsk nyttår",[
+["Denne personen holder tale til folket på NRK på nyttårsaften.","Kongen"],
+["Denne personen holder nyttårstale 1. januar.","Statsministeren"],
+["På denne datoen viser NRK tradisjonelt «Grevinnen og hovmesteren».","23. desember (lille julaften)"],
+["Dette er navnet på hovmesteren i «Grevinnen og hovmesteren».","James"],
+["Nevn minst tre av de fire fraværende gjestene til Miss Sophie.","Sir Toby, admiral von Schneider, Mr. Pommeroy, Mr. Winterbottom"]]],
+["Mat og bobler",[
+["Kransekake lages hovedsakelig av sukker, eggehvite og denne nøtten.","Mandel"],
+["Musserende vin må komme fra et bestemt område i dette landet for å kunne hete champagne.","Frankrike"],
+["Denne drinken består av musserende vin og appelsinjuice.","Mimosa"],
+["Dette er navnet på den kjente spanske musserende vinen.","Cava"],
+["I Hellas baker man en nyttårskake med denne gjenstanden gjemt inni.","En mynt (kaken heter vasilopita)"]]],
+["Smell, tid og stjerner",[
+["Ukedagen 1. januar 2027 faller på.","Fredag"],
+["I dette landet ble kruttet, og dermed fyrverkeriet, oppfunnet.","Kina"],
+["Januar er oppkalt etter denne romerske guden med to ansikter.","Janus"],
+["Ifølge den kinesiske kalenderen starter dette dyrets år i februar 2027.","Geitens (sauens) år"],
+["Dette metallet gir vanligvis grønnfargen i fyrverkeri.","Barium"]]],
+["Film og fest",[
+["ABBA har en kjent sang med denne tittelen, som ofte spilles rundt midnatt.","Happy New Year"],
+["Denne romantiske komedien med Billy Crystal og Meg Ryan har sin store scene på nyttårsaften.","Da Harry møtte Sally"],
+["Denne filmfiguren begynner dagboken sin med nyttårsforsetter, spilt av Renée Zellweger.","Bridget Jones"],
+["Denne skotske dikteren står bak teksten til «Auld Lang Syne».","Robert Burns"],
+["I denne byen holder filharmonikerne sin berømte nyttårskonsert hvert år.","Wien"]]],
+["Parprøven",[
+["Begge skriver i hemmelighet: Hva var årets beste øyeblikk sammen? Poeng hvis svarene matcher.","Det andre paret dømmer"],
+["Partneren din mimer en nyttårsting. Du har 30 sekunder på å gjette. Det andre paret velger tingen.","Riktig innen 30 sekunder?"],
+["Begge skriver: Hvem av dere sovner først i natt? Poeng hvis dere skriver samme navn.","Like svar?"],
+["Begge skriver partnerens drømmereisemål for 2027. Poeng hvis begge treffer.","Partneren fasiterer"],
+["Hold øyekontakt i 45 sekunder uten å le. Det andre paret får prøve å forstyrre, uten å ta på dere.","Klarte dere det?"]]]
+];
+const F=["Så mange ganger slås det i tempelklokkene i Japan når året skifter.","108"];
+/* ?demo: tulletekst i stedet for spørsmålene, med egen lagring */
+const DEMO=new URLSearchParams(location.search).has("demo");
+if(DEMO){C.forEach(c=>c[1]=c[1].map((_,r)=>["Demospørsmål "+(r+1)+": Hvor mange bananer får plass i en rakett?","Demosvar: ganske mange"]));F[0]="Demofinale: Hvor mange konfettibiter har vi?";F[1]="42"}
+const KEY=DEMO?"nyj27demo":"nyj27b",V=[100,200,300,400,500];
+const fresh=()=>({s:[0,0],n:["Par 1","Par 2"],used:[],turn:0,dd:[Math.floor(Math.random()*5)+"-"+(2+Math.floor(Math.random()*3))]});
+let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+S=S||fresh();
+const $=i=>document.getElementById(i),save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+function el(t,txt,cls,fn){const e=document.createElement(t);e.textContent=txt;if(cls)e.className=cls;if(fn)e.onclick=fn;return e}
+let intro=0;
+function draw(){
+ const b=$("board");b.innerHTML="";
+ C.forEach(c=>b.append(el("div",c[0],"cat")));
+ V.forEach((v,r)=>C.forEach((c,i)=>{const t=el("button",v,"tile",()=>open(i,r));t.disabled=S.used.includes(i+"-"+r);if(!intro){t.classList.add("in");t.style.animationDelay=(i+r)*.07+"s"}b.append(t)}));
+ intro=1;
+ const T=$("teams");T.innerHTML="";
+ [0,1].forEach(k=>{const d=el("div","","team"+(S.turn==k?" turn":""));const n=document.createElement("input");n.value=S.n[k];n.setAttribute("aria-label","Lagnavn");n.onchange=()=>{S.n[k]=n.value;save()};
+  d.append(n,el("button","−","",()=>add(k,-100)),el("b",S.s[k]),el("button","+","",()=>add(k,100)));T.append(d)});
+ save();
+}
+function add(k,p){S.s[k]+=p;draw()}
+function show(meta,q){$("modal").classList.add("on");$("meta").textContent=meta;$("q").textContent=q;$("a").textContent="";$("acts").innerHTML=""}
+function close(){$("modal").classList.remove("on");draw()}
+const acts=(...x)=>{$("acts").innerHTML="";$("acts").append(...x)};
+function open(i,r){
+ const id=i+"-"+r,[q,a]=C[i][1][r],t=S.turn,o=1-t;let v=V[r];
+ const run=()=>{sfx("open");show(C[i][0]+" · "+v+" · "+S.n[t]+" svarer",q);
+  acts(el("button","Vis svar","g",()=>{$("a").textContent=a;sfx("reveal");
+   const done=(k,p)=>{if(k!==null)S.s[k]+=p;S.used.push(id);S.turn=o;close();if(k!==null)fire(1);else sfx("none")};
+   const list=[el("button","✅ "+S.n[t]+" klarte det","g",()=>done(t,v))];
+   if(i<5)list.push(el("button","🦝 "+S.n[o]+" stjal","",()=>done(o,v)));
+   list.push(el("button","Ingen poeng","",()=>done(null)));acts(...list)}),el("button","Tilbake","",close))};
+ if(S.dd.includes(id)){sfx("dd");show("⭐ DAGENS DOBBEL ⭐",S.n[t]+": dobbel poengsum på dette spørsmålet!");v*=2;acts(el("button","Vis spørsmålet","g",run))}else run();
+}
+$("rules").onclick=()=>{show("Regler","Parene velger rute annenhver gang. Si svaret høyt før dere trykker «Vis svar». Bommer dere, kan det andre paret stjele (unntatt i Parprøven). Ingen minuspoeng.");acts(el("button","Skjønner","g",close))};
+$("reset").onclick=()=>{show("Nytt spill","Nullstille poeng og brett?");acts(el("button","Ja, nullstill","g",()=>{const n=S.n;S=fresh();S.n=n;stop();close()}),el("button","Avbryt","",close))};
+$("final").onclick=()=>{
+ show("FINALEN · Kategori: Nyttår i Japan","Begge par satser i hemmelighet. Skriv satsingen på et ark før dere går videre.");
+ acts(el("button","Vis spørsmålet","g",()=>{show("FINALEN · skriv svaret på arket · nærmest vinner",F[0]);
+  acts(el("button","Vis svar","g",()=>{$("a").textContent=F[1];
+   const inp=[0,1].map(k=>{const x=document.createElement("input");x.type="number";x.min=0;x.placeholder="Innsats";x.setAttribute("aria-label","Innsats "+S.n[k]);return x});
+   const win=[0,1].map(k=>{const c=document.createElement("input");c.type="checkbox";c.style.width="1.4em";return c});
+   const rows=[0,1].map(k=>{const l=el("label",S.n[k]+" ");l.append(inp[k],win[k],document.createTextNode(" vant"));return l});
+   acts(...rows,el("button","Kår vinneren","g",()=>{[0,1].forEach(k=>{const w=Math.min(Math.abs(+inp[k].value||0),Math.max(S.s[k],500));S.s[k]+=win[k].checked?w:-w});
+    const[x,y]=S.s;show("Godt nytt år! 🥂",x==y?"Uavgjort!":S.n[x>y?0:1]+" vinner!");$("a").textContent=x+" – "+y;fire();acts(el("button","Tilbake","",()=>{stop();close()}))}))}))}),el("button","Tilbake","",close));
+};
+/* 3D-scene */
+let burst=()=>{},show3d=0,timer=0;
+if(window.THREE)try{
+ const R=new THREE.WebGLRenderer({canvas:$("fx"),alpha:true,antialias:true}),R2=new THREE.WebGLRenderer({canvas:$("bg"),alpha:true});
+ const sc=new THREE.Scene(),back=new THREE.Scene(),cam=new THREE.PerspectiveCamera(60,1,1,3000);cam.position.z=500;
+ const size=()=>{[R,R2].forEach(r=>r.setSize(innerWidth,innerHeight));cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};size();addEventListener("resize",size);
+ const cloud=(pts,color,sz)=>{const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(pts,3));return new THREE.Points(g,new THREE.PointsMaterial({color,size:sz,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}))};
+ const rnd=n=>(Math.random()-.5)*n;
+ const stars=cloud(Array.from({length:4500},()=>rnd(2200)),0xbfc6ff,2.2);back.add(stars);
+ const c=document.createElement("canvas");c.width=300;c.height=100;const x=c.getContext("2d");x.font="900 92px system-ui";x.textAlign="center";x.fillText("2027",150,85);
+ const d=x.getImageData(0,0,300,100).data,p=[];for(let j=0;j<100;j+=3)for(let i=0;i<300;i+=3)if(d[(j*300+i)*4+3]>128)for(let z=-18;z<=18;z+=12)p.push((i-150)*2.4,(50-j)*2.4,z);
+ const year=cloud(p,0xffcf5c,4);year.position.z=-250;year.material.opacity=.3;back.add(year);
+ const rings=[0xff5c9d,0x5ce1ff,0xffcf5c].map((col,i)=>{const m=new THREE.Mesh(new THREE.TorusGeometry(70+i*30,3,8,60),new THREE.MeshBasicMaterial({color:col,wireframe:true,transparent:true,opacity:.18}));m.position.set([-520,540,-460][i],[200,-120,-260][i],-200);back.add(m);return m});
+ let B=[];
+ burst=()=>{const col=new THREE.Color().setHSL(Math.random(),1,.62),n=350,v=[],o=cloud(new Array(n*3).fill(0),col,7);
+  for(let i=0;i<n;i++){const u=Math.random()*2-1,a=Math.random()*7,s=Math.random()<.2?3:6,r=Math.sqrt(1-u*u);v.push(r*Math.cos(a)*s,u*s,r*Math.sin(a)*s)}
+  o.position.set(rnd(700),rnd(260)+60,rnd(300)-100);sc.add(o);B.push({o,v,l:90});bang()};
+ (function loop(t){requestAnimationFrame(loop);stars.rotation.y=t*.00003;stars.rotation.x=t*.000012;year.rotation.y=Math.sin(t*.0006)*.6;
+  rings.forEach((m,i)=>{m.rotation.x=t*.0004*(i+1);m.rotation.y=t*.0006});
+  if(show3d&&--timer<0){timer=14;burst();if(--show3d==0)show3d=0}
+  B=B.filter(b=>{const q=b.o.geometry.attributes.position;for(let i=0;i<b.v.length;i+=3){for(let k=0;k<3;k++){q.array[i+k]+=b.v[i+k];b.v[i+k]*=.965}b.v[i+1]-=.07}q.needsUpdate=true;b.o.material.opacity=b.l/90;
+   if(--b.l>0)return true;sc.remove(b.o);b.o.geometry.dispose();b.o.material.dispose();return false});
+  R2.render(back,cam);R.render(sc,cam)})(0);
+}catch(e){console.warn(e)}
+function stop(){show3d=0}
+function fire(short){show3d=short?4:80;timer=0;if(short)sfx("win")}
+/* Musikk og lydeffekter, laget med WebAudio */
+let ac,master,music,on=false,step=0,next=0;
+function init(){if(ac)return;ac=new (window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.connect(ac.destination);music=ac.createGain();music.gain.value=.5;music.connect(master)}
+function tone(f,t,len,type,vol,out){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.015);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g).connect(out||master);o.start(t);o.stop(t+len+.05)}
+const hz=n=>440*Math.pow(2,(n-69)/12);
+function noise(t,len,vol,freq){const b=ac.createBuffer(1,ac.sampleRate*len,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length)**2;const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=b;f.type="lowpass";f.frequency.value=freq;g.gain.value=vol;s.connect(f).connect(g).connect(master);s.start(t)}
+function bang(){if(on)noise(ac.currentTime,.7,.25,1800)}
+function sfx(k){if(!on)return;const t=ac.currentTime;
+ if(k=="open")[60,64,67,72,76].forEach((n,i)=>tone(hz(n),t+i*.05,.25,"triangle",.12));
+ if(k=="win")[72,76,79,84].forEach((n,i)=>tone(hz(n),t+i*.1,.5,"square",.07));
+ if(k=="reveal"){tone(hz(84),t,.8,"sine",.18);tone(hz(91),t+.08,.8,"sine",.12)}
+ if(k=="none")[55,49].forEach((n,i)=>tone(hz(n),t+i*.2,.35,"sawtooth",.1));
+ if(k=="dd")for(let i=0;i<16;i++)tone(hz(60+i*2),t+i*.06,.15,"square",.08)}
+const CH=[[57,60,64],[53,57,60],[48,52,55],[55,59,62]];
+function sched(){if(!on)return;while(next<ac.currentTime+.3){const ch=CH[Math.floor(step/16)%4],t=next,s=step%16;
+ if(s%4==0){const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(140,t);o.frequency.exponentialRampToValueAtTime(40,t+.15);g.gain.setValueAtTime(.35,t);g.gain.exponentialRampToValueAtTime(.001,t+.2);o.connect(g).connect(music);o.start(t);o.stop(t+.25)}
+ if(s%4==2){tone(hz(ch[0]-12),t,.2,"sawtooth",.08,music);ch.forEach(n=>tone(hz(n),t,.18,"triangle",.05,music))}
+ tone(hz(ch[[0,1,2,1][s%4]]+(s%8<4?12:24)),t,.12,"square",.025,music);
+ next+=.125;step++}}
+setInterval(sched,100);
+$("snd").onclick=()=>{init();ac.resume();on=!on;next=ac.currentTime+.05;master.gain.value=on?1:0;$("snd").textContent=on?"🔊 Musikk på":"🔇 Musikk av";sfx("open")};
+function clock(){const s=Math.floor((new Date(2027,0,1)-new Date())/1000);$("clock").textContent=s>0?"Til midnatt: "+(s>=86400?Math.floor(s/86400)+" d ":"")+[s/3600%24,s/60%60,s%60].map(n=>String(Math.floor(n)).padStart(2,"0")).join(":"):"🎉 GODT NYTT ÅR! 🎉";if(s==0){show3d=200}}
+setInterval(clock,1000);clock();
+draw();
+</script>
+</body>
+</html>

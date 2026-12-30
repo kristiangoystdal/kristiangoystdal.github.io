@@ -18,6 +18,14 @@
       "theme": "spill"
     },
     {
+      "href": "spill/nyttar/",
+      "title": "Nyttårs-Jeopardy",
+      "desc": "Par mot par på én skjerm: seks kategorier, parprøver, finale og fyrverkeri.",
+      "show": true,
+      "icon": "rocket",
+      "theme": "spill"
+    },
+    {
       "href": "pokemon/pokeregnskap/",
       "title": "Pokéregnskap",
       "desc": "Spor Pokémon-kortsamlingen din og hvor mye du har tjent på salg, importert fra en Collectr-eksport.",
