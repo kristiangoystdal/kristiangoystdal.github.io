@@ -59,6 +59,20 @@ body>:not(canvas):not(#modal):not(#intro){position:relative;z-index:1}
 @keyframes left{from{opacity:0;transform:translateX(-100vw) rotateY(60deg)}}
 @keyframes right{from{opacity:0;transform:translateX(100vw) rotateY(-60deg)}}
 @keyframes spin{from{opacity:0;transform:scale(5) rotate(-360deg)}}
+#intro.run{background:radial-gradient(circle,#161a4c,#02030c)}
+#intro.run h2,#intro.run #go{display:none}
+#intro #skip{position:absolute;right:2vw;bottom:2vh;font-size:1rem;animation:none}
+#intro #skip[hidden]{display:none}
+#board .tile:not(:disabled){animation:bob 3.2s ease-in-out infinite}
+#board .tile.in:not(:disabled){animation:pop .6s backwards,bob 3.2s .6s ease-in-out infinite}
+@keyframes bob{50%{translate:0 -6px;box-shadow:0 13px 0 #070920,0 18px 24px #0008,0 0 16px #6c74ff66}}
+.cat{animation:sway 4s ease-in-out infinite}
+.cat:nth-child(even){animation-delay:-2s}
+@keyframes sway{50%{transform:rotateX(18deg) translateY(-4px);text-shadow:0 0 14px #5ce1ff}}
+h1{animation:title 5s ease-in-out infinite}
+@keyframes title{50%{transform:perspective(700px) rotateX(14deg) scale(1.05)}}
+body.shake{animation:shake .6s}
+@keyframes shake{20%{transform:translate(-14px,6px)}40%{transform:translate(12px,-8px)}60%{transform:translate(-8px,-4px)}80%{transform:translate(6px,4px)}}
 </style>
 </head>
 <body>
@@ -73,50 +87,13 @@ body>:not(canvas):not(#modal):not(#intro){position:relative;z-index:1}
 <button id="rules">Regler</button>
 <button id="reset">Nytt spill</button>
 </div>
-<div id="intro"><h2>Nyttårs-Jeopardy 2027</h2><div class="t">Einar og Juni</div><div class="vs">VS</div><div class="t r">Kristian og Ingerid</div><button class="g" id="go">▶ Start showet</button></div>
+<div id="intro"><h2>Nyttårs-Jeopardy 2027</h2><button class="g" id="go">▶ Start showet</button><button id="skip" hidden>Hopp over ⏭</button></div>
 <div id="modal"><div id="meta"></div><div id="q"></div><div id="a"></div><div id="acts"></div></div>
 <canvas id="bg"></canvas>
 <canvas id="fx"></canvas>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-const C=[
-["Nyttår i verden",[
-["I dette landet spiser man tolv druer, én for hvert klokkeslag ved midnatt.","Spania"],
-["Dette skotske navnet brukes om nyttårsfeiringen i Skottland.","Hogmanay"],
-["I dette nordiske landet hopper mange ned fra en stol akkurat ved midnatt.","Danmark"],
-["I Italia spiser man denne belgfrukten for å få penger i det nye året.","Linser"],
-["Dette øylandet i Stillehavet har øyer som går inn i det nye året først av alle.","Kiribati"]]],
-["Norsk nyttår",[
-["Denne personen holder tale til folket på NRK på nyttårsaften.","Kongen"],
-["Denne personen holder nyttårstale 1. januar.","Statsministeren"],
-["På denne datoen viser NRK tradisjonelt «Grevinnen og hovmesteren».","23. desember (lille julaften)"],
-["Dette er navnet på hovmesteren i «Grevinnen og hovmesteren».","James"],
-["Nevn minst tre av de fire fraværende gjestene til Miss Sophie.","Sir Toby, admiral von Schneider, Mr. Pommeroy, Mr. Winterbottom"]]],
-["Mat og bobler",[
-["Kransekake lages hovedsakelig av sukker, eggehvite og denne nøtten.","Mandel"],
-["Musserende vin må komme fra et bestemt område i dette landet for å kunne hete champagne.","Frankrike"],
-["Denne drinken består av musserende vin og appelsinjuice.","Mimosa"],
-["Dette er navnet på den kjente spanske musserende vinen.","Cava"],
-["I Hellas baker man en nyttårskake med denne gjenstanden gjemt inni.","En mynt (kaken heter vasilopita)"]]],
-["Smell, tid og stjerner",[
-["Ukedagen 1. januar 2027 faller på.","Fredag"],
-["I dette landet ble kruttet, og dermed fyrverkeriet, oppfunnet.","Kina"],
-["Januar er oppkalt etter denne romerske guden med to ansikter.","Janus"],
-["Ifølge den kinesiske kalenderen starter dette dyrets år i februar 2027.","Geitens (sauens) år"],
-["Dette metallet gir vanligvis grønnfargen i fyrverkeri.","Barium"]]],
-["Film og fest",[
-["ABBA har en kjent sang med denne tittelen, som ofte spilles rundt midnatt.","Happy New Year"],
-["Denne romantiske komedien med Billy Crystal og Meg Ryan har sin store scene på nyttårsaften.","Da Harry møtte Sally"],
-["Denne filmfiguren begynner dagboken sin med nyttårsforsetter, spilt av Renée Zellweger.","Bridget Jones"],
-["Denne skotske dikteren står bak teksten til «Auld Lang Syne».","Robert Burns"],
-["I denne byen holder filharmonikerne sin berømte nyttårskonsert hvert år.","Wien"]]],
-["Parprøven",[
-["Begge skriver i hemmelighet: Hva var årets beste øyeblikk sammen? Poeng hvis svarene matcher.","Det andre paret dømmer"],
-["Partneren din mimer en nyttårsting. Du har 30 sekunder på å gjette. Det andre paret velger tingen.","Riktig innen 30 sekunder?"],
-["Begge skriver: Hvem av dere sovner først i natt? Poeng hvis dere skriver samme navn.","Like svar?"],
-["Begge skriver partnerens drømmereisemål for 2027. Poeng hvis begge treffer.","Partneren fasiterer"],
-["Hold øyekontakt i 45 sekunder uten å le. Det andre paret får prøve å forstyrre, uten å ta på dere.","Klarte dere det?"]]]
-];
+const C=[["Nyttår i verden", [["I dette søramerikanske landet hopper mange over sju bølger på stranden ved midnatt.", "Brasil"], ["Spanjolene spiser tolv druer mens klokken på et kjent torg slår. I hvilken by ligger torget?", "Madrid (Puerta del Sol)"], ["Hva heter nudlene japanerne tradisjonelt spiser på nyttårsaften?", "Toshikoshi soba (soba godtas)"], ["Denne øystaten hoppet rett fra 29. til 31. desember i 2011.", "Samoa"], ["I Ecuador brenner man dukker ved midnatt. Hva kalles dukkene på spansk?", "Años viejos"]]], ["Norsk nyttår", [["Hvor mange år fyller Miss Sophie i «Grevinnen og hovmesteren»?", "90"], ["Hva heter suppen James serverer som første rett?", "Mulligatawny"], ["I hvilket år holdt kong Harald sin første nyttårstale som konge?", "1991"], ["Hvem holdt statsministerens nyttårstale 1. januar 2000?", "Kjell Magne Bondevik"], ["Hva het skuespilleren som spiller hovmesteren James?", "Freddie Frinton"]]], ["Mat og bobler", [["Hva heter cocktailen med prosecco og ferskenpuré?", "Bellini"], ["Hvilket ord på champagneetiketten betyr tørrere enn både «sec» og «extra dry»?", "Brut (extra brut og brut nature godtas)"], ["Nevn de tre viktigste druene i champagne.", "Chardonnay, pinot noir og pinot meunier"], ["Hva kalles kunsten å åpne en champagneflaske med sabel?", "Sabrage"], ["Hva kalles en champagneflaske på tre liter?", "Jeroboam"]]], ["Smell, tid og stjerner", [["Hvilken ukedag er 1. januar 2027?", "Fredag"], ["Hvilket grunnstoff gir vanligvis rødfargen i fyrverkeri?", "Strontium"], ["Hva kalles punktet der jorda er nærmest sola, som vi passerer tidlig i januar?", "Perihel"], ["Hvilken pave har gitt navn til kalenderen vi bruker?", "Gregor 13. (den gregorianske)"], ["Da kalenderen ble innført: hvilken dato kom dagen etter 4. oktober 1582?", "15. oktober"]]], ["Film og fest", [["Hvilket band står bak «The Final Countdown»?", "Europe"], ["I hvilken film fra 1989 løper Harry til et nyttårsball for å finne Sally?", "Da Harry møtte Sally"], ["I hvilken katastrofefilm fra 1972 velter et cruiseskip på nyttårsaften?", "The Poseidon Adventure (Poseidon-ulykken)"], ["Hvilken marsj avslutter tradisjonelt nyttårskonserten i Wien?", "Radetzkymarsjen"], ["I hvilket år kom ABBA-albumet «Super Trouper», med «Happy New Year»?", "1980"]]], ["Vinter og snø", [["I hvilken by ble vinter-OL 2014 arrangert?", "Sotsji"], ["Ved hvilken temperatur viser Celsius og Fahrenheit samme tall?", "Minus 40"], ["Hvilken fransk by arrangerte det første vinter-OL i 1924?", "Chamonix"], ["Hvor ble Norges laveste temperatur, minus 51,4 grader, målt?", "Karasjok"], ["Hvilken astronom skrev i 1611 om hvorfor snøfnugg har seks hjørner?", "Johannes Kepler"]]]];
 const F=["Så mange ganger slås det i tempelklokkene i Japan når året skifter.","108"];
 /* ?demo: tulletekst i stedet for spørsmålene, med egen lagring */
 const DEMO=new URLSearchParams(location.search).has("demo");
@@ -126,9 +103,9 @@ if(DEMO){const EX=[
 [["Denne italienske musserende vinen begynner på P.","Prosecco"],["Denne drikken får man ved å presse appelsiner.","Appelsinjuice"]],
 [["Så mange sekunder er det i ett minutt.","60"],["Jorda bruker et år på å gå rundt denne stjernen.","Sola"]],
 [["Dette firemannsbandet kom fra Liverpool.","The Beatles"],["Denne svenske popgruppen vant Eurovision med «Waterloo».","ABBA"]],
-[["Begge skriver partnerens favorittpålegg. Poeng hvis det stemmer.","Partneren fasiterer"],["Partneren din mimer et dyr. Du har 30 sekunder.","Riktig innen tiden?"]]];
+[["Denne hvite massen lager man snømenn av.","Snø"],["Dette sporutstyret har man på beina i løypa.","Ski"]]];
 C.forEach((c,i)=>c[1]=c[1].map((_,r)=>["Eksempel: "+EX[i][r%2][0],EX[i][r%2][1]]));F[0]="Eksempel: Så mange måneder har et år.";F[1]="12"}
-const KEY=DEMO?"nyj27demo2":"nyj27c",V=[100,200,300,400,500];
+const KEY=DEMO?"nyj27demo4":"nyj27e",V=[100,200,300,400,500];
 const fresh=()=>({s:[0,0],n:["Einar og Juni","Kristian og Ingerid"],used:[],turn:0,dd:[Math.floor(Math.random()*5)+"-"+(2+Math.floor(Math.random()*3))]});
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 S=S||fresh();
@@ -153,13 +130,13 @@ function open(i,r){
  const id=i+"-"+r,[q,a]=C[i][1][r],t=S.turn,o=1-t;let v=V[r];
  const run=()=>{sfx("open");show(C[i][0]+" · "+v+" · "+S.n[t]+" svarer",q);
   acts(el("button","Vis svar","g",()=>{$("a").textContent=a;sfx("reveal");
-   const done=(k,p)=>{if(k!==null)S.s[k]+=p;S.used.push(id);S.turn=o;close();if(k!==null)fire(v);else sfx("none")};
+   const done=(k,p)=>{if(k!==null)S.s[k]+=p;S.used.push(id);S.turn=o;close();if(k!==null){fire(v);if(v>=500)shake()}else sfx("none")};
    const list=[el("button","✅ "+S.n[t]+" klarte det","g",()=>done(t,v))];
-   if(i<5)list.push(el("button","🦝 "+S.n[o]+" stjal","",()=>done(o,v)));
+   list.push(el("button","🦝 "+S.n[o]+" stjal","",()=>done(o,v)));
    list.push(el("button","Ingen poeng","",()=>done(null)));acts(...list)}),el("button","Tilbake","",close))};
  if(S.dd.includes(id)){sfx("dd");show("⭐ DAGENS DOBBEL ⭐",S.n[t]+": dobbel poengsum på dette spørsmålet!");v*=2;acts(el("button","Vis spørsmålet","g",run))}else run();
 }
-$("rules").onclick=()=>{show("Regler","Parene velger rute annenhver gang. Si svaret høyt før dere trykker «Vis svar». Bommer dere, kan det andre paret stjele (unntatt i Parprøven). Ingen minuspoeng.");acts(el("button","Skjønner","g",close))};
+$("rules").onclick=()=>{show("Regler","Parene velger rute annenhver gang. Si svaret høyt før dere trykker «Vis svar». Bommer dere, kan det andre paret stjele. Ingen minuspoeng.");acts(el("button","Skjønner","g",close))};
 $("reset").onclick=()=>{show("Nytt spill","Nullstille poeng og brett?");acts(el("button","Ja, nullstill","g",()=>{const n=S.n;S=fresh();S.n=n;stop();close()}),el("button","Avbryt","",close))};
 $("final").onclick=()=>{
  show("FINALEN · Kategori: Nyttår i Japan","Begge par satser i hemmelighet. Skriv satsingen på et ark før dere går videre.");
@@ -172,7 +149,8 @@ $("final").onclick=()=>{
     const[x,y]=S.s;show("Godt nytt år! 🥂",x==y?"Uavgjort!":S.n[x>y?0:1]+" vinner!");$("a").textContent=x+" – "+y;fire();acts(el("button","Tilbake","",()=>{stop();close()}))}))}))}),el("button","Tilbake","",close));
 };
 /* 3D-scene */
-let burst=()=>{},show3d=0,timer=0,tier=0;
+let burst=()=>{},show3d=0,timer=0,tier=0,playIntro=null;
+const shake=()=>{document.body.classList.remove("shake");void document.body.offsetWidth;document.body.classList.add("shake");setTimeout(()=>document.body.classList.remove("shake"),650)};
 if(window.THREE)try{
  const R=new THREE.WebGLRenderer({canvas:$("fx"),alpha:true,antialias:true}),R2=new THREE.WebGLRenderer({canvas:$("bg"),alpha:true});
  const sc=new THREE.Scene(),back=new THREE.Scene(),cam=new THREE.PerspectiveCamera(60,1,1,3000);cam.position.z=500;
@@ -184,7 +162,41 @@ if(window.THREE)try{
  const d=x.getImageData(0,0,300,100).data,p=[];for(let j=0;j<100;j+=3)for(let i=0;i<300;i+=3)if(d[(j*300+i)*4+3]>128)for(let z=-18;z<=18;z+=12)p.push((i-150)*2.4,(50-j)*2.4,z);
  const year=cloud(p,0xffcf5c,4);year.position.z=-250;year.material.opacity=.3;back.add(year);
  const rings=[0xff5c9d,0x5ce1ff,0xffcf5c].map((col,i)=>{const m=new THREE.Mesh(new THREE.TorusGeometry(70+i*30,3,8,60),new THREE.MeshBasicMaterial({color:col,wireframe:true,transparent:true,opacity:.18}));m.position.set([-520,540,-460][i],[200,-120,-260][i],-200);back.add(m);return m});
- let B=[];
+ let B=[],tick=null,mx=0,my=0;
+ addEventListener("pointermove",e=>{mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5});
+ const COL=[0xff5c9d,0x5ce1ff,0xffcf5c,0x8cff8a,0xc08cff];
+ const flat=new THREE.PlaneGeometry(9,5),conf=Array.from({length:160},(_,i)=>{const m=new THREE.Mesh(flat,new THREE.MeshBasicMaterial({color:COL[i%5],side:THREE.DoubleSide,transparent:true,opacity:.75}));
+  m.position.set(rnd(1400),rnd(900),rnd(500)-250);m.u={v:.4+Math.random()*1.1,a:Math.random()*6};back.add(m);return m});
+ const shoot=Array.from({length:4},()=>{const m=new THREE.Mesh(new THREE.BoxGeometry(110,2,2),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.8,blending:THREE.AdditiveBlending}));m.rotation.z=-.45;m.position.set(rnd(2000),rnd(1200)+400,-500);back.add(m);return m});
+ const anim=t=>{conf.forEach(m=>{m.position.y-=m.u.v;m.position.x+=Math.sin(t*.001+m.u.a)*.6;m.rotation.x+=.03*m.u.v;m.rotation.y+=.02;if(m.position.y<-480)m.position.y=480});
+  shoot.forEach(m=>{m.position.x+=14;m.position.y-=7;if(m.position.y<-600)m.position.set(rnd(1800)-500,500+Math.random()*1400,-500)});
+  cam.position.x+=(mx*90+Math.sin(t*.0003)*25-cam.position.x)*.04;cam.position.y+=(-my*60-cam.position.y)*.04;cam.lookAt(0,0,0);
+  if(tick)tick()};
+ /* tekst med dybde: flere lag bak hverandre */
+ const word=(txt,color,h)=>{const c=document.createElement("canvas"),x=c.getContext("2d"),font="900 160px system-ui,sans-serif";x.font=font;c.width=x.measureText(txt).width+80;c.height=220;
+  const draw=col=>{const k=c.cloneNode(),y=k.getContext("2d");y.font=font;y.textAlign="center";y.textBaseline="middle";y.fillStyle=col;y.fillText(txt,k.width/2,112);return new THREE.CanvasTexture(k)};
+  const g=new THREE.Group(),front=draw(color),side=draw("#5a3a86"),w=h*c.width/220,geo=new THREE.PlaneGeometry(w,h);
+  for(let i=14;i>=0;i--){const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:i?side:front,transparent:true,depthWrite:false}));m.position.z=-i*2.2;m.renderOrder=15-i;g.add(m)}
+  g.visible=false;return g};
+ playIntro=done=>{const root=new THREE.Group();sc.add(root);
+  const title=word("NYTTÅRS-JEOPARDY","#ffcf5c",90),a=word("Einar og Juni","#5ce1ff",105),vs=word("VS","#ff5c9d",170),b=word("Kristian og Ingerid","#8cff8a",105);
+  const tun=Array.from({length:18},(_,i)=>{const m=new THREE.Mesh(new THREE.TorusGeometry(430,4,6,i%2?6:4),new THREE.MeshBasicMaterial({color:COL[i%5],transparent:true,opacity:.55}));m.position.z=-i*170;root.add(m);return m});
+  root.add(title,a,vs,b);
+  const t0=performance.now(),ease=k=>1-Math.pow(1-Math.min(Math.max(k,0),1),3),hit=new Set();
+  const at=(sec,now,fn)=>{if(now>=sec&&!hit.has(sec)){hit.add(sec);fn()}};
+  const end=()=>{tick=null;sc.remove(root);root.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose()}});done()};
+  tick=()=>{const n=(performance.now()-t0)/1000,fit=Math.min(1,cam.aspect/1.7);root.scale.setScalar(fit);
+   tun.forEach((m,i)=>{m.position.z+=14;m.rotation.z+=i%2?.02:-.02;if(m.position.z>420)m.position.z-=18*170});
+   title.visible=n<4.2;const k=ease(n/2.2),out=ease((n-3.3)/.9);
+   title.position.set(0,out*120,-2600*(1-k)+out*560);title.rotation.set((1-k)*5,(1-k)*7+Math.sin(n*2)*.25,0);
+   const fly=ease((n-10)/1.2);
+   a.visible=n>4;const ka=ease((n-4)/1.3);a.position.set(-1400*(1-ka)-fly*1500,150,Math.sin(n*3)*18);a.rotation.y=(1-ka)*6+Math.sin(n*1.7)*.28;
+   b.visible=n>5.5;const kb=ease((n-5.5)/1.3);b.position.set(1400*(1-kb)+fly*1500,-150,Math.cos(n*3)*18);b.rotation.y=-(1-kb)*6-Math.sin(n*1.7)*.28;
+   vs.visible=n>7.3;const kv=ease((n-7.3)/.5);vs.position.z=420*(1-kv)+fly*700;vs.rotation.z=(1-kv)*6;vs.scale.setScalar(1+Math.max(0,Math.sin(n*12))*.12);
+   at(2,n,()=>burst(3,0,0));at(4.2,n,()=>burst(2,-300,150));at(5.7,n,()=>burst(2,300,-150));
+   at(7.8,n,()=>{sfx("dd");shake();burst(5,0,0)});at(8.6,n,()=>{burst(4,-380,120);burst(4,380,120)});
+   if(n>11.3)end()};
+  return end};
  /* 1=liten kule, 2=ring, 3=dobbel kule, 4=gullpil, 5=hjerte */
  burst=(type=1+Math.floor(Math.random()*5),x0=rnd(700),y0=rnd(240)+60)=>{
   const shot=(n,hue,speed,shape,g=.07,life=90,sz=7)=>{const v=[],o=cloud(new Array(n*3).fill(0),new THREE.Color().setHSL(hue,1,.62),sz);
@@ -200,7 +212,7 @@ if(window.THREE)try{
   if(type==4){shot(500,.12,5.5,"ball",.11,160,5);shot(150,0,2,"ball",.05,100)}
   if(type==5){shot(420,.95,7,"heart",.025,130,9);shot(300,.14,9,"ball");shot(200,.55,4,"ring")}
   bang();if(type>3)setTimeout(bang,180)};
- (function loop(t){requestAnimationFrame(loop);stars.rotation.y=t*.00003;stars.rotation.x=t*.000012;year.rotation.y=Math.sin(t*.0006)*.6;
+ (function loop(t){requestAnimationFrame(loop);anim(t);stars.rotation.y=t*.00003;stars.rotation.x=t*.000012;year.rotation.y=Math.sin(t*.0006)*.6;
   rings.forEach((m,i)=>{m.rotation.x=t*.0004*(i+1);m.rotation.y=t*.0006});
   if(show3d>0&&--timer<0){timer=tier?22:14;burst(tier||undefined);show3d--}
   B=B.filter(b=>{const q=b.o.geometry.attributes.position;for(let i=0;i<b.v.length;i+=3){for(let k=0;k<3;k++){q.array[i+k]+=b.v[i+k];b.v[i+k]*=.965}b.v[i+1]-=b.g}q.needsUpdate=true;b.o.material.opacity=b.l/b.max;
@@ -247,8 +259,10 @@ $("snd").onclick=()=>{init();ac.resume();on=!on;next=ac.currentTime+.05;master.g
 function clock(){const s=Math.floor((new Date(2027,0,1)-new Date())/1000);$("clock").textContent=s>0?"Til midnatt: "+(s>=86400?Math.floor(s/86400)+" d ":"")+[s/3600%24,s/60%60,s%60].map(n=>String(Math.floor(n)).padStart(2,"0")).join(":"):"🎉 GODT NYTT ÅR! 🎉";if(s==0){tier=0;show3d=200}}
 setInterval(clock,1000);clock();
 draw();
-$("go").onclick=()=>{if(!on)$("snd").click();sfx("dd");$("intro").remove();intro=0;draw();tier=0;show3d=8;timer=0};
-
+$("go").onclick=()=>{init();ac.resume();if(!on)$("snd").click();sfx("dd");
+ let gone=false;const finish=()=>{if(gone)return;gone=true;$("intro").remove();intro=0;draw();tier=0;show3d=8;timer=0};
+ if(!playIntro){finish();return}
+ $("intro").classList.add("run");const end=playIntro(finish);$("skip").hidden=false;$("skip").onclick=end};
 </script>
 </body>
 </html>
