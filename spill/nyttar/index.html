@@ -107,7 +107,10 @@ const C=[
 ["Hold øyekontakt i 45 sekunder uten å le. Det andre paret får prøve å forstyrre, uten å ta på dere.","Klarte dere det?"]]]
 ];
 const F=["Så mange ganger slås det i tempelklokkene i Japan når året skifter.","108"];
-const KEY="nyj27b",V=[100,200,300,400,500];
+/* ?demo: tulletekst i stedet for spørsmålene, med egen lagring */
+const DEMO=new URLSearchParams(location.search).has("demo");
+if(DEMO){C.forEach(c=>c[1]=c[1].map((_,r)=>["Demospørsmål "+(r+1)+": Hvor mange bananer får plass i en rakett?","Demosvar: ganske mange"]));F[0]="Demofinale: Hvor mange konfettibiter har vi?";F[1]="42"}
+const KEY=DEMO?"nyj27demo":"nyj27b",V=[100,200,300,400,500];
 const fresh=()=>({s:[0,0],n:["Par 1","Par 2"],used:[],turn:0,dd:[Math.floor(Math.random()*5)+"-"+(2+Math.floor(Math.random()*3))]});
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 S=S||fresh();
