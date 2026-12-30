@@ -84,6 +84,7 @@ body.shake{animation:shake .6s}
 <div id="bar">
 <button class="g" id="final">Finalen</button>
 <button id="snd">🔇 Musikk av</button>
+<a id="mode" style="color:var(--mut);align-self:center">Lang versjon</a>
 <button id="rules">Regler</button>
 <button id="reset">Nytt spill</button>
 </div>
@@ -105,15 +106,17 @@ if(DEMO){const EX=[
 [["Dette firemannsbandet kom fra Liverpool.","The Beatles"],["Denne svenske popgruppen vant Eurovision med «Waterloo».","ABBA"]],
 [["Denne hvite massen lager man snømenn av.","Snø"],["Dette sporutstyret har man på beina i løypa.","Ski"]]];
 C.forEach((c,i)=>c[1]=c[1].map((_,r)=>["Eksempel: "+EX[i][r%2][0],EX[i][r%2][1]]));F[0]="Eksempel: Så mange måneder har et år.";F[1]="12"}
-const KEY=DEMO?"nyj27demo4":"nyj27e",V=[100,200,300,400,500];
-const fresh=()=>({s:[0,0],n:["Einar og Juni","Kristian og Ingerid"],used:[],turn:0,dd:[Math.floor(Math.random()*5)+"-"+(2+Math.floor(Math.random()*3))]});
+const FULL=new URLSearchParams(location.search).has("full"),ROWS=FULL?[0,1,2,3,4]:[0,2,4],V=ROWS.map(r=>(r+1)*100);
+if(!FULL){C.splice(0,C.length,...[0,1,2,4].map(i=>[C[i][0],ROWS.map(r=>C[i][1][r])]))}
+const KEY=(DEMO?"nyj27demo":"nyj27")+(FULL?"full":"mini");
+const fresh=()=>({s:[0,0],n:["Einar og Juni","Kristian og Ingerid"],used:[],turn:0,dd:[Math.floor(Math.random()*C.length)+"-"+(1+Math.floor(Math.random()*(V.length-1)))]});
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 S=S||fresh();
 const $=i=>document.getElementById(i),save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 function el(t,txt,cls,fn){const e=document.createElement(t);e.textContent=txt;if(cls)e.className=cls;if(fn)e.onclick=fn;return e}
 let intro=0;
 function draw(){
- const b=$("board");b.innerHTML="";
+ const b=$("board");b.innerHTML="";b.style.gridTemplateColumns=`repeat(${C.length},1fr)`;b.style.gridTemplateRows=`auto repeat(${V.length},minmax(48px,1fr))`;
  C.forEach(c=>b.append(el("div",c[0],"cat")));
  V.forEach((v,r)=>C.forEach((c,i)=>{const t=el("button",v,"tile",()=>open(i,r));t.disabled=S.used.includes(i+"-"+r);if(!intro){t.classList.add("in");t.style.animationDelay=(i+r)*.07+"s"}b.append(t)}));
  intro=1;
@@ -263,6 +266,8 @@ $("go").onclick=()=>{init();ac.resume();if(!on)$("snd").click();sfx("dd");
  let gone=false;const finish=()=>{if(gone)return;gone=true;$("intro").remove();intro=0;draw();tier=0;show3d=8;timer=0};
  if(!playIntro){finish();return}
  $("intro").classList.add("run");const end=playIntro(finish);$("skip").hidden=false;$("skip").onclick=end};
+const qs=(full)=>{const u=new URLSearchParams();if(DEMO)u.set("demo","");if(full)u.set("full","");return "?"+u.toString().replace(/=(?=&|$)/g,"")};
+$("mode").href=qs(!FULL);$("mode").textContent=FULL?"Kort versjon":"Lang versjon";
 </script>
 </body>
 </html>
