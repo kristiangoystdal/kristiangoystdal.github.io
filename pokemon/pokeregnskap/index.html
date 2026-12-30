@@ -5,6 +5,11 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 		<title>Pokéregnskap</title>
 		<meta name="robots" content="noindex" />
+		<meta name="theme-color" content="#101317" />
+		<meta name="apple-mobile-web-app-capable" content="yes" />
+		<meta name="apple-mobile-web-app-title" content="Pokéregnskap" />
+		<link rel="manifest" href="manifest.webmanifest" />
+		<link rel="apple-touch-icon" href="icon-192.png" />
 		<link
 			rel="icon"
 			href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>&#128218;</text></svg>"
@@ -969,6 +974,11 @@
 				.month-bar { width: 8px; }
 				.sell-computed { grid-template-columns: repeat(2, 1fr); }
 			}
+			.feature-controls { display: flex; flex-wrap: wrap; gap: 14px; margin: 10px 0; }
+			.pip-scroll { max-height: 420px; overflow-y: auto; }
+			.pip-scroll a { color: var(--accent); }
+			.flip-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 10px; }
+			.flip-grid input { display: block; width: 100%; margin-top: 4px; padding: 8px; font-size: 16px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); }
 		</style>
 		<link rel="stylesheet" href="../theme.css" />
 	</head>
@@ -1054,6 +1064,12 @@
 
 					<div class="section-title">Mål</div>
 					<div class="panel" id="goalsPanel"></div>
+
+					<div class="section-title">Budsjett</div>
+					<div class="panel" id="budgetPanel"></div>
+
+					<div class="section-title">Piplup-samlingen</div>
+					<div class="panel" id="pipPanel"></div>
 
 					<div class="section-title">Salgsmål</div>
 					<div class="panel" id="sellGoalPanel"></div>
@@ -1209,6 +1225,16 @@
 					<button type="button" class="btn" id="addPurchaseBtn">Legg til kjøp</button>
 					<span class="muted" id="purchaseSummary"></span>
 				</div>
+				<div class="section-title">Flip-kalkulator</div>
+				<div class="panel" style="margin-bottom: 18px">
+					<div class="flip-grid">
+						<label>Pris i annonsen<input id="flipAd" inputmode="decimal" /></label>
+						<label>Frakt og gebyr<input id="flipShip" inputmode="decimal" /></label>
+						<label>Markedspris<input id="flipMarket" inputmode="decimal" /></label>
+						<label>Ønsket margin %<input id="flipMargin" inputmode="decimal" placeholder="30" /></label>
+					</div>
+					<p id="flipResult"></p>
+				</div>
 				<div id="purchaseList"></div>
 			</section>
 
@@ -1253,6 +1279,12 @@
 						</button>
 						<button type="button" class="btn secondary" id="exportCsvBtn">
 							Eksporter samling som CSV
+						</button>
+						<button type="button" class="btn secondary" id="exportSalesBtn">
+							Eksporter salg som CSV
+						</button>
+						<button type="button" class="btn secondary" id="exportPurchasesBtn">
+							Eksporter kjøp som CSV
 						</button>
 						<button type="button" class="btn secondary" id="deleteAllBtn">
 							Slett alle data
@@ -1698,6 +1730,7 @@
 
 		<script src="js/csv.js?v=4"></script>
 		<script src="js/tcgdex.js?v=3"></script>
-		<script src="js/app.js?v=20"></script>
+		<script src="js/features.js?v=1"></script>
+		<script src="js/app.js?v=21"></script>
 	</body>
 </html>

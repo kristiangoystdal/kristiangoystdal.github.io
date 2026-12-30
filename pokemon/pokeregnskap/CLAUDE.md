@@ -434,5 +434,10 @@ and nothing referenced the old dialog any more.
 Ask before changing the `kortbok.v1` data model — write a migration if it's
 needed.
 
+## Piplup, budsjett, flip og CSV (`js/features.js` → `KB.features`)
+Lastes før `app.js`; `renderAll` kaller `render(state)`. Piplup-lista er
+statisk (Collectr-navn og priser per 30.12.2026, ingen live-oppslag).
+Budsjettgrensen ligger i `kortbok-budget` (synkes ikke via Gist).
+
 ## Innsikt-seksjoner på Oversikt (`renderInnsikt`)
 Salgsmål, Samlingens verdi over tid (priceHistory × dagens beholdning), Salgskandidater, Konsentrasjon, Utbytte per produkt (30th-kort knyttes til siste pakkekjøp på/før `added`; julekalender = kort med kostpris ≈ 999/24 lagt til fra 1. des; anslag). Alle følger «skjul gamle kort» via `ovData()`.

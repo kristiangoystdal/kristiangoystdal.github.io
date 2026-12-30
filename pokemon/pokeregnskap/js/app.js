@@ -4063,6 +4063,7 @@
 		renderSamling();
 		renderSalg();
 		renderKjop();
+		window.KB.features.render(state);
 		renderBackupReminder();
 		if (storageOk) clearWarning();
 	}
