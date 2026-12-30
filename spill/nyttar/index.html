@@ -138,10 +138,10 @@ if(DEMO){const EX=[
 [["Denne hvite massen lager man snømenn av.","Snø"],["Dette sporutstyret har man på beina i løypa.","Ski"]]];
 C.forEach((c,i)=>c[1]=c[1].map((_,r)=>["Eksempel: "+EX[i][r%2][0],EX[i][r%2][1]]));F[0]="Eksempel: Så mange måneder har et år.";F[1]="12"}
 const FULL=new URLSearchParams(location.search).has("full"),ROWS=FULL?[0,1,2,3,4]:[0,2,4],V=ROWS.map(r=>(r+1)*100);
-if(!FULL){C.splice(0,C.length,...[["Norge 2026", [["Hvilket valgspråk valgte kong Haakon VIII?", "Alt for Norge"], ["Hvem tok over som Høyre-leder etter Erna Solberg?", "Ine Eriksen Søreide"], ["Hvem fikk Nobels fredspris i 2026?", "Navi Pillay"]]], ["Verden 2026", [["Hva het romferden som i april sendte mennesker rundt månen?", "Artemis II"], ["Hvem ble statsminister i Storbritannia i 2026?", "Andy Burnham"], ["Hvem vant valget i Ungarn og avsluttet Viktor Orbáns styre?", "Péter Magyar"]]], ["Gjett tallet", [["Hvor høy, i prosent, var styringsrenten etter hevingen i september?", "4,5 %"], ["Hvor mange medaljer tok Norge i vinter-OL i Italia?", "41"], ["Hvor mange møtte opp, sammen med kong Harald, da fotballgutta ble hyllet etter VM?", "Nesten 160 000"]]], ["Hvem sa det?", [["«I peaked a couple of times in this tournament, but every now and then I get a new peak.»", "Erling Braut Haaland"], ["«What I’m asking for is a piece of ice, cold and poorly located.»", "Donald Trump, om Grønland"], ["«If we’re not at the table, we’re on the menu.»", "Mark Carney, i Davos"]]]]);
+if(!FULL){C.splice(0,C.length,...[["Norge 2026", [["Hvilket valgspråk valgte kong Haakon VIII?", "Alt for Norge"], ["Hvem tok over som Høyre-leder etter Erna Solberg?", "Ine Eriksen Søreide"], ["Hvem fikk Nobels fredspris i 2026?", "Navi Pillay"]]], ["Verden 2026", [["Hva het romferden som i april sendte mennesker rundt månen?", "Artemis II"], ["Hvem ble statsminister i Storbritannia i 2026?", "Andy Burnham"], ["Hvem vant valget i Ungarn og avsluttet Viktor Orbáns styre?", "Péter Magyar"]]], ["Gjett tallet", [["Hvor høy, i prosent, var styringsrenten etter hevingen i september? Hint: ett sted mellom 3 og 6. (Innenfor 0,25 prosentpoeng holder.)", "4,5 %"], ["Hvor mange medaljer tok Norge i vinter-OL i Italia? Hint: flere enn 25, færre enn 60. (Innenfor 3 holder.)", "41"], ["Hvor mange møtte opp, sammen med kong Harald, da fotballgutta ble hyllet etter VM? Hint: et sekssifret tall. (Innenfor 20 000 holder.)", "Nesten 160 000"]]], ["Hvem sa det?", [["«I peaked a couple of times in this tournament, but every now and then I get a new peak.»", "Erling Braut Haaland"], ["«What I’m asking for is a piece of ice, cold and poorly located.»", "Donald Trump, om Grønland"], ["«If we’re not at the table, we’re on the menu.»", "Mark Carney, i Davos"]]]]);
  if(DEMO){const E=[["Hva heter hovedstaden i Norge?", "Oslo"], ["Hvilken verdensdel ligger Ungarn i?", "Europa"], ["Hvor mange dager har 2026?", "365"], ["«Godt nytt år!» sies oftest på denne datoen. Hvilken?", "31. desember"]];C.forEach((c,i)=>c[1]=c[1].map(()=>["Eksempel: "+E[i][0],E[i][1]]))}
- else{F[0]="Videoen av Artemis II-oppskytningen filmet fra et flyvindu ble årets mest likte TikTok i USA. Hvor mange millioner likes fikk den, omtrent?";F[1]="23"}}
-const BASE=(DEMO?"nym26demo":"nym26")+(FULL?"full":"mini");
+ else{F[0]="Videoen av Artemis II-oppskytningen filmet fra et flyvindu ble årets mest likte TikTok i USA. Hvor mange millioner likes fikk den, omtrent? Hint: mellom 10 og 50 millioner.";F[1]="23"}}
+const BASE=(DEMO?"nyo26demo":"nyo26")+(FULL?"full":"mini");
 const NAMES={par:["Einar og Juni","Kristian og Ingerid"],solo:["Einar","Juni","Kristian","Ingerid"]};
 let MODE="par",KEY,S;
 const fresh=()=>({s:NAMES[MODE].map(()=>0),n:[...NAMES[MODE]],used:[],turn:0,dd:[Math.floor(Math.random()*C.length)+"-"+(1+Math.floor(Math.random()*(V.length-1)))]});
@@ -166,14 +166,17 @@ function close(){$("modal").classList.remove("on","fin");draw()}
 const acts=(...x)=>{$("acts").innerHTML="";$("acts").append(...x)};
 function open(i,r){
  const id=i+"-"+r,[q,a]=C[i][1][r],t=S.turn,N=S.n.length;let v=V[r];
- const run=()=>{sfx("open");const near=C[i][0]=="Gjett tallet";show(C[i][0]+" · "+v+" · "+(near?"alle gjetter, nærmest vinner":S.n[t]+" svarer"),q);
-  acts(el("button","Vis svar","g",()=>{$("a").textContent=a;sfx("reveal");
+ const run=()=>{sfx("open");show(C[i][0]+" · "+v+" · "+S.n[t]+" svarer",q);
+  const others=S.n.map((_,j)=>(t+j)%N).slice(1).map(k=>S.n[k]);
+  const reveal=()=>{$("a").textContent=a;sfx("reveal");
    const done=(k,p)=>{if(k!==null)S.s[k]+=p;S.used.push(id);S.turn=(t+1)%N;close();if(k!==null){fire(v);if(v>=500)shake()}else sfx("none")};
-   const list=S.n.map((_,j)=>(t+j)%N).map((k,j)=>el("button",(near?"🎯 "+S.n[k]+" nærmest":j?"🦝 "+S.n[k]+" stjal":"✅ "+S.n[k]+" klarte det"),j?"":"g",()=>done(k,v)));
-   list.push(el("button","Ingen poeng","",()=>done(null)));acts(...list)}),el("button","Tilbake","",close))};
+   const list=S.n.map((_,j)=>(t+j)%N).map((k,j)=>el("button",j?"🦝 "+S.n[k]+" stjal":"✅ "+S.n[k]+" hadde rett",j?"":"g",()=>done(k,v)));
+   list.push(el("button","Ingen poeng","",()=>done(null)));acts(...list)};
+  const steal=()=>{sfx("dd");const h=el("div","🦝 Stjelesjanse: "+others.join(", deretter ")+" kan si et annet svar høyt nå, før fasiten vises.");h.style.width="100%";acts(h,el("button","Vis svar","g",reveal))};
+  acts(el("button",S.n[t]+" har svart 🔒","g",steal),el("button","Tilbake","",close))};
  if(S.dd.includes(id)){sfx("dd");show("⭐ DAGENS DOBBEL ⭐",S.n[t]+": dobbel poengsum på dette spørsmålet!");v*=2;acts(el("button","Vis spørsmålet","g",run))}else run();
 }
-$("rules").onclick=()=>{show("Regler",(MODE=="par"?"Parene velger rute annenhver gang.":"Dere velger rute etter tur, alle mot alle.")+" Si svaret høyt før dere trykker «Vis svar». Ved bom kan de andre stjele. Ingen minuspoeng.");acts(el("button","Skjønner","g",close))};
+$("rules").onclick=()=>{show("Regler",(MODE=="par"?"Parene velger rute annenhver gang.":"Dere velger rute etter tur, alle mot alle.")+" Den som har turen svarer høyt først. Deretter kan de andre si et annet svar, i tur og orden, før fasiten vises. Den første i rekka med riktig svar får poengene. Ingen minuspoeng.");acts(el("button","Skjønner","g",close))};
 $("reset").onclick=()=>{show("Nytt spill","Nullstille poeng og brett?");acts(el("button","Ja, nullstill","g",()=>{const n=S.n;S=fresh();S.n=n;stop();close()}),el("button","Avbryt","",close))};
 let cdt=0;
 const fin=(title,sub)=>{clearInterval(cdt);show(sub,"");$("modal").classList.add("fin");$("q").textContent=title};
