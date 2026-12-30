@@ -45,7 +45,7 @@ canvas{position:fixed;inset:0;pointer-events:none;z-index:3}
 #modal.on #q{animation:flip .7s cubic-bezier(.2,.8,.3,1.2) backwards}
 @keyframes flip{from{opacity:0;transform:rotateX(-100deg) translateZ(-300px)}}
 h1{text-shadow:0 2px 0 #b8862a,0 4px 0 #7d5a15,0 0 30px #ffcf5c88}
-body>:not(canvas):not(#modal):not(#intro){position:relative;z-index:1}
+body>:not(canvas):not(#modal):not(#intro):not(#fintro){position:relative;z-index:1}
 #bg{z-index:0}
 #clock{text-align:center;color:var(--mut)}
 @media (max-width:700px){#board{gap:3px}.cat{font-size:.55rem}.tile{font-size:.85rem}}
@@ -73,6 +73,31 @@ h1{animation:title 5s ease-in-out infinite}
 @keyframes title{50%{transform:perspective(700px) rotateX(14deg) scale(1.05)}}
 body.shake{animation:shake .6s}
 @keyframes shake{20%{transform:translate(-14px,6px)}40%{transform:translate(12px,-8px)}60%{transform:translate(-8px,-4px)}80%{transform:translate(6px,4px)}}
+#modal.fin{justify-content:safe center;gap:2.5vh;background:radial-gradient(ellipse at 50% -10%,#4b3a86f2,#0b0d24f7 55%,#02030cfa)}
+.fh{font-size:clamp(1.6rem,5vw,4rem);font-weight:900;color:var(--gold);text-shadow:0 4px 0 #7d5a15,0 0 30px #ffcf5c99}
+#modal.fin #acts{flex-direction:column}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:2vw;width:min(900px,94vw)}
+.fc{background:linear-gradient(160deg,#2b3078,#12153a);border:3px solid #5ce1ff;border-radius:18px;padding:1.2em .6em;display:flex;flex-direction:column;align-items:center;gap:.6em;box-shadow:0 10px 30px #000a}
+.fc+.fc{border-color:#8cff8a}
+.fc strong{font-size:clamp(1rem,2.4vw,1.8rem)}
+.fc .big{font-size:clamp(2rem,6vw,4.5rem);font-weight:900;color:var(--gold);line-height:1}
+.fc input{font:inherit;font-size:1.5rem;width:100%;max-width:9em;padding:.4em;border-radius:10px;border:0;text-align:center;-webkit-text-security:disc}
+.fc.win{border-color:var(--gold);box-shadow:0 0 40px #ffcf5caa;transform:scale(1.04)}
+.fc small{color:var(--mut)}
+.cd{font-size:clamp(1.8rem,4vw,3rem);font-weight:900;width:2.4em;height:2.4em;border-radius:50%;display:flex;align-items:center;justify-content:center;border:6px solid var(--gold)}
+.cd.hot{border-color:#ff5c5c;color:#ff5c5c;animation:pulse 1s infinite}
+@keyframes pulse{50%{transform:scale(1.15)}}
+.cup{font-size:clamp(4rem,14vh,9rem);line-height:1;animation:cup 2.4s ease-in-out infinite}
+@keyframes cup{50%{transform:translateY(-12px) rotateY(180deg)}}
+#fintro{position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4vh;text-align:center;background:radial-gradient(circle,#2a1b55,#02030c 75%);overflow:hidden;cursor:pointer;perspective:900px}
+#fintro::before{content:"";position:absolute;width:220vmax;height:220vmax;background:repeating-conic-gradient(#ffcf5c14 0 8deg,#0000 8deg 24deg);animation:rays 9s linear infinite}
+#fintro>*{position:relative}
+@keyframes rays{to{rotate:360deg}}
+.word{display:flex;font-size:clamp(2.6rem,12vw,10rem);font-weight:900;color:var(--gold);text-shadow:0 6px 0 #7d5a15,0 0 45px #ffcf5c}
+.word span{animation:slam .5s cubic-bezier(.2,.9,.3,1.4) backwards}
+@keyframes slam{from{opacity:0;transform:translateZ(700px) rotateX(-90deg)}}
+.sub{font-size:clamp(1.3rem,4vw,3rem);font-weight:800;animation:slam .6s 1.6s backwards}
+.vsr{display:flex;gap:5vw;font-size:clamp(1rem,2.8vw,2rem);animation:slam .6s 2.5s backwards}
 </style>
 </head>
 <body>
@@ -128,8 +153,8 @@ function draw(){
  save();
 }
 function add(k,p){S.s[k]+=p;draw()}
-function show(meta,q){$("modal").classList.add("on");$("meta").textContent=meta;$("q").textContent=q;$("a").textContent="";$("acts").innerHTML=""}
-function close(){$("modal").classList.remove("on");draw()}
+function show(meta,q){$("modal").classList.remove("fin");$("modal").classList.add("on");$("meta").textContent=meta;$("q").textContent=q;$("a").textContent="";$("acts").innerHTML=""}
+function close(){$("modal").classList.remove("on","fin");draw()}
 const acts=(...x)=>{$("acts").innerHTML="";$("acts").append(...x)};
 function open(i,r){
  const id=i+"-"+r,[q,a]=C[i][1][r],t=S.turn,o=1-t;let v=V[r];
@@ -143,16 +168,44 @@ function open(i,r){
 }
 $("rules").onclick=()=>{show("Regler","Parene velger rute annenhver gang. Si svaret høyt før dere trykker «Vis svar». Bommer dere, kan det andre paret stjele. Ingen minuspoeng.");acts(el("button","Skjønner","g",close))};
 $("reset").onclick=()=>{show("Nytt spill","Nullstille poeng og brett?");acts(el("button","Ja, nullstill","g",()=>{const n=S.n;S=fresh();S.n=n;stop();close()}),el("button","Avbryt","",close))};
+let cdt=0;
+const fin=(title,sub)=>{clearInterval(cdt);show(sub,"");$("modal").classList.add("fin");$("q").textContent=title};
+const node=(tag,cls,...kids)=>{const e=document.createElement(tag);e.className=cls;e.append(...kids);return e};
+const field=(k,ph)=>{const x=document.createElement("input");x.inputMode="numeric";x.autocomplete="off";x.placeholder=ph;x.setAttribute("aria-label",ph+" "+S.n[k]);return x};
+const num=x=>{const t=x.value.replace(/\s/g,"").replace(",",".");return t===""||isNaN(t)?null:+t};
+function finIntro(cat,done){
+ const w=node("div","word",...[..."FINALEN"].map((c,i)=>{const e=el("span",c);e.style.animationDelay=.3+i*.13+"s";return e}));
+ const o=node("div","",w,el("div","Kategori: "+cat,"sub"),node("div","vsr",el("b",S.n[0]+"  "+S.s[0]),el("b","⚔️"),el("b",S.s[1]+"  "+S.n[1])));o.id="fintro";
+ let gone=false;const t=[];const end=()=>{if(gone)return;gone=true;t.forEach(clearTimeout);o.remove();done()};o.onclick=end;
+ const later=(ms,f)=>t.push(setTimeout(f,ms));
+ [..."FINALEN"].forEach((_,i)=>later(300+i*130,()=>{if(on){tone(hz(43+i*2),ac.currentTime,.25,"square",.14);noise(ac.currentTime,.2,.2,1200)}}));
+ later(1300,()=>{shake();sfx("dd")});later(1900,()=>sfx("reveal"));later(2800,()=>{shake();sfx("win");fire(300)});later(4800,end);
+ document.body.append(o)}
 $("final").onclick=()=>{
- show("FINALEN · Kategori: "+(FULL?"Nyttår i Japan":"Femmila i OL"),"Begge par satser i hemmelighet. Skriv satsingen på et ark før dere går videre.");
- acts(el("button","Vis spørsmålet","g",()=>{show("FINALEN · skriv svaret på arket · nærmest vinner",F[0]);
-  acts(el("button","Vis svar","g",()=>{$("a").textContent=F[1];
-   const inp=[0,1].map(k=>{const x=document.createElement("input");x.type="number";x.min=0;x.placeholder="Innsats";x.setAttribute("aria-label","Innsats "+S.n[k]);return x});
-   const win=[0,1].map(k=>{const c=document.createElement("input");c.type="checkbox";c.style.width="1.4em";return c});
-   const rows=[0,1].map(k=>{const l=el("label",S.n[k]+" ");l.append(inp[k],win[k],document.createTextNode(" vant"));return l});
-   acts(...rows,el("button","Kår vinneren","g",()=>{[0,1].forEach(k=>{const w=Math.min(Math.abs(+inp[k].value||0),Math.max(S.s[k],500));S.s[k]+=win[k].checked?w:-w});
-    const[x,y]=S.s;show("Godt nytt år! 🥂",x==y?"Uavgjort!":S.n[x>y?0:1]+" vinner!");$("a").textContent=x+" – "+y;fire();acts(el("button","Tilbake","",()=>{stop();close()}))}))}))}),el("button","Tilbake","",close));
-};
+ const cat=FULL?"Nyttår i Japan":"Femmila i OL";stop();
+ finIntro(cat,()=>{
+  const bet=[0,1].map(k=>field(k,"Innsats")),max=k=>Math.max(S.s[k],500);
+  fin("Sats i hemmelighet","FINALEN · "+cat);
+  acts(node("div","duo",...[0,1].map(k=>node("div","fc",el("strong",S.n[k]),el("div",S.s[k],"big"),bet[k],el("small","maks "+max(k))))),
+   el("button","Lås innsatsen 🔒","g",()=>question(bet.map((x,k)=>Math.min(Math.abs(num(x)||0),max(k))))),el("button","Tilbake","",close))})};
+function question(bets){
+ const g=[0,1].map(k=>field(k,"Gjetning")),cd=el("div",30,"cd"),hint=el("small","Nærmest vinner");
+ fin(F[0],"FINALEN · begge gjetter");sfx("open");
+ acts(cd,node("div","duo",...[0,1].map(k=>node("div","fc",el("strong",S.n[k]),g[k]))),hint,
+  el("button","Vis svar","g",()=>{const v=g.map(num);if(v.includes(null)){hint.textContent="Begge par må skrive et tall først";return}reveal(bets,v)}),el("button","Tilbake","",close));
+ let n=30;cdt=setInterval(()=>{if(!cd.isConnected||!$("modal").classList.contains("on"))return clearInterval(cdt);cd.textContent=--n;if(n<=10){cd.classList.add("hot");if(on)tone(880,ac.currentTime,.1,"square",.08)}if(n<=0){clearInterval(cdt);sfx("none")}},1000)}
+function reveal(bets,v){
+ const d=v.map(x=>Math.abs(x-num({value:F[1]}))),best=Math.min(...d),won=d.map(x=>x==best);
+ [0,1].forEach(k=>S.s[k]+=won[k]?bets[k]:-bets[k]);save();
+ const cards=[0,1].map(k=>node("div","fc",el("strong",S.n[k]),el("small","gjettet"),el("div",v[k],"big"),el("div",(won[k]?"+":"−")+bets[k]+" poeng")));
+ fin("Fasiten er …","FINALEN");const ans=el("div","?","fh");const duo=node("div","duo",...cards);acts(ans,duo);sfx("dd");
+ setTimeout(()=>{if(!ans.isConnected)return;ans.textContent=F[1];sfx("reveal");shake();cards.forEach((c,k)=>won[k]&&c.classList.add("win"));
+  $("acts").append(el("button","🏆 Kår vinneren","g",winner))},1800)}
+function winner(){
+ const[x,y]=S.s,w=x==y?-1:x>y?0:1;
+ fin(w<0?"Uavgjort!":S.n[w]+" vinner!","Godt nytt år! 🥂");
+ acts(el("div",w<0?"🤝":"🏆","cup"),node("div","duo",...[0,1].map(k=>node("div","fc"+(k==w||w<0?" win":""),el("strong",S.n[k]),el("div",S.s[k],"big")))),el("button","Tilbake til brettet","",()=>{stop();close()}));
+ fire();shake()}
 /* 3D-scene */
 let burst=()=>{},show3d=0,timer=0,tier=0,playIntro=null;
 const shake=()=>{document.body.classList.remove("shake");void document.body.offsetWidth;document.body.classList.add("shake");setTimeout(()=>document.body.classList.remove("shake"),650)};
