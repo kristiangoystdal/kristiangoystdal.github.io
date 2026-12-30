@@ -2,7 +2,8 @@
 // Leser bare state; egne innstillinger ligger i egne localStorage-nøkler, så
 // kortbok.v1 er uendret.
 (function () {
-	const BUDGET_KEY = "kortbok-budget";
+	const BUDGET_KEY = "kortbok-sparebudsjett";
+	const BUDGET_DEFAULT = { amount: 500, start: "2026-12" };
 	const PRICE_DATE = "30.12.2026";
 	const N = "Normal", R = "Reverse Holofoil", H = "Holofoil";
 
@@ -80,11 +81,16 @@
 		return { owned, unknown };
 	}
 
-	function budgetStatus(purchases, sales, limit, month) {
+	// Potten fylles med `amount` hver måned fra `start` (YYYY-MM); ubrukt spares opp.
+	function budgetStatus(purchases, sales, { amount, start }, month) {
 		const sum = (list, key) => list.reduce((n, x) => n + (Number(x[key]) || 0), 0);
-		const spent = sum(purchases.filter((p) => String(p.date).startsWith(month)), "amount");
+		const index = (m) => Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7));
+		const months = Math.max(0, index(month) - index(start) + 1);
+		const inPeriod = purchases.filter((p) => String(p.date).slice(0, 7) >= start && String(p.date).slice(0, 7) <= month);
+		const saved = months * amount;
+		const spent = sum(inPeriod, "amount");
 		const sold = sales.filter((s) => s.status !== "draft");
-		return { spent, left: limit - spent, bought: sum(purchases, "amount"), sold: sum(sold, "price") };
+		return { months, saved, spent, left: saved - spent, bought: sum(purchases, "amount"), sold: sum(sold, "price") };
 	}
 
 	// Kjøper betaler frakten ved videresalg; fraktIn er det du selv betaler.
@@ -137,9 +143,12 @@
 	const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 	let state = null, showAll = false, showWC = false;
 
-	function budgetLimit() {
-		const v = Number(localStorage.getItem(BUDGET_KEY));
-		return v > 0 ? v : 1000;
+	function budgetSettings() {
+		try {
+			const v = JSON.parse(localStorage.getItem(BUDGET_KEY));
+			if (v && v.amount > 0 && /^\d{4}-(0[1-9]|1[0-2])$/.test(v.start)) return v;
+		} catch {}
+		return BUDGET_DEFAULT;
 	}
 
 	function renderPiplup() {
@@ -165,18 +174,23 @@
 	}
 
 	function renderBudget() {
-		const limit = budgetLimit();
+		const set = budgetSettings();
 		const month = new Date().toLocaleDateString("sv-SE").slice(0, 7);
-		const b = budgetStatus(state.purchases, state.sales, limit, month);
+		const b = budgetStatus(state.purchases, state.sales, set, month);
 		const net = b.sold - b.bought;
+		const used = b.saved > 0 ? Math.min(100, (b.spent / b.saved) * 100) : 0;
 		$("budgetPanel").innerHTML = `
-			<div class="goal-head"><span>Denne måneden</span><strong class="${b.left < 0 ? "loss" : ""}">${kr(b.spent)} / ${kr(limit)}</strong></div>
-			<div class="goal-bar"><i style="width:${Math.min(100, (b.spent / limit) * 100)}%${b.left < 0 ? ";background:var(--loss)" : ""}"></i></div>
-			<div class="goal-foot"><span>${b.left >= 0 ? `${kr(b.left)} igjen` : `${kr(-b.left)} over`}</span><button type="button" class="btn-sm" id="budgetEdit">Endre grense</button></div>
+			<div class="goal-head"><span>Spart opp</span><strong class="${b.left < 0 ? "loss" : ""}">${b.left < 0 ? `${kr(-b.left)} over` : `${kr(b.left)} å bruke`}</strong></div>
+			<div class="goal-bar"><i style="width:${used}%${b.left < 0 ? ";background:var(--loss)" : ""}"></i></div>
+			<div class="goal-foot"><span>Brukt ${kr(b.spent)} av ${kr(b.saved)} · ${kr(set.amount)}/mnd fra ${set.start}</span><button type="button" class="btn-sm" id="budgetEdit">Endre</button></div>
 			<p>Totalt: kjøpt ${kr(b.bought)}, solgt ${kr(b.sold)} · <span class="${net < 0 ? "loss" : "gain"}">${net < 0 ? `${kr(-net)} igjen til du går i null` : `${kr(net)} i pluss`}</span></p>`;
 		$("budgetEdit").onclick = () => {
-			const v = Number(prompt("Grense per måned (kr)", limit));
-			if (v > 0) { localStorage.setItem(BUDGET_KEY, String(v)); renderBudget(); }
+			const amount = Number(prompt("Beløp per måned (kr)", set.amount));
+			if (!(amount > 0)) return;
+			const start = prompt("Spare fra måned (ÅÅÅÅ-MM)", set.start);
+			if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(start)) return;
+			localStorage.setItem(BUDGET_KEY, JSON.stringify({ amount, start }));
+			renderBudget();
 		};
 	}
 
